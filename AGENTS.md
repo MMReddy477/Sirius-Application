@@ -1,3 +1,13 @@
+# AI Development Continuity
+
+This repository implements My Abode The Sirius.
+
+- Read `PROJECT_REQUIREMENTS.md`, `DEVELOPMENT_STATUS.md`, `HANDOVER.md`, `TASKS.md`, and `KNOWN_ISSUES.md` before work.
+- Continue from the documented verified state; do not assume a prior implementation is complete.
+- Update status, handover, changelog, known issues, and task files after meaningful work.
+- Keep the Next.js App Router, strict TypeScript, Tailwind CSS, and npm stack.
+- Do not expose private resident or financial data in public views.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
