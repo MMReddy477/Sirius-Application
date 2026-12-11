@@ -107,7 +107,7 @@ footer .logo-name{color:#fff} footer .logo-mark{color:#fff}
 .login-modal input:focus{border-color:var(--teal)}
 .password-input{position:relative}.password-input input{width:100%}.password-input svg{position:absolute;right:12px;top:14px;color:#8a9995}
 .wide{width:100%;margin-top:8px}.role-links{display:flex;justify:center;gap:10px;margin-top:16px}
-.role-links button{border:0;background:transparent;color:var(--teal);font-size:11px}
+.role-links button,.role-links a{border:0;background:transparent;color:var(--teal);font-size:11px;text-decoration:none}
 
 .app-shell{min-height:100vh;background:var(--bg);display:flex}
 .sidebar{width:220px;background:#fff;border-right:1px solid var(--line);height:100vh;position:sticky;top:0;display:flex;flex-direction:column;padding:20px 14px}

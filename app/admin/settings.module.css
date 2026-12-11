@@ -1,0 +1,340 @@
+.settingsPage {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 2px 0 18px;
+  font-family: Arial, "Noto Sans Telugu", sans-serif;
+}
+
+.tabs {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 1px 1px 4px;
+  scrollbar-width: thin;
+}
+
+.tabs button {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 41px;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  color: #15241f;
+  background: var(--admin-surface);
+  border: 1px solid #dfe6e2;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px #183d320b;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tabs button:hover { border-color: #168578; }
+.tabs button svg { flex: 0 0 17px; color: #33423d; }
+.tabs .activeTab { color: #fff; background: linear-gradient(110deg, #17604b, #064334); border-color: #17604b; }
+.tabs .activeTab svg { color: #fff; }
+
+.settingsGrid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.card {
+  min-width: 0;
+  padding: 10px;
+  background: var(--admin-surface);
+  border: 1px solid #e0e7e3;
+  border-radius: 10px;
+  box-shadow: 0 3px 9px #193c3210;
+}
+
+.apartmentCard,.flatCard,.maintenanceCard { min-height: 218px; grid-column: span 4; }
+.financialYearCard,.usersCard,.notificationsCard,.whatsappCard { min-height: 199px; grid-column: span 3; }
+.backupCard,.approvalCard { min-height: 124px; grid-column: span 6; }
+.settingsGridFocused > .flatCard,
+.settingsGridFocused > .maintenanceCard,
+.settingsGridFocused > .notificationsCard,
+.settingsGridFocused > .whatsappCard { grid-column: span 6; }
+.settingsGridFocused > .usersCard,
+.settingsGridFocused > .approvalCard { grid-column: 1/-1; }
+.settingsGridBackup > .backupCard { grid-column: span 6; }
+
+.cardHeader,.cardHeaderRow {
+  display: flex;
+  min-height: 27px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 7px;
+}
+
+.cardHeader {
+  color: var(--admin-text);
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -.2px;
+  line-height: 1.2;
+}
+
+.cardHeader > svg { flex: 0 0 22px; color: #126148; }
+.cardHeader > .goldIcon { color: #c79200; }
+.cardHeaderRow { justify-content: space-between; }
+.cardHeaderRow .cardHeader { margin: 0; }
+
+.apartmentBody { display: grid; grid-template-columns: minmax(90px, 34%) minmax(0, 1fr); gap: 9px; }
+.buildingImage {
+  display: grid;
+  min-height: 132px;
+  place-items: center;
+  overflow: hidden;
+  color: #c99816;
+  background: linear-gradient(145deg, #e4f2ee, #cbded8 48%, #f4edcf);
+  border-radius: 7px;
+}
+.buildingImage svg { width: 65%; height: auto; stroke-width: 1.15; filter: drop-shadow(0 3px 2px #153d3028); }
+.apartmentFields { display: grid; min-width: 0; gap: 7px; }
+.apartmentFields label,.stackedField,.inviteForm label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: var(--admin-text);
+  font-size: 10px;
+  font-weight: 700;
+}
+.apartmentFields label > span:first-child,.stackedField > span:first-child,.inviteForm label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apartmentFields input,.stackedField input,.stackedField select,.inviteForm input,.inviteForm select,.inputIcon input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  color: #192a24;
+  background: var(--admin-surface);
+  border: 1px solid #cfd9d4;
+  border-radius: 6px;
+  font: 11px Arial, sans-serif;
+}
+.apartmentFields input:focus,.stackedField input:focus,.stackedField select:focus,.inviteForm input:focus,.inviteForm select:focus {
+  border-color: #168578;
+  outline: 2px solid #16857822;
+}
+.inputIcon { display: flex; min-width: 0; align-items: center; gap: 5px; padding-left: 7px; color: #17604b; border: 1px solid #cfd9d4; border-radius: 6px; }
+.inputIcon input { border: 0; outline: 0; }
+.apartmentStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 1px; }
+.apartmentStats > div { display: grid; min-width: 0; gap: 3px; }
+.apartmentStats span { overflow: hidden; color: var(--admin-text); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.apartmentStats strong { display: grid; min-height: 26px; place-items: center; color: var(--admin-text); background: #fff; border: 1px solid #d5ded9; border-radius: 5px; font-size: 12px; }
+.apartmentStats .totalFlats strong { color: #08733b; background: #d7f7dc; border-color: #d7f7dc; font-size: 15px; }
+
+.flatGrid { display: grid; gap: 4px; }
+.flatGridHeader,.flatGridRow { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 7px; }
+.flatGridHeader { min-height: 24px; padding: 0 7px; background: #edf0f1; border-radius: 5px; font-size: 9px; }
+.flatGridRow { min-height: 24px; padding: 0 7px; border-bottom: 1px solid #edf0f1; font-size: 10px; }
+.flatGridRow > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.flatGridRow span { display: grid; min-height: 20px; place-items: center; color: #1d362c; background: #d3f5d9; border-radius: 6px; font-size: 10px; font-weight: 750; }
+.helperText { margin: 7px 0 0; color: var(--admin-muted); font-size: 9px; line-height: 1.45; }
+
+.maintenanceCard { display: flex; flex-direction: column; }
+.stackedField { margin: 1px 0 6px; }
+.stackedField input,.stackedField select { height: 31px; }
+.settingRow {
+  display: flex;
+  min-width: 0;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--admin-text);
+  font-size: 10px;
+}
+.settingRow > span { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.settingRow small { color: var(--admin-muted); font-size: 8px; line-height: 1.3; }
+.settingRow > select {
+  min-width: 94px;
+  height: 28px;
+  padding: 0 7px;
+  color: var(--admin-text);
+  background: var(--admin-surface);
+  border: 1px solid #cfd9d4;
+  border-radius: 6px;
+  font: 10px Arial, sans-serif;
+}
+.toggle {
+  position: relative;
+  display: inline-flex;
+  width: 38px;
+  height: 20px;
+  flex: 0 0 38px;
+  align-items: center;
+  padding: 2px;
+  background: #aab5b0;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.toggle > span { width: 16px; height: 16px; background: #fff; border-radius: 50%; box-shadow: 0 1px 2px #0002; transition: transform .15s ease; }
+.toggleOn { background: #138342; }
+.toggleOn > span { transform: translateX(18px); }
+.toggle:disabled { opacity: .7; cursor: not-allowed; }
+.cardSave { display: flex; justify-content: center; margin-top: auto; padding-top: 8px; }
+.saveButton,.outlineButton {
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font: 700 10px Arial, sans-serif;
+  cursor: pointer;
+}
+.saveButton { color: #fff; background: linear-gradient(110deg, #17604b, #064334); border: 1px solid #17604b; box-shadow: 0 2px 4px #0e4a3622; }
+.saveButton:hover:not(:disabled) { background: #0c513c; }
+.outlineButton { color: #07543d; background: var(--admin-surface); border: 1px solid #37876c; }
+.outlineButton:hover:not(:disabled) { background: #eef9f3; }
+.saveButton:disabled,.outlineButton:disabled { opacity: .55; cursor: not-allowed; }
+
+.financialYearCard { display: flex; flex-direction: column; }
+.selectIcon { position: relative; display: block; }
+.selectIcon select { padding-right: 28px; appearance: none; }
+.selectIcon svg { position: absolute; top: 8px; right: 8px; pointer-events: none; }
+.tip { display: flex; min-height: 31px; align-items: center; gap: 6px; margin-top: 9px; padding: 5px 8px; color: #705d1d; background: #fff6d8; border-radius: 6px; font-size: 8px; line-height: 1.3; }
+.tip svg { flex: 0 0 15px; color: #bf8700; }
+
+.userList { display: grid; gap: 4px; }
+.userRow { display: flex; min-width: 0; min-height: 39px; align-items: center; gap: 7px; padding: 4px 5px; border: 1px solid #edf0f1; border-radius: 7px; }
+.userAvatar { display: grid; width: 26px; height: 26px; flex: 0 0 26px; place-items: center; color: #17604b; background: #e4f5ea; border-radius: 50%; }
+.userIdentity { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.userIdentity b,.userIdentity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.userIdentity b { color: #17241f; font-size: 9px; }
+.userIdentity small { color: var(--admin-muted); font-size: 8px; }
+.roleBadge { flex: 0 0 auto; padding: 4px 6px; border-radius: 999px; font-size: 8px; font-weight: 750; text-transform: capitalize; }
+.roleSuper { color: #075a32; background: #c9f4d0; }
+.roleCommittee { color: #765500; background: #fff0bd; }
+.roleResident { color: #1452a0; background: #d9eaff; }
+.userActions { position: relative; flex: 0 0 20px; }
+.userActions summary { display: grid; width: 20px; height: 24px; place-items: center; color: #52635b; list-style: none; cursor: pointer; }
+.userActions summary::-webkit-details-marker { display: none; }
+.userActions > div { position: absolute; z-index: 5; top: 24px; right: 0; display: grid; min-width: 150px; gap: 7px; padding: 8px; background: var(--admin-surface); border: 1px solid #dfe6e2; border-radius: 7px; box-shadow: 0 6px 20px #0002; }
+.userActions label { display: grid; gap: 4px; color: var(--admin-muted); font-size: 8px; }
+.userActions select,.userActions button { min-height: 28px; padding: 4px 6px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 5px; font-size: 9px; }
+.userActions button { cursor: pointer; }
+.integrationNote { margin: 0 0 6px; padding: 6px; color: #725c14; background: #fff6d8; border-radius: 5px; font-size: 8px; line-height: 1.4; }
+.inviteForm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; margin-top: 8px; }
+.inviteForm label { gap: 3px; font-size: 8px; }
+.inviteForm input,.inviteForm select { height: 28px; padding: 0 6px; font-size: 9px; }
+.inviteForm .outlineButton { grid-column: 1/-1; justify-self: center; min-height: 28px; }
+
+.preferenceList { display: grid; }
+.preferenceRow { display: flex; min-width: 0; min-height: 32px; align-items: center; gap: 7px; border-bottom: 1px solid #edf0f1; }
+.preferenceRow > svg { flex: 0 0 15px; color: #1c3e32; }
+.preferenceRow > span { min-width: 0; flex: 1; overflow: hidden; color: var(--admin-text); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+
+.whatsappCard > .settingRow { min-height: 34px; }
+.whatsappCard > .helperText { margin-top: 5px; }
+.whatsappCard .cardSave { padding-top: 5px; }
+.whatsappCard .outlineButton { min-height: 29px; }
+
+.iconAction {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  color: #17604b;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.iconAction:hover { background: #eff8f3; border-color: #c6dfd4; }
+.backupTiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.backupTile { display: flex; min-width: 0; min-height: 60px; align-items: flex-start; gap: 7px; padding: 8px; color: #17604b; background: #f6f9f7; border: 1px solid #e6eee9; border-radius: 8px; }
+.backupTile > svg { flex: 0 0 20px; margin-top: 2px; }
+.backupTile > span { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.backupTile b { color: #17241f; font-size: 9px; line-height: 1.25; }
+.backupTile small { overflow-wrap: anywhere; color: var(--admin-muted); font-size: 8px; line-height: 1.3; }
+.backupTile em { align-self: flex-start; padding: 2px 6px; color: #725c14; background: #fff1bd; border-radius: 999px; font-size: 7px; font-style: normal; font-weight: 750; }
+.backupTile .successBadge { color: #075a32; background: #c9f4d0; }
+.backupGood { color: #128342; background: #e9f9ed; border-color: #d9f0df; }
+.backupWarning { color: #ad7c0b; background: #fff8e4; border-color: #f1e7c9; }
+.backupCard > .helperText { margin-top: 7px; }
+
+.approvalToggle { display: flex; align-items: center; gap: 7px; color: var(--admin-text); font-size: 9px; white-space: nowrap; }
+.workflow { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) 18px minmax(0, 1fr); align-items: center; gap: 5px; margin: 5px 0 3px; }
+.workflow > div { display: flex; min-width: 0; min-height: 48px; align-items: center; gap: 7px; padding: 6px; border: 1px solid #e0e7e3; border-radius: 8px; }
+.workflow > div > b { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; color: #fff; background: #d5a500; border-radius: 50%; font-size: 12px; }
+.workflow > div > span { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.workflow strong { color: #1a2a23; font-size: 9px; line-height: 1.25; }
+.workflow small { color: var(--admin-muted); font-size: 8px; line-height: 1.25; }
+.workflow > svg { color: #17604b; }
+
+.errorNotice,.successNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.errorNotice { color: #7d2420; background: #fff0ef; border: 1px solid #f1d4d1; }
+.successNotice { color: #075a32; background: #e9f9ed; border: 1px solid #d4efda; }
+.errorNotice button { flex: 0 0 auto; padding: 5px 9px; color: #7d2420; background: #fff; border: 1px solid #e6c6c3; border-radius: 5px; font-size: 9px; font-weight: 700; cursor: pointer; }
+.footerSave { display: flex; justify-content: flex-end; padding-top: 2px; }
+.footerSave .saveButton { min-width: 174px; min-height: 37px; font-size: 11px; }
+
+@media (max-width: 1120px) and (min-width: 761px) {
+  .apartmentCard,.flatCard,.maintenanceCard,.financialYearCard,.usersCard,
+  .notificationsCard,.whatsappCard,.backupCard,.approvalCard { min-height: 0; }
+  .apartmentCard,.flatCard { grid-column: span 6; }
+  .maintenanceCard { grid-column: 1/-1; }
+  .financialYearCard,.usersCard,.notificationsCard,.whatsappCard { grid-column: span 6; }
+  .backupCard,.approvalCard { grid-column: 1/-1; }
+  .settingsGridFocused > .flatCard,.settingsGridFocused > .maintenanceCard,
+  .settingsGridFocused > .notificationsCard,.settingsGridFocused > .whatsappCard { grid-column: span 6; }
+  .settingsGridFocused > .backupCard { grid-column: span 6; }
+}
+
+@media (max-width: 760px) {
+  .settingsPage { gap: 9px; }
+  .tabs { gap: 6px; }
+  .tabs button { min-height: 39px; padding: 0 10px; font-size: 10px; }
+  .settingsGrid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .apartmentCard,.flatCard,.maintenanceCard,.financialYearCard,.usersCard,
+  .notificationsCard,.whatsappCard,.backupCard,.approvalCard,
+  .settingsGridFocused > .flatCard,.settingsGridFocused > .maintenanceCard,
+  .settingsGridFocused > .notificationsCard,.settingsGridFocused > .whatsappCard,
+  .settingsGridFocused > .usersCard,.settingsGridFocused > .approvalCard,
+  .settingsGridBackup > .backupCard { grid-column: 1; }
+  .card { padding: 11px; }
+  .cardHeader { font-size: 14px; }
+  .apartmentBody { grid-template-columns: minmax(90px, 30%) minmax(0, 1fr); }
+  .buildingImage { min-height: 145px; }
+  .backupTiles { grid-template-columns: 1fr; }
+  .backupTile { min-height: 53px; }
+  .workflow { grid-template-columns: 1fr; }
+  .workflow > svg { justify-self: center; transform: rotate(90deg); }
+}
+
+@media (max-width: 420px) {
+  .apartmentBody { grid-template-columns: 1fr; }
+  .buildingImage { min-height: 96px; }
+  .buildingImage svg { width: 45px; }
+  .inviteForm { grid-template-columns: 1fr; }
+  .inviteForm .outlineButton { grid-column: 1; }
+  .approvalToggle { font-size: 8px; }
+  .workflow > div { min-height: 44px; }
+}

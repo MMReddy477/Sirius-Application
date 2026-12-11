@@ -1,0 +1,69 @@
+.page { display: grid; gap: 12px; max-width: none; margin: 0 auto; padding: 8px 0 18px; color: var(--admin-text); font-family: Arial, sans-serif; }
+.heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 0 0 4px; }
+.eyebrow { margin: 0 0 6px; color: var(--admin-gold-dark); font-size: 9px; font-weight: 800; letter-spacing: .12em; }
+.heading h1 { margin: 0; color: var(--admin-green); font-family: Arial, sans-serif; font-size: clamp(22px, 3vw, 27px); font-weight: 750; line-height: 1.15; }
+.heading p { max-width: 620px; margin: 7px 0 0; color: var(--admin-muted); font-size: 12px; line-height: 1.5; }
+.periodSelectors { display: grid; width: min(390px, 48%); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px; }
+.periodSelectors label { display: grid; gap: 5px; color: var(--admin-muted); font-size: 10px; font-weight: 700; }
+.periodSelectors select { width: 100%; min-height: 38px; padding: 0 10px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 6px; font: inherit; font-size: 11px; }
+.privacyNote { display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px; color: #15583f; background: #edf8f1; border: 1px solid #d5eadc; border-radius: 7px; }
+.privacyNote svg { flex: 0 0 auto; margin-top: 1px; }
+.privacyNote p { margin: 0; font-size: 11px; line-height: 1.5; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.reportCard { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; gap: 9px 12px; padding: 14px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; box-shadow: 0 2px 6px #183d320b; }
+.icon { display: grid; width: 40px; height: 40px; place-items: center; color: var(--admin-green); background: #eaf5ee; border-radius: 8px; }
+.reportCard h2 { margin: 0; color: var(--admin-green); font-size: 14px; line-height: 1.35; }
+.reportCard p { margin: 6px 0; color: var(--admin-muted); font-size: 11px; line-height: 1.5; }
+.reportCard small { color: var(--admin-muted); font-size: 10px; }
+.reportCard button { display: inline-flex; min-height: 38px; grid-column: 2; align-items: center; justify-content: center; gap: 7px; justify-self: start; padding: 0 13px; color: white; background: var(--admin-green); border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 10px; font-weight: 700; }
+.reportCard button:hover:not(:disabled) { background: #07533f; }
+.reportCard button:disabled { color: #79827e; background: #e8ece9; cursor: not-allowed; }
+.unavailable { padding: 15px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 9px; }
+.unavailableHeading { display: flex; align-items: center; gap: 8px; }
+.unavailableHeading svg { color: var(--admin-gold-dark); }
+.unavailableHeading h2 { margin: 0; color: var(--admin-green); font-size: 14px; }
+.unavailable > p { margin: 7px 0 12px; color: var(--admin-muted); font-size: 11px; line-height: 1.5; }
+.unavailableGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.unavailableGrid button { display: flex; min-width: 0; align-items: center; gap: 8px; padding: 10px; color: var(--admin-muted); background: var(--admin-bg); border: 1px solid var(--admin-line); border-radius: 6px; font: inherit; font-size: 11px; text-align: left; }
+.unavailableGrid button span { margin-left: auto; font-size: 9px; white-space: nowrap; }
+.notice,.error { margin: 0; padding: 11px 13px; border-radius: 6px; font-size: 11px; line-height: 1.5; }
+.notice { color: #15583f; background: #edf8f1; border: 1px solid #d5eadc; }
+.error { color: #8c2525; background: #fff1f1; border: 1px solid #f1d0d0; }
+.downloadCard { display: grid; gap: 13px; padding: 16px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; box-shadow: 0 2px 6px #183d320b; }
+.downloadCard h2 { margin: 0; color: var(--admin-text); font-size: clamp(22px, 3vw, 29px); }
+.previewCard { display: grid; gap: 12px; padding: 15px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; }
+.previewCard h2 { margin: 0; color: var(--admin-text); font-size: 19px; }
+.previewCard > div:first-child > p:last-child { margin: 6px 0 0; color: var(--admin-muted); font-size: 12px; }
+.previewTableWrap { overflow-x: auto; }
+.previewTable { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+.previewTable th { padding: 9px 10px; color: #fff; background: var(--admin-green); text-align: left; }
+.previewTable td { padding: 8px 10px; border-bottom: 1px solid var(--admin-line); }
+.previewTable tr:nth-child(even) td { background: #f7faf8; }
+.downloadDetails { display: flex; align-items: center; gap: 14px; }
+.downloadDetails .icon { width: 42px; height: 42px; flex: 0 0 auto; color: #16813d; background: transparent; }
+.iconAction { padding: 0; border: 0; border-radius: 8px; cursor: pointer; }
+.iconAction:hover { background: #eaf5ee; }
+.iconAction:focus-visible { outline: 2px solid #16813d; outline-offset: 3px; }
+.downloadDetails strong { display: block; color: var(--admin-text); font-size: 15px; }
+.downloadDetails p,.downloadDetails small { display: block; margin: 5px 0 0; color: var(--admin-muted); font-size: 12px; line-height: 1.5; }
+.downloadButton { display: flex; width: 100%; min-height: 46px; align-items: center; justify-content: center; gap: 8px; color: white; background: var(--admin-green); border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 750; }
+.downloadButton:hover:not(:disabled) { background: #20594d; }
+.downloadButton:disabled { background: #9eaaa2; cursor: not-allowed; }
+.downloadNote { margin: 0; color: var(--admin-muted); font-size: 12px; line-height: 1.5; }
+
+@media (max-width: 760px) {
+  .page { gap: 10px; padding: 6px 0 12px; }
+  .heading { align-items: stretch; flex-direction: column; }
+  .periodSelectors { width: 100%; }
+  .grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 430px) {
+  .reportCard { padding: 12px; }
+  .downloadCard { padding: 16px; }
+  .previewCard { padding: 12px; }
+  .periodSelectors { gap: 8px; }
+  .periodSelectors select { min-height: 40px; padding: 0 10px; font-size: 11px; }
+  .unavailable { padding: 12px; }
+  .unavailableGrid { grid-template-columns: 1fr; }
+}

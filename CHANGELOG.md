@@ -1,6 +1,27 @@
 # Changelog
 
+## 2026-12-08
+- Flat cards now open a compact, scrollable maintenance editor with a permanently visible save action and Payment received / Yet to receive choices. Payment uses the protected maintenance API; live Supabase persistence remains unverified because project credentials and migrations are not configured.
+- Maintenance month/year filters and flat dialogs default to the current local month/year; earlier sample months remain selectable. Added regression coverage for current-period defaults, in-session updates, and mobile dialog controls.
+- Added mobile-responsive English/Telugu accounting previews for maintenance collection, staff salary/festival history, AMC services, category-aware expense entry, public expenditure rows and searchable/date-filtered documents.
+- Added sample-only interactions for resident autofill, remaining-dues calculation, staff/AMC payment fields, local attachment selection and safe document-preview notices. No action persists data, uploads files, generates receipts or sends WhatsApp messages.
+- Updated admin browser coverage for the new modules; verified 15 unit tests, 22 Playwright tests, lint, TypeScript and production build.
+- Added integer-paise maintenance bill generation/allocation rules with idempotent flat-month billing, oldest-due payment allocation, advance handling, and focused unit tests.
+- Added a Supabase accounting schema foundation for apartment-scoped flats/residents, maintenance receipts, staff commitments/payments, AMC contracts, expenses, documents, approvals, audit history, reversals, a unique financial ledger, and draft/review/approved/published statements.
+- Added tenant-scoped RLS policies, private Storage bucket setup, immutable verified/approved postings, second-person approval checks, and aggregate-only published accounting functions. Migration is not yet applied or integration-tested against a Supabase project.
+- Grouped admin navigation and renamed quick actions to match the requested daily-work layout; kept the workspace explicitly non-persistent and preserved the public homepage.
+- Added a Playwright option to reuse an already-running local development server; deterministic admin empty-state coverage now selects an unsupported sample month.
+- Added an opt-in, session-only randomized demo mode across dashboard, maintenance, reports, staff, AMC, expenses, documents, public expenditure and placeholder modules. The banner clearly marks mock values; payment writes and verification are blocked, while Excel downloads use a separate `PREVIEW` filename and workbook warning.
+- Matched the monthly accounts workbook to the supplied two-sheet Excel reference (`Monthly Accounts`, `Water Tanker Details`), including its six maintenance columns and summary sections. Only authorized maintenance records and approved statements are exported; disconnected tanker records are not fabricated.
+- Enabled a separate randomized demo workbook download so users can inspect the Excel layout without live data; generated dates/amounts are labeled as preview-only and are never presented as actual accounts.
+- Made the spreadsheet icon invoke the same export handler as the main download button, gave it the same emerald color, and added a clear no-records response. Matched the flat status grid's paid, partial and pending colors and floor/flat tile styling to the supplied reference.
+- Verified TypeScript, targeted ESLint, all 17 unit tests, and all 13 admin Playwright tests. Production build was not rerun after these final changes.
+
 ## 2026-12-07
+- Added a standalone responsive `/admin` workspace, linked from the existing Admin preview entry while preserving the public homepage. Added grouped module navigation, mobile bottom navigation, bilingual labels, theme toggle, date-range controls and searchable 20-flat layout.
+- Admin finance reads only approved published snapshots, sums annual totals in integer paise and draws its chart from approved history. Missing private/operational records remain unavailable; admin quick actions do not claim to save or publish.
+- Removed the legacy static admin dashboard’s fabricated balances and resident payment statuses from the homepage preview. Authentication, role authorization, operational schemas and write workflows remain future work.
+- Added admin unit/browser coverage and a configurable Playwright test port for local port conflicts.
 - Compacted the desktop dashboard to fit one screen at common laptop sizes in English and Telugu. Replaced 4 Blocks with 5 Floors | 4 Flats per Floor.
 - Replaced the reporting-period popup with a visible month dropdown that requests published month-specific statements and supports distinct sample statements for June–November 2026. Sample categories, collections and balances reconcile across months. Verified five unit tests and eight browser tests.
 - Defaulted the public dashboard to the latest approved statement, falling back to the newest eligible sample month only when no statement is published.

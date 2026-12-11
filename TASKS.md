@@ -4,7 +4,7 @@
 - Initialize Next.js and TypeScript
 - Build responsive public homepage
 - Build resident dashboard preview
-- Build admin dashboard and floor overview
+- Build initial admin preview and floor overview (legacy hard-coded financial preview removed)
 - Build security dashboard preview
 - Add English/Telugu language control
 - Verify production build
@@ -22,11 +22,33 @@
 - Replace 4 Blocks with 5 Floors | 4 Flats per Floor
 - Add month dropdown with corresponding published/sample values and carry sample balances between months
 - Verify the complete desktop dashboard fits one screen at 1280×720, 1366×768 and 1440×900 in both languages
+- Add separate responsive `/admin` workspace linked from the existing Admin preview entry
+- Read published admin summary values only from the anonymous-safe approved financial endpoint
+- Add exact-paise annual totals, published-history chart, safe private-data empty states, grouped module navigation, and bilingual responsive controls
+- Add focused admin unit and Playwright coverage
+- Align admin sidebar groups and prominent shortcuts with the requested accounting workflow
+- Add responsive English/Telugu accounting previews for maintenance, staff payments, AMC, expenses, public expenditure and document registers, with illustrative data and explicit non-persistence states
+- Connect flat-card maintenance editor to protected maintenance API, with received/pending status control, current-month/year defaults and month/year filtering; verify same-record updates with API-mocked Playwright tests
+- Add interactive payment/expense fields, maintenance due calculations, category/date document filters and mobile layouts; verify with focused Playwright tests
+- Add integer-paise maintenance bill, FIFO receipt allocation, advance, status and outstanding calculation helpers with focused tests
+- Author apartment-scoped accounting schema with role-based RLS, idempotent monthly bill generation, verified/approved unique ledger postings, reversal records, audit history, private document storage, and versioned public statement workflow
+- Add the reference-matched `Monthly Accounts` and `Water Tanker Details` Excel sheets, with the six requested maintenance columns, summary totals, exact filename pattern, and an accessible emerald download icon
+- Add opt-in session-only randomized demo data across dashboard modules; block writes/verification and allow Excel only as a clearly labeled `PREVIEW` workbook
+- Verify report workbook content/icon color, random preview controls, responsive tablet layout, TypeScript, lint and unit tests; focused admin Playwright suite passes
+- Match the supplied final admin dashboard reference while preserving the public homepage and existing accounting modules
+- Rebuild Add New Expense around the supplied form reference with category-specific fields, bill/voucher selection, and explicit preview-only actions
+- Verify expense-form behavior, Telugu labels, and admin layout at mobile and tablet widths
 
 ## Remaining
 - Connect Supabase authentication and PostgreSQL
-- Implement database migrations and RLS
+- Apply both migrations to a configured Supabase staging project and verify SQL execution, RLS boundaries, trigger behavior, storage policies and ledger reconciliation before production use
+- Implement protected administrative sign-in, membership provisioning and route/API authorization before enabling administrative records or writes
+- Connect `/admin` to authenticated server-side reads and writes for maintenance, expenses, staff commitments/payments, contracts, documents, approvals, audit, and public statement publication
+- Implement staff advance/deduction reconciliation, contract renewal reminders, PDF receipts, WhatsApp sharing, document preview/download, and sanitized public-copy publishing
+- Implement the public approved-ledger API mapping and compare it against the existing snapshot read path without exposing resident identifiers or original documents
+- Complete operational modules for water, complaints, announcements, visitors, parking, and events
 - Replace demo figures with live data
 - Add real apartment imagery and configured contact details
 - Add PWA manifests and service worker
+- Add database-backed integration coverage for duplicate billing, allocation, ledger exactly-once behavior, approvals/reversals, tenant isolation, storage permissions and publication corrections
 - Extend automated coverage as backend workflows are implemented

@@ -1,0 +1,527 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import {
+  ArrowRight, Bell, Building2, CalendarDays, ChartNoAxesCombined, Check, CheckCircle2, ChevronDown,
+  Cloud, Coins, Database, FileText, Globe, HardDrive, Info, MapPin, MessageCircle,
+  MoreVertical, Plus, RefreshCw, Settings, ShieldCheck, Users,
+} from "lucide-react";
+import { useLanguage } from "@/src/lib/language";
+import styles from "./settings.module.css";
+
+type SettingsTab = "General" | "Flats & Maintenance" | "Users & Access" | "Notifications" | "Backup & Data" | "Public Page";
+type NotificationPreferences = {
+  maintenanceDue: boolean;
+  expenseApproval: boolean;
+  amcRenewal: boolean;
+  monthlyAccount: boolean;
+  generalNotices: boolean;
+};
+type SettingsDraft = {
+  name: string;
+  location: string;
+  monthlyRate: string;
+  effectiveFrom: string;
+  autoCreateMonthlyBills: boolean;
+  financialYearStart: string;
+  notificationPreferences: NotificationPreferences;
+  whatsappRemindersEnabled: boolean;
+  whatsappReminderDays: number;
+  whatsappIncludePendingFlats: boolean;
+  approvalWorkflowEnabled: boolean;
+};
+type UserRecord = { id: string; email: string | null; role: string; active: boolean };
+type BackupStatus = {
+  walgEnabled: boolean;
+  pitrEnabled: boolean;
+  latestBackup: { insertedAt: string; isPhysical: boolean; status: string } | null;
+};
+type SettingsResponse = {
+  settings: Omit<SettingsDraft, "monthlyRate"> & { monthlyRatePaise: string };
+  users: UserRecord[];
+  userDirectoryMessage: string | null;
+  currentUserId: string;
+  currentUserRole: "super_admin" | "admin";
+};
+type ApiError = { error?: { message?: string } };
+
+const tabs: { label: SettingsTab; icon: typeof Settings }[] = [
+  { label: "General", icon: Settings },
+  { label: "Flats & Maintenance", icon: Building2 },
+  { label: "Users & Access", icon: Users },
+  { label: "Notifications", icon: Bell },
+  { label: "Backup & Data", icon: Database },
+  { label: "Public Page", icon: Globe },
+];
+
+const defaultPreferences: NotificationPreferences = {
+  maintenanceDue: true,
+  expenseApproval: true,
+  amcRenewal: true,
+  monthlyAccount: true,
+  generalNotices: true,
+};
+
+function financialYearStart() {
+  const now = new Date();
+  const year = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return `${year}-04-01`;
+}
+
+function rupeesFromPaise(value: string) {
+  try {
+    const paise = BigInt(value);
+    return `${paise / 100n}.${String(paise % 100n).padStart(2, "0")}`;
+  } catch {
+    return "0.00";
+  }
+}
+
+function paiseFromRupees(value: string) {
+  if (!/^(0|[1-9]\d*)(\.\d{1,2})?$/.test(value)) return null;
+  const [whole, fraction = ""] = value.split(".");
+  return (BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"))).toString();
+}
+
+function defaultDraft(): SettingsDraft {
+  return {
+    name: "MY ABODE THE SIRIUS",
+    location: "Bandlaguda Jagir, Hyderabad",
+    monthlyRate: "2000.00",
+    effectiveFrom: new Date().toISOString().slice(0, 7),
+    autoCreateMonthlyBills: true,
+    financialYearStart: financialYearStart(),
+    notificationPreferences: { ...defaultPreferences },
+    whatsappRemindersEnabled: false,
+    whatsappReminderDays: 3,
+    whatsappIncludePendingFlats: true,
+    approvalWorkflowEnabled: true,
+  };
+}
+
+async function messageFrom(response: Response) {
+  try {
+    const payload = await response.json() as ApiError;
+    return payload.error?.message ?? "The settings request could not be completed.";
+  } catch {
+    return "The settings service returned an invalid response.";
+  }
+}
+
+function Toggle({ label, checked, onChange, disabled = false }: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={`${styles.toggle} ${checked ? styles.toggleOn : ""}`}
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    ><span /></button>
+  );
+}
+
+function CardHeader({ icon: Icon, children, gold = false }: { icon: typeof Settings; children: ReactNode; gold?: boolean }) {
+  return <h2 className={styles.cardHeader}><Icon className={gold ? styles.goldIcon : ""} size={22} />{children}</h2>;
+}
+
+function SaveButton({ onClick, disabled, children = "Save Changes" }: { onClick: () => void; disabled: boolean; children?: string }) {
+  return <button type="button" className={styles.saveButton} onClick={onClick} disabled={disabled}><Check size={16} />{children}</button>;
+}
+
+export default function SettingsModule() {
+  const { t } = useLanguage();
+  const [activeTab, setActiveTab] = useState<SettingsTab>("General");
+  const [draft, setDraft] = useState<SettingsDraft>(defaultDraft);
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [currentUserId, setCurrentUserId] = useState("");
+  const [currentUserRole, setCurrentUserRole] = useState<"super_admin" | "admin">("admin");
+  const [userDirectoryMessage, setUserDirectoryMessage] = useState<string | null>(null);
+  const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
+  const [backupMessage, setBackupMessage] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [connected, setConnected] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [userName, setUserName] = useState("");
+  const [userEmail, setUserEmail] = useState("");
+  const [userRole, setUserRole] = useState("committee");
+  const [inviting, setInviting] = useState(false);
+  const [testingWhatsApp, setTestingWhatsApp] = useState(false);
+  const [updatingUserId, setUpdatingUserId] = useState("");
+
+  const updateDraft = useCallback((patch: Partial<SettingsDraft>) => {
+    setDraft(current => ({ ...current, ...patch }));
+  }, []);
+
+  const loadSettings = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const response = await fetch("/api/admin/settings", { cache: "no-store" });
+      if (!response.ok) throw new Error(await messageFrom(response));
+      const payload = await response.json() as SettingsResponse;
+      setDraft({
+        ...payload.settings,
+        monthlyRate: rupeesFromPaise(payload.settings.monthlyRatePaise),
+      });
+      setUsers(payload.users);
+      setUserDirectoryMessage(payload.userDirectoryMessage);
+      setCurrentUserId(payload.currentUserId);
+      setCurrentUserRole(payload.currentUserRole);
+      setConnected(true);
+      return true;
+    } catch (error) {
+      setConnected(false);
+      setLoadError(error instanceof Error ? error.message : "Settings could not be loaded.");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadBackups = useCallback(async () => {
+    setBackupMessage("");
+    try {
+      const response = await fetch("/api/admin/settings/backups", { cache: "no-store" });
+      if (!response.ok) throw new Error(await messageFrom(response));
+      setBackupStatus(await response.json() as BackupStatus);
+    } catch (error) {
+      setBackupStatus(null);
+      setBackupMessage(error instanceof Error ? error.message : "Backup status could not be loaded.");
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadSettings();
+      void loadBackups();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadBackups, loadSettings]);
+
+  const saveSettings = useCallback(async () => {
+    if (!connected || saving) return;
+    const monthlyRatePaise = paiseFromRupees(draft.monthlyRate);
+    if (monthlyRatePaise === null) {
+      setNotice("Enter a valid monthly maintenance amount using up to two decimal places.");
+      return;
+    }
+    setSaving(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...draft, monthlyRatePaise }),
+      });
+      if (!response.ok) throw new Error(await messageFrom(response));
+      if (!await loadSettings()) {
+        setNotice("Settings were saved, but the latest values could not be reloaded.");
+        return;
+      }
+      setNotice("Settings saved to the shared apartment database.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Settings could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  }, [connected, draft, loadSettings, saving]);
+
+  const inviteUser = useCallback(async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!connected || inviting) return;
+    setInviting(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/settings/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: userName, email: userEmail, role: userRole }),
+      });
+      if (!response.ok) throw new Error(await messageFrom(response));
+      setUserName("");
+      setUserEmail("");
+      setNotice(await loadSettings()
+        ? "Invitation sent and apartment access assigned."
+        : "Invitation sent and apartment access assigned, but the user list could not be refreshed.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "The user could not be invited.");
+    } finally {
+      setInviting(false);
+    }
+  }, [connected, inviting, loadSettings, userEmail, userName, userRole]);
+
+  const sendWhatsAppTest = useCallback(async () => {
+    if (!connected || testingWhatsApp) return;
+    setTestingWhatsApp(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/settings/whatsapp-test", { method: "POST" });
+      if (!response.ok) throw new Error(await messageFrom(response));
+      setNotice("Test message accepted by Twilio for the configured, opted-in test recipient.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "The WhatsApp test message could not be sent.");
+    } finally {
+      setTestingWhatsApp(false);
+    }
+  }, [connected, testingWhatsApp]);
+
+  const updateUserAccess = useCallback(async (userId: string, action: "update_role" | "deactivate" | "activate", role?: string) => {
+    if (!connected || updatingUserId) return;
+    setUpdatingUserId(userId);
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/settings/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, userId, role }),
+      });
+      if (!response.ok) throw new Error(await messageFrom(response));
+      const refreshed = await loadSettings();
+      const actionLabel = action === "deactivate" ? "Apartment access deactivated." : action === "activate" ? "Apartment access reactivated." : "Apartment role updated.";
+      setNotice(refreshed ? actionLabel : `${actionLabel} The user list could not be refreshed.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "The apartment user's access was not updated.");
+    } finally {
+      setUpdatingUserId("");
+    }
+  }, [connected, loadSettings, updatingUserId]);
+
+  const years = useMemo(() => {
+    const currentStart = Number(financialYearStart().slice(0, 4));
+    return Array.from({ length: Math.max(8, currentStart - 2022 + 3) }, (_, index) => 2023 + index);
+  }, []);
+  const selectedFinancialYear = Number(draft.financialYearStart.slice(0, 4));
+  const saveDisabled = !connected || loading || saving;
+
+  function renderApartmentCard() {
+    return <article className={`${styles.card} ${styles.apartmentCard}`}>
+      <CardHeader icon={Building2} gold>{t("Apartment Details")}</CardHeader>
+      <div className={styles.apartmentBody}>
+        <div className={styles.buildingImage} aria-hidden="true"><Building2 size={61} /></div>
+        <div className={styles.apartmentFields}>
+          <label><span>{t("Apartment Name")} *</span><input value={draft.name} maxLength={120} onChange={event => updateDraft({ name: event.target.value })} disabled={!connected} /></label>
+          <label><span>{t("Location")}</span><span className={styles.inputIcon}><MapPin size={15} /><input value={draft.location} maxLength={240} onChange={event => updateDraft({ location: event.target.value })} disabled={!connected} /></span></label>
+          <div className={styles.apartmentStats}>
+            <div><span>{t("Total Floors")}</span><strong>5</strong></div>
+            <div><span>{t("Flats per Floor")}</span><strong>4</strong></div>
+            <div className={styles.totalFlats}><span>{t("Total Flats")}</span><strong>20</strong></div>
+          </div>
+        </div>
+      </div>
+    </article>;
+  }
+
+  function renderFlatCard() {
+    return <article className={`${styles.card} ${styles.flatCard}`}>
+      <CardHeader icon={Building2} gold>{t("Flat Configuration (20 Flats)")}</CardHeader>
+      <div className={styles.flatGrid}>
+        <div className={styles.flatGridHeader}><b>{t("Floor")}</b><b>{t("Flats (4 per floor)")}</b></div>
+        {[5, 4, 3, 2, 1].map(floor => <div className={styles.flatGridRow} key={floor}>
+          <b>{t("Floor")} {floor}</b>
+          <div>{[1, 2, 3, 4].map(number => <span key={number}>{floor}0{number}</span>)}</div>
+        </div>)}
+      </div>
+      <p className={styles.helperText}>{t("Flat counts are fixed by the configured apartment layout.")}</p>
+    </article>;
+  }
+
+  function renderMaintenanceCard() {
+    return <article className={`${styles.card} ${styles.maintenanceCard}`}>
+      <CardHeader icon={Coins} gold>{t("Maintenance Settings")}</CardHeader>
+      <label className={styles.stackedField}><span>{t("Monthly Maintenance Amount (₹)")} *</span><input type="number" min="0" step="0.01" value={draft.monthlyRate} onChange={event => updateDraft({ monthlyRate: event.target.value })} disabled={!connected} /></label>
+      <label className={styles.stackedField}><span>{t("Effective From")}</span><input type="month" value={draft.effectiveFrom} onChange={event => updateDraft({ effectiveFrom: event.target.value })} disabled={!connected} /></label>
+      <div className={styles.settingRow}><span>{t("Auto-create monthly bills")}<small>{t("When an authorized admin opens a month")}</small></span><Toggle label={t("Auto-create monthly bills")} checked={draft.autoCreateMonthlyBills} onChange={autoCreateMonthlyBills => updateDraft({ autoCreateMonthlyBills })} disabled={!connected} /></div>
+      <div className={styles.cardSave}><SaveButton onClick={() => void saveSettings()} disabled={saveDisabled} /></div>
+    </article>;
+  }
+
+  function renderFinancialYearCard() {
+    return <article className={`${styles.card} ${styles.financialYearCard}`}>
+      <CardHeader icon={CalendarDays} gold>{t("Financial Year")}</CardHeader>
+      <label className={styles.stackedField}><span>{t("Financial Year")} *</span><span className={styles.selectIcon}><select
+        aria-label={t("Financial year")}
+        value={selectedFinancialYear}
+        onChange={event => updateDraft({ financialYearStart: `${event.target.value}-04-01` })}
+        disabled={!connected}
+      >{years.map(year => <option value={year} key={year}>Apr {year} – Mar {year + 1}</option>)}</select><ChevronDown size={16} /></span></label>
+      <div className={styles.tip}><Info size={16} />{t("Used for annual reports and summaries.")}</div>
+      <div className={styles.cardSave}><SaveButton onClick={() => void saveSettings()} disabled={saveDisabled} /></div>
+    </article>;
+  }
+
+  function renderUsersCard() {
+    return <article className={`${styles.card} ${styles.usersCard}`}>
+      <CardHeader icon={Users}>{t("User & Admin Access")}</CardHeader>
+      {userDirectoryMessage && <p className={styles.integrationNote} role="status">{userDirectoryMessage}</p>}
+      <div className={styles.userList}>
+        {users.map(user => <div className={styles.userRow} key={user.id}>
+          <span className={styles.userAvatar}><Users size={17} /></span>
+          <span className={styles.userIdentity}>
+            <b>{user.id === currentUserId ? "Admin (You)" : user.email ?? "Apartment user"}</b>
+            <small>{user.id === currentUserId ? "Full access to all modules" : user.active ? user.email ?? `Account ${user.id.slice(0, 8)}` : t("Inactive")}</small>
+          </span>
+          <span className={`${styles.roleBadge} ${user.role === "super_admin" ? styles.roleSuper : user.role === "committee" ? styles.roleCommittee : styles.roleResident}`}>{user.role.replace("_", " ")}</span>
+          {currentUserRole === "super_admin" && user.id !== currentUserId && <details className={styles.userActions}>
+            <summary aria-label={t("Manage access for {email}", { email: user.email ?? user.id })}><MoreVertical size={17} /></summary>
+            <div>
+              {user.active && <label><span>{t("Role")}</span><select
+                aria-label={t("Role for {email}", { email: user.email ?? user.id })}
+                value={user.role}
+                onChange={event => void updateUserAccess(user.id, "update_role", event.target.value)}
+                disabled={updatingUserId === user.id}
+              >
+                {["super_admin", "admin", "treasurer", "committee", "viewer"].map(role => <option value={role} key={role}>{t(role.replace("_", " "))}</option>)}
+              </select></label>}
+              <button type="button" onClick={() => void updateUserAccess(user.id, user.active ? "deactivate" : "activate")} disabled={updatingUserId === user.id}>
+                {t(user.active ? "Deactivate access" : "Activate access")}
+              </button>
+            </div>
+          </details>}
+        </div>)}
+        {!users.length && !userDirectoryMessage && <p className={styles.helperText}>{loading ? t("Loading users…") : t("No active apartment users were found.")}</p>}
+      </div>
+      {currentUserRole === "super_admin" && <form className={styles.inviteForm} onSubmit={event => void inviteUser(event)}>
+        <label><span>{t("Name")}</span><input value={userName} maxLength={120} onChange={event => setUserName(event.target.value)} required disabled={!connected} /></label>
+        <label><span>{t("Email")}</span><input type="email" value={userEmail} onChange={event => setUserEmail(event.target.value)} required disabled={!connected} /></label>
+        <label><span>{t("Role")}</span><select value={userRole} onChange={event => setUserRole(event.target.value)} disabled={!connected}>
+          <option value="committee">{t("Committee")}</option>
+          <option value="viewer">{t("Resident / Viewer")}</option>
+          <option value="treasurer">{t("Treasurer")}</option>
+          <option value="admin">{t("Admin")}</option>
+          <option value="super_admin">{t("Super Admin")}</option>
+        </select></label>
+        <button type="submit" className={styles.outlineButton} disabled={!connected || inviting}><Plus size={16} />{inviting ? t("Inviting…") : t("Add User")}</button>
+      </form>}
+    </article>;
+  }
+
+  function renderNotificationsCard() {
+    const entries: [keyof NotificationPreferences, string, typeof Bell][] = [
+      ["maintenanceDue", "Maintenance due reminders", Coins],
+      ["expenseApproval", "Expense approval alerts", FileText],
+      ["amcRenewal", "AMC renewal reminders", Settings],
+      ["monthlyAccount", "Monthly account published", ChartNoAxesCombined],
+      ["generalNotices", "General notices & updates", Bell],
+    ];
+    return <article className={`${styles.card} ${styles.notificationsCard}`}>
+      <CardHeader icon={Bell} gold>{t("Notification Preferences")}</CardHeader>
+      <div className={styles.preferenceList}>{entries.map(([key, label, Icon]) => <div className={styles.preferenceRow} key={key}>
+        <Icon size={16} /><span>{t(label)}</span><Toggle
+          label={t(label)}
+          checked={draft.notificationPreferences[key]}
+          onChange={checked => updateDraft({ notificationPreferences: { ...draft.notificationPreferences, [key]: checked } })}
+          disabled={!connected}
+        />
+      </div>)}</div>
+    </article>;
+  }
+
+  function renderWhatsAppCard() {
+    return <article className={`${styles.card} ${styles.whatsappCard}`}>
+      <CardHeader icon={MessageCircle}>{t("WhatsApp Reminders")}</CardHeader>
+      <div className={styles.settingRow}><span>{t("Send WhatsApp reminders")}</span><Toggle label={t("Send WhatsApp reminders")} checked={draft.whatsappRemindersEnabled} onChange={whatsappRemindersEnabled => updateDraft({ whatsappRemindersEnabled })} disabled={!connected} /></div>
+      <label className={styles.settingRow}><span>{t("Reminder before due date")}</span><select aria-label={t("Reminder before due date")} value={draft.whatsappReminderDays} onChange={event => updateDraft({ whatsappReminderDays: Number(event.target.value) })} disabled={!connected}>
+        {[1, 3, 5, 7, 10, 15].map(days => <option key={days} value={days}>{days} {t("Days")}</option>)}
+      </select></label>
+      <div className={styles.settingRow}><span>{t("Also send for pending flats")}</span><Toggle label={t("Also send for pending flats")} checked={draft.whatsappIncludePendingFlats} onChange={whatsappIncludePendingFlats => updateDraft({ whatsappIncludePendingFlats })} disabled={!connected} /></div>
+      <p className={styles.helperText}>{t("Automated reminders require resident consent and a scheduled delivery service. Test sends only to the configured opt-in number.")}</p>
+      <div className={styles.cardSave}><button type="button" className={styles.outlineButton} onClick={() => void sendWhatsAppTest()} disabled={!connected || testingWhatsApp}><MessageCircle size={16} />{testingWhatsApp ? t("Sending…") : t("Test WhatsApp")}</button></div>
+    </article>;
+  }
+
+  function renderBackupCard() {
+    const lastBackupLabel = backupStatus?.latestBackup
+      ? new Date(backupStatus.latestBackup.insertedAt).toLocaleString("en-IN", {
+        day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+      })
+      : t("No completed backup reported");
+    return <article className={`${styles.card} ${styles.backupCard}`}>
+      <div className={styles.cardHeaderRow}>
+        <CardHeader icon={Database} gold>{t("Database & Backup Status")}</CardHeader>
+        <button type="button" className={styles.iconAction} aria-label={t("Refresh backup status")} onClick={() => void loadBackups()}><RefreshCw size={15} /></button>
+      </div>
+      <div className={styles.backupTiles}>
+        <div className={`${styles.backupTile} ${connected ? styles.backupGood : styles.backupWarning}`}>
+          {connected ? <CheckCircle2 size={22} /> : <Info size={22} />}
+          <span><b>{connected ? t("Database: Connected") : t("Database status unavailable")}</b><small>{connected ? t("Supabase") : t("Sign in and apply migrations")}</small></span>
+        </div>
+        <div className={styles.backupTile}>
+          <Cloud size={21} />
+          <span><b>{t("Last Backup")}</b><small>{backupStatus ? lastBackupLabel : backupMessage || t("Loading backup status…")}</small><em className={backupStatus?.latestBackup ? styles.successBadge : ""}>{backupStatus?.latestBackup?.status ?? t("Not connected")}</em></span>
+        </div>
+        <div className={styles.backupTile}>
+          <HardDrive size={21} />
+          <span><b>{t("Supabase Backups")}</b><small>{backupStatus?.pitrEnabled ? t("Point-in-time recovery enabled") : backupStatus?.walgEnabled ? t("Platform-managed daily backups") : t("Status unavailable")}</small><em>{t("Managed in Supabase")}</em></span>
+        </div>
+      </div>
+      <p className={styles.helperText}>{t("Daily backup timing and retention are controlled by the Supabase project plan; this page reports status only.")}</p>
+    </article>;
+  }
+
+  function renderApprovalCard() {
+    return <article className={`${styles.card} ${styles.approvalCard}`}>
+      <div className={styles.cardHeaderRow}>
+        <CardHeader icon={ShieldCheck} gold>{t("Public Information – Approval Workflow")}</CardHeader>
+        <div className={styles.approvalToggle}><span>{t("Enable approval workflow")}</span><Toggle label={t("Enable approval workflow")} checked={draft.approvalWorkflowEnabled} onChange={approvalWorkflowEnabled => updateDraft({ approvalWorkflowEnabled })} disabled={!connected} /></div>
+      </div>
+      <div className={styles.workflow}>
+        <div><b>1</b><span><strong>{t("Add / Update")}</strong><small>{t("Accounts, expenses, bills")}</small></span></div>
+        <ArrowRight size={17} />
+        <div><b>2</b><span><strong>{t("Committee Approval")}</strong><small>{t("Review & approve")}</small></span></div>
+        <ArrowRight size={17} />
+        <div><b>3</b><span><strong>{t("Publish to Public Page")}</strong><small>{t("Transparent & safe view")}</small></span></div>
+      </div>
+      <p className={styles.helperText}>{t("Database authorization still requires an independent reviewer for public financial publication, even if this display preference is disabled.")}</p>
+    </article>;
+  }
+
+  const tabContent = () => {
+    const focused = `${styles.settingsGrid} ${styles.settingsGridFocused}`;
+    if (activeTab === "Flats & Maintenance") return <div className={focused}>{renderFlatCard()}{renderMaintenanceCard()}</div>;
+    if (activeTab === "Users & Access") return <div className={focused}>{renderUsersCard()}</div>;
+    if (activeTab === "Notifications") return <div className={focused}>{renderNotificationsCard()}{renderWhatsAppCard()}</div>;
+    if (activeTab === "Backup & Data") return <div className={`${focused} ${styles.settingsGridBackup}`}>{renderBackupCard()}{renderMaintenanceCard()}</div>;
+    if (activeTab === "Public Page") return <div className={focused}>{renderApprovalCard()}</div>;
+    return <div className={styles.settingsGrid}>
+      {renderApartmentCard()}
+      {renderFlatCard()}
+      {renderMaintenanceCard()}
+      {renderFinancialYearCard()}
+      {renderUsersCard()}
+      {renderNotificationsCard()}
+      {renderWhatsAppCard()}
+      {renderBackupCard()}
+      {renderApprovalCard()}
+    </div>;
+  };
+
+  return <section className={styles.settingsPage} aria-label={t("Settings")}>
+    <div className={styles.tabs} role="tablist" aria-label={t("Settings sections")}>
+      {tabs.map(({ label, icon: Icon }) => <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === label}
+        className={activeTab === label ? styles.activeTab : ""}
+        key={label}
+        onClick={() => setActiveTab(label)}
+      ><Icon size={17} /><span>{t(label)}</span></button>)}
+    </div>
+    {loadError && <div className={styles.errorNotice} role="alert">
+      <span>{loadError} {t("Displayed values are reference defaults and have not been saved.")}</span>
+      <button type="button" onClick={() => { void loadSettings(); void loadBackups(); }}>{t("Retry")}</button>
+    </div>}
+    {notice && <p className={notice.includes("could not") || notice.includes("not saved") ? styles.errorNotice : styles.successNotice} role="status">{notice}</p>}
+    {tabContent()}
+    <div className={styles.footerSave}><SaveButton onClick={() => void saveSettings()} disabled={saveDisabled}>{saving ? t("Saving…") : t("Save All Changes")}</SaveButton></div>
+  </section>;
+}
+

@@ -1,0 +1,521 @@
+.modulePage {
+  min-height: 65vh;
+  padding: 18px 0 42px;
+}
+
+.backButton,.textButton,.secondaryButton,.primaryButton,.dialogClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.backButton {
+  min-height: 38px;
+  padding: 0 8px;
+  color: var(--admin-teal);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.previewBanner,.publicNotice,.alertStrip,.featureBar,.noticeCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--admin-gold) 42%, var(--admin-line));
+  border-radius: 8px;
+  background: color-mix(in srgb, #fff8df 80%, var(--admin-surface));
+  color: #705d1d;
+}
+
+.previewBanner {
+  min-height: 42px;
+  margin: 4px 0 19px;
+  padding: 9px 12px;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.previewBanner svg,.publicNotice svg,.alertStrip svg,.noticeCard > svg { flex: 0 0 18px; }
+.pageHeading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 18px 0 14px; }
+.pageHeading h1 { margin: 0; color: var(--admin-green); font-family: Arial, sans-serif; font-size: clamp(22px, 3vw, 29px); font-weight: 750; line-height: 1.2; }
+.eyebrow { margin: 0 0 6px; color: var(--admin-teal); font-size: 9px; font-weight: 800; letter-spacing: 1.5px; }
+.description { margin: 7px 0 0; color: var(--admin-muted); font-size: 11px; line-height: 1.5; }
+
+.primaryButton,.secondaryButton {
+  min-height: 39px;
+  padding: 0 13px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.primaryButton { color: #fff; background: #163c36; }
+.primaryButton:hover { background: #20594d; }
+.secondaryButton { color: var(--admin-green); background: var(--admin-surface); border: 1px solid var(--admin-line); }
+.secondaryButton:hover { border-color: var(--admin-teal); }
+
+.metricGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 13px; }
+.metricCard { display: flex; min-height: 95px; flex-direction: column; justify-content: space-between; gap: 7px; padding: 13px 15px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; }
+.metricCard span { color: var(--admin-muted); font-size: 10px; }
+.metricCard strong { color: var(--admin-green); font-family: Arial, sans-serif; font-size: 24px; font-weight: 750; }
+.metricCard small { color: var(--admin-muted); font-size: 9px; }
+.card { min-width: 0; margin: 12px 0; padding: 17px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 9px; }
+.cardHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.cardHeading h2 { margin: 0; color: var(--admin-green); font-family: Arial, sans-serif; font-size: 17px; font-weight: 750; }
+.cardHeading .eyebrow { margin-bottom: 5px; }
+.softBadge { display: inline-flex; min-height: 29px; align-items: center; gap: 6px; padding: 0 9px; color: var(--admin-teal); background: color-mix(in srgb, var(--admin-teal) 9%, var(--admin-surface)); border-radius: 18px; font-size: 9px; font-weight: 750; white-space: nowrap; }
+.usersIcon { display: inline-grid; width: 15px; height: 15px; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 7px; }
+
+.formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field { display: flex; min-width: 0; flex-direction: column; gap: 6px; color: var(--admin-text); font-size: 10px; font-weight: 700; }
+.field > span { color: var(--admin-muted); }
+.field input,.field select,.field textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 10px;
+  color: var(--admin-text);
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11px;
+}
+.field textarea { min-height: 76px; resize: vertical; }
+.field input:focus,.field select:focus,.field textarea:focus { border-color: var(--admin-teal); outline: 2px solid color-mix(in srgb, var(--admin-teal) 20%, transparent); }
+.field input[readonly] { color: var(--admin-muted); background: var(--admin-bg); }
+.field input[type="file"] { min-height: 40px; padding: 7px; }
+.field input[type="file"]::file-selector-button { min-height: 25px; margin-right: 8px; padding: 0 8px; color: var(--admin-green); background: var(--admin-bg); border: 1px solid var(--admin-line); border-radius: 4px; font-size: 9px; }
+.field small { color: var(--admin-muted); font-size: 9px; font-weight: 400; line-height: 1.4; }
+.fullField { grid-column: 1/-1; }
+.expectedAmount,.dueSummary { display: flex; min-height: 66px; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 12px; background: var(--admin-bg); border: 1px solid var(--admin-line); border-radius: 6px; }
+.expectedAmount span,.dueSummary span { color: var(--admin-muted); font-size: 9px; font-weight: 700; }
+.expectedAmount strong,.dueSummary strong { color: var(--admin-green); font-family: Arial, sans-serif; font-size: 19px; font-weight: 750; }
+.expectedAmount small,.dueSummary small { color: var(--admin-muted); font-size: 8px; }
+.dueSummary { border-color: color-mix(in srgb, var(--admin-gold) 55%, var(--admin-line)); background: color-mix(in srgb, #fff9e8 70%, var(--admin-surface)); }
+.formFooter { display: flex; grid-column: 1/-1; align-items: center; justify-content: space-between; gap: 12px; padding-top: 11px; border-top: 1px solid var(--admin-line); }
+.formFooter p { max-width: 510px; margin: 0; color: var(--admin-muted); font-size: 9px; line-height: 1.5; }
+.fieldset { display: flex; flex-wrap: wrap; gap: 15px; padding: 11px; border: 1px solid var(--admin-line); border-radius: 6px; }
+.fieldset legend { padding: 0 5px; color: var(--admin-muted); font-size: 10px; font-weight: 700; }
+.fieldset label,.checkField { display: inline-flex; align-items: center; gap: 7px; color: var(--admin-text); font-size: 10px; font-weight: 600; }
+.fieldset input,.checkField input { accent-color: var(--admin-teal); }
+.checkField { padding: 10px 0; }
+.inlineNotice { margin: 12px 0 0; padding: 10px 12px; color: var(--admin-green); background: color-mix(in srgb, var(--admin-teal) 10%, var(--admin-surface)); border-radius: 6px; font-size: 10px; line-height: 1.5; }
+
+.expenseBreadcrumb { display: flex; align-items: center; gap: 7px; margin: 3px 0 12px; color: var(--admin-muted); font-size: 10px; }
+.expenseBreadcrumb button { padding: 0; color: var(--admin-teal); background: transparent; border: 0; font-size: inherit; cursor: pointer; }
+.expenseBreadcrumb strong { color: var(--admin-text); font-weight: 650; }
+.expensePageHeading { display: flex; align-items: center; gap: 12px; margin: 0 0 15px; }
+.expensePageIcon { display: grid; width: 43px; height: 43px; flex: 0 0 43px; place-items: center; color: #fff; background: var(--admin-gold-dark); border-radius: 50%; }
+.expensePageHeading h1 { margin: 0; color: #101b18; font-family: Arial, sans-serif; font-size: 22px; font-weight: 750; line-height: 1.25; }
+.expensePageHeading p { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
+.expenseForm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px 12px; }
+.expenseStep { min-width: 0; padding: 10px 11px 11px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 9px; box-shadow: 0 2px 6px #183d320b; }
+.expenseStepWide { grid-column: 1/-1; }
+.expenseStepWater { background: color-mix(in srgb, #eaf7ed 74%, var(--admin-surface)); }
+.expenseStepHeading { display: flex; min-height: 24px; align-items: center; gap: 7px; margin: 0 0 7px; color: #12201c; font-family: Arial, sans-serif; font-size: 12px; }
+.expenseStepHeading > span { display: grid; width: 20px; height: 20px; flex: 0 0 20px; place-items: center; color: #fff; background: #288b3d; border-radius: 50%; font-size: 10px; }
+.expenseStepHeading b { font-weight: 750; }
+.expenseStepHeading small { color: var(--admin-muted); font-size: 10px; font-weight: 500; }
+.expenseTwoColumns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; }
+.expenseThreeColumns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
+.expenseStep .field { gap: 4px; font-size: 9px; font-weight: 650; }
+.expenseStep .field > span { color: var(--admin-text); }
+.expenseStep .field input,.expenseStep .field select,.expenseStep .field textarea { min-height: 33px; padding: 6px 9px; border-color: #ccd6d9; border-radius: 5px; background: var(--admin-surface); font-size: 10px; }
+.expenseStep .field textarea { min-height: 43px; }
+.expenseStep .field input[readonly] { background: #edf0f2; }
+.required { color: #d82c39; font-weight: 800; }
+.expenseBillChoice { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 8px; padding: 0; border: 0; }
+.expenseBillChoice legend { margin-bottom: 6px; color: var(--admin-text); font-size: 9px; font-weight: 700; }
+.expenseBillChoice label { display: inline-flex; align-items: center; gap: 5px; color: var(--admin-text); font-size: 9px; }
+.expenseBillChoice input,.expenseApprovalOptions input { accent-color: #16834a; }
+.expenseDocumentGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(145px, .95fr) minmax(150px, .85fr); align-items: start; gap: 9px; }
+.uploadDropzone { position: relative; display: flex; min-height: 96px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 9px; overflow: hidden; color: #16834a; background: #fbfffc; border: 1px dashed #5bb879; border-radius: 8px; text-align: center; cursor: pointer; }
+.uploadDropzone strong { color: var(--admin-text); font-size: 9px; }
+.uploadDropzone small { color: var(--admin-muted); font-size: 8px; line-height: 1.3; }
+.uploadDropzone input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.attachmentPreview { display: grid; min-height: 96px; align-content: start; gap: 5px; padding: 7px; background: #f7f9fa; border: 1px solid var(--admin-line); border-radius: 7px; }
+.attachmentPreview > p { align-self: center; margin: 0; color: var(--admin-muted); font-size: 8px; line-height: 1.4; text-align: center; }
+.attachmentItem { display: flex; min-width: 0; align-items: center; gap: 6px; padding: 5px; color: #16834a; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 5px; }
+.attachmentItem > span { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
+.attachmentItem b { overflow: hidden; color: var(--admin-text); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.attachmentItem small { color: var(--admin-muted); font-size: 7px; }
+.attachmentItem button { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; color: #c62828; background: transparent; border: 0; cursor: pointer; }
+.paymentProofField { max-width: 280px; margin-top: 9px; }
+.voucherDetails { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(180px, 1fr); align-items: start; gap: 8px 12px; }
+.voucherDetails .checkField { align-self: center; }
+.voucherNotice { display: flex; grid-column: 1/-1; align-items: flex-start; gap: 8px; padding: 9px; color: #735810; background: #fff8e8; border: 1px solid #f0dfab; border-radius: 6px; }
+.voucherNotice svg { flex: 0 0 16px; }
+.voucherNotice p { margin: 0; font-size: 9px; line-height: 1.4; }
+.expenseApprovalOptions { display: flex; flex-wrap: wrap; gap: 7px 20px; }
+.expenseApprovalOptions .checkField { min-height: 25px; padding: 0; }
+.publicVisibilityNote { display: flex; align-items: center; gap: 7px; margin-top: 6px; padding: 8px; color: #725916; background: #fff8e8; border: 1px solid #f2dfaa; border-radius: 6px; font-size: 8px; line-height: 1.4; }
+.publicVisibilityNote svg { flex: 0 0 15px; }
+.expenseFormFooter { display: flex; grid-column: 1/-1; align-items: center; justify-content: space-between; gap: 12px; padding-top: 2px; }
+.expenseFormFooter > div { display: flex; gap: 9px; }
+.expenseCancelButton,.expenseDraftButton,.expenseSubmitButton { display: inline-flex; min-height: 37px; align-items: center; justify-content: center; gap: 7px; padding: 0 13px; border-radius: 6px; font-size: 9px; font-weight: 750; cursor: pointer; }
+.expenseCancelButton,.expenseDraftButton { color: var(--admin-green); background: var(--admin-surface); border: 1px solid var(--admin-line); }
+.expenseSubmitButton { color: #fff; background: var(--admin-green); border: 1px solid var(--admin-green); }
+.expenseForm > .inlineNotice { grid-column: 1/-1; margin: 0; }
+
+.tableScroll { overflow-x: auto; border: 1px solid var(--admin-line); border-radius: 7px; }
+.table { width: 100%; min-width: 1140px; border-collapse: collapse; text-align: left; }
+.table th { padding: 10px 9px; color: var(--admin-muted); background: var(--admin-bg); border-bottom: 1px solid var(--admin-line); font-size: 9px; font-weight: 750; white-space: nowrap; }
+.table td { padding: 11px 9px; color: var(--admin-text); border-bottom: 1px solid var(--admin-line); font-size: 9px; white-space: nowrap; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table td strong { color: var(--admin-green); }
+.reference { color: var(--admin-muted) !important; font-family: Consolas, monospace; font-size: 8px !important; }
+.status { display: inline-flex; min-height: 23px; align-items: center; padding: 0 8px; border-radius: 15px; font-size: 8px; font-weight: 750; white-space: nowrap; }
+.statusPaid { color: #14674c; background: #e6f4ec; }
+.statusPending { color: #89620a; background: #fff3d4; }
+.statusUpcoming { color: #805c0a; background: #fff0ca; }
+.mobileRecords { display: none; }
+.footnote { margin: 12px 0 0; color: var(--admin-muted); font-size: 9px; line-height: 1.5; }
+.featureBar { min-height: 48px; justify-content: space-between; margin: 12px 0; padding: 8px 12px; color: var(--admin-green); background: var(--admin-surface); border-color: var(--admin-line); font-size: 10px; }
+.featureBar > span:first-child { display: inline-flex; align-items: center; gap: 8px; line-height: 1.4; }
+.featureBar svg { flex: 0 0 17px; color: var(--admin-teal); }
+
+.noticeCard,.publicNotice { align-items: flex-start; margin: 10px 0 13px; padding: 12px 14px; }
+.noticeCard { color: var(--admin-green); border-color: var(--admin-line); background: var(--admin-surface); }
+.noticeCard p,.publicNotice p { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; line-height: 1.5; }
+.noticeCard > div { flex: 1; }
+.reminderPills { display: flex; gap: 6px; margin-top: 9px; }
+.reminderPills span { padding: 4px 8px; color: #795c12; background: #fff4d5; border-radius: 20px; font-size: 8px; font-weight: 750; }
+.assetGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
+.assetCard { min-width: 0; padding: 15px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; }
+.assetTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.assetIcon,.expenseIcon { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; color: var(--admin-teal); background: color-mix(in srgb, var(--admin-teal) 10%, var(--admin-surface)); border-radius: 9px; }
+.assetCard h2 { margin: 14px 0 4px; color: var(--admin-green); font-family: Arial, sans-serif; font-size: 16px; font-weight: 750; }
+.assetCard > p { margin: 0; color: var(--admin-muted); font-size: 9px; }
+.assetAmount { margin: 13px 0; color: var(--admin-green); font-family: Arial, sans-serif; font-size: 21px; font-weight: 750; }
+.assetAmount small { display: block; margin-top: 3px; color: var(--admin-muted); font-family: Arial, sans-serif; font-size: 8px; font-weight: 400; }
+.assetDetails { display: grid; gap: 7px; padding: 10px 0; border-top: 1px solid var(--admin-line); border-bottom: 1px solid var(--admin-line); }
+.dataPoint { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.dataPoint span { color: var(--admin-muted); font-size: 8px; }
+.dataPoint strong { overflow: hidden; color: var(--admin-text); font-size: 9px; font-weight: 650; text-overflow: ellipsis; }
+.textButton { min-height: 34px; margin-top: 6px; padding: 0; color: var(--admin-teal); background: transparent; font-size: 9px; font-weight: 750; }
+
+.expenseList { display: grid; }
+.expenseRow { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--admin-line); }
+.expenseRow:last-child { border-bottom: 0; }
+.expenseInfo { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 5px; }
+.expenseInfo strong { overflow: hidden; color: var(--admin-green); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.expenseInfo span { overflow: hidden; color: var(--admin-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.expenseDocument { display: flex; min-width: 120px; flex-direction: column; gap: 4px; text-align: right; }
+.expenseDocument small { color: var(--admin-muted); font-size: 8px; }
+.expenseDocument strong { color: var(--admin-green); font-size: 11px; }
+.alertStrip { min-height: 58px; margin: 10px 0; padding: 10px 12px; }
+.alertStrip div { display: flex; flex: 1; flex-direction: column; gap: 4px; }
+.alertStrip strong { font-size: 10px; }
+.alertStrip span { color: var(--admin-muted); font-size: 9px; }
+.alertStrip .statusPending { color: #89620a; }
+.filterBar { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--admin-line); }
+.emptyState { padding: 24px 12px; color: var(--admin-muted); font-size: 11px; text-align: center; }
+.maintenancePage { color: var(--admin-text); font-family: Arial, sans-serif; }
+.maintenancePage .pageHeading { align-items: center; margin: 7px 0 16px; }
+.maintenancePage .pageHeading h1,.maintenancePage .cardHeading h2 { font-family: Arial, sans-serif; font-weight: 750; }
+.maintenanceActions { display: flex; align-items: center; justify-content: flex-end; gap: 9px; }
+.maintenanceActions .primaryButton,.maintenanceActions .secondaryButton { min-height: 42px; }
+.maintenanceRateBadge { display: flex; min-height: 42px; flex: 0 0 auto; flex-direction: column; justify-content: center; gap: 2px; padding: 0 10px; color: #15509b; background: #f4faff; border: 1px solid #c9e2f9; border-radius: 7px; }
+.maintenanceRateBadge small { color: #506b84; font-size: 9px; }
+.maintenanceRateBadge strong { font-size: 13px; }
+.maintenancePeriod { display: inline-flex; min-height: 42px; align-items: center; gap: 7px; padding: 0 9px; color: var(--admin-green); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 7px; }
+.maintenancePeriod label { display: block; }
+.maintenancePeriod select { min-width: 112px; height: 34px; padding: 0 5px; color: var(--admin-text); background: transparent; border: 0; font: inherit; font-size: 12px; font-weight: 700; }
+.maintenancePeriod label + label select { min-width: 74px; padding-left: 9px; border-left: 1px solid var(--admin-line); }
+.maintenanceMetrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.maintenanceMetric { display: grid; min-height: 104px; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 9px; padding: 14px 18px; border: 1px solid var(--admin-line); border-radius: 9px; box-shadow: 0 2px 6px #183d320b; }
+.maintenanceMetricIcon { display: grid; place-items: center; }
+.maintenanceMetricContent { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.maintenanceMetricContent > span { color: var(--admin-text); font-size: 12px; font-weight: 700; }
+.maintenanceMetricContent strong { font-family: Arial, sans-serif; font-size: clamp(22px, 2.2vw, 29px); font-weight: 800; letter-spacing: -.4px; white-space: nowrap; }
+.maintenanceMetricContent small { color: var(--admin-muted); font-size: 10px; }
+.maintenanceCollect { color: #15509b; background: linear-gradient(110deg, #f4faff, #eaf5ff); border-color: #c9e2f9; }
+.maintenanceCollect .maintenanceMetricIcon { color: #079ee0; }
+.maintenanceReceived { color: #137335; background: linear-gradient(110deg, #f4fff5, #e3f8e6); border-color: #c2e9c9; }
+.maintenanceReceived .maintenanceMetricIcon { color: #039b01; }
+.maintenancePending { color: #aa1d1d; background: linear-gradient(110deg, #fff8f8, #ffeded); border-color: #f3c7c7; }
+.maintenancePending .maintenanceMetricIcon { color: #c50020; }
+.maintenancePage .card { margin: 12px 0; padding: 16px; }
+.maintenancePanelHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.maintenancePanelHeading > div:first-child { display: flex; min-width: 0; align-items: center; gap: 9px; color: #188044; }
+.maintenancePanelHeading h2 { margin: 0; color: var(--admin-text); font-family: Arial, sans-serif; font-size: 16px; font-weight: 750; }
+.maintenancePanelHeading .softBadge { flex: 0 0 auto; }
+.maintenanceLegend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.maintenanceLegend > span { display: inline-flex; align-items: center; gap: 5px; color: var(--admin-text); font-size: 10px; white-space: nowrap; }
+.maintenanceLegend i { width: 10px; height: 10px; border-radius: 50%; }
+.legendGreen { background: #039b01; }
+.legendOrange { background: #fec009; }
+.legendRed { background: #fc0333; }
+.legendGrey { background: #9aa8a2; }
+.maintenanceFloorGrid { display: grid; gap: 7px; }
+.maintenanceFloorRow { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 9px; }
+.maintenanceFloorLabel { display: flex; min-height: 34px; align-items: center; justify-content: center; color: #182327; background: #f0f3f5; border-radius: 18px; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.maintenanceFlatRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.maintenanceFlat { display: flex; min-width: 0; min-height: 36px; align-items: center; justify-content: center; gap: 5px; border: 1px solid transparent; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; transition: filter .15s, transform .15s; }
+.maintenanceFlat:hover { filter: brightness(.97); transform: translateY(-1px); }
+.maintenanceFlat:focus-visible { outline: 3px solid color-mix(in srgb, var(--admin-gold) 55%, transparent); outline-offset: 2px; }
+.maintenanceFlatPaid { color: #05380e; background: #d7fdd9; border-color: #a9f1b1; }
+.maintenanceFlatPartial { color: #946000; background: #fff0c4; border-color: #ffd85c; }
+.maintenanceFlatUnpaid { color: #c50020; background: #fedbdb; border-color: #f3a5ab; }
+.maintenanceFlatNotBilled { color: #26363a; background: #f0f3f5; border-color: #e1e7ea; }
+.maintenanceFlat svg { width: 13px; height: 13px; stroke-width: 3; }
+.maintenanceBottomGrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .65fr); align-items: start; gap: 12px; }
+.maintenanceQuickPanel { min-width: 0; }
+.maintenanceQuickActions { display: grid; gap: 8px; }
+.maintenanceQuickActions button { display: flex; min-width: 0; min-height: 46px; align-items: center; gap: 10px; padding: 6px 10px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 7px; text-align: left; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.maintenanceQuickActions button:hover:not(:disabled) { background: var(--admin-bg); border-color: var(--admin-teal); }
+.maintenanceQuickActions button:disabled { color: var(--admin-muted); opacity: .58; cursor: not-allowed; }
+.maintenanceQuickActions button > svg { flex: 0 0 22px; color: var(--admin-teal); }
+.maintenanceQuickActions button > span { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.maintenanceQuickActions small { color: var(--admin-muted); font-size: 9px; font-weight: 500; }
+.maintenanceQuickActions .maintenanceDestructiveAction { color: #8f1d23; border-color: #efcaca; }
+.maintenanceQuickActions .maintenanceDestructiveAction > svg { color: #b4232b; }
+.maintenanceQuickActions .maintenanceDestructiveAction:hover:not(:disabled) { background: #fff5f5; border-color: #df9da1; }
+.maintenanceFootnote { margin: 10px 0 0; color: var(--admin-muted); font-size: 10px; line-height: 1.45; }
+.maintenanceTable { min-width: 790px; }
+.maintenanceTable th,.maintenanceTable td { padding: 10px 11px; font-size: 10px; }
+.maintenanceTable td:last-child { width: 52px; text-align: center; }
+.maintenanceTableFlat { padding: 0; color: var(--admin-green); background: transparent; border: 0; cursor: pointer; font: inherit; }
+.maintenanceTableFlat:hover { text-decoration: underline; }
+.maintenanceTableFlat:focus-visible { outline: 2px solid var(--admin-gold); outline-offset: 3px; }
+.maintenanceDeleteButton { display: inline-flex; min-width: 32px; min-height: 32px; align-items: center; justify-content: center; color: #a61b23; background: #fff5f5; border: 1px solid #efcaca; border-radius: 6px; cursor: pointer; }
+.maintenanceDeleteButton:hover:not(:disabled) { color: #7f1118; background: #ffe8e8; border-color: #df9da1; }
+.maintenanceDeleteButton:disabled { opacity: .55; cursor: not-allowed; }
+.maintenanceDeleteButton:focus-visible { outline: 2px solid var(--admin-gold); outline-offset: 2px; }
+.maintenanceStatus { display: inline-flex; min-height: 23px; align-items: center; justify-content: center; padding: 0 9px; border-radius: 16px; font-size: 9px; font-weight: 750; white-space: nowrap; }
+.maintenanceStatusPaid { color: #166534; background: #dcfce7; }
+.maintenanceStatusPartial { color: #92400e; background: #fef3c7; }
+.maintenanceStatusUnpaid { color: #991b1b; background: #fee2e2; }
+.maintenanceStatusNotBilled { color: #626b73; background: #eceff1; }
+.maintenanceMobileRow { display: grid; grid-template-columns: minmax(65px, .75fr) minmax(72px, 1fr) auto; align-items: center; gap: 8px; padding: 10px 8px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 6px; text-align: left; font: inherit; }
+.maintenanceMobileRecord { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px; }
+.maintenanceMobileRow > span:first-child { display: flex; flex-direction: column; gap: 3px; }
+.maintenanceMobileRow strong { color: var(--admin-green); font-size: 11px; }
+.maintenanceMobileRow small { overflow: hidden; color: var(--admin-muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.maintenanceNotice { margin: 12px 0; padding: 14px; color: #12443a; background: #f0faf4; border: 1px solid #cde7d7; border-radius: 8px; font-size: 11px; line-height: 1.5; }
+.maintenanceNotice h2 { margin: 0 0 6px; color: var(--admin-green); font: 700 16px Arial, sans-serif; }
+.maintenanceNotice p { margin: 0 0 10px; }
+.maintenanceError { color: #861b1b; background: #fff5f5; border-color: #f0caca; }
+.maintenanceSignIn { display: grid; max-width: 460px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.maintenanceSignIn button { grid-column: 1/-1; justify-self: start; }
+.maintenanceDialogSummary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.maintenanceDialogSummary > div,.maintenanceDialogSummary > label { display: flex; min-width: 0; flex-direction: column; gap: 5px; padding: 10px; background: var(--admin-bg); border: 1px solid var(--admin-line); border-radius: 6px; }
+.maintenanceDialogSummary span { color: var(--admin-muted); font-size: 9px; }
+.maintenanceDialogSummary strong { overflow-wrap: anywhere; color: var(--admin-green); font-size: 12px; }
+.maintenanceDialogSummary input { width: 100%; min-width: 0; min-height: 28px; padding: 4px 6px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 4px; font: 600 12px Arial, sans-serif; }
+.maintenanceDialogSignIn { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; padding: 12px; background: var(--admin-bg); border: 1px solid var(--admin-line); border-radius: 7px; }
+.maintenanceDialogSignIn > p { grid-column: 1/-1; margin: 0; color: var(--admin-muted); font-size: 10px; }
+.maintenanceDialogSignIn label { display: grid; gap: 4px; color: var(--admin-muted); font-size: 9px; }
+.maintenanceDialogSignIn input { min-width: 0; height: 34px; padding: 0 8px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 5px; font-size: 11px; }
+.maintenanceDialogSignIn button { grid-column: 1/-1; justify-self: start; }
+.flatDetailsActions { display: flex; justify-content: flex-end; margin: -6px 0 12px; }
+.maintenanceDialogActions { display: grid; gap: 7px; margin-top: 10px; }
+.maintenancePaymentItem { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 8px; background: var(--admin-bg); border: 1px solid var(--admin-line); border-radius: 6px; }
+.maintenancePaymentItem > span { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.maintenancePaymentItem strong { color: var(--admin-green); font-size: 11px; }
+.maintenancePaymentItem small { color: var(--admin-muted); font-size: 9px; }
+.maintenancePaymentTableWrap { overflow-x: auto; }
+.maintenancePaymentTable { width: 100%; border-collapse: collapse; font-size: 10px; }
+.maintenancePaymentTable th,.maintenancePaymentTable td { padding: 7px 6px; border-bottom: 1px solid var(--admin-line); text-align: left; white-space: nowrap; }
+.maintenancePaymentTable th { color: var(--admin-muted); background: var(--admin-bg); font-size: 9px; }
+.maintenancePaymentTable td { color: var(--admin-text); }
+.paymentAction { display: block; margin-top: 4px; padding: 2px 0; color: var(--admin-teal); background: transparent; border: 0; font-size: 9px; font-weight: 700; cursor: pointer; }
+.paymentAction:disabled { color: var(--admin-muted); cursor: not-allowed; }
+.maintenanceWhatsApp { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 7px; padding: 0 11px; color: #126537; background: #e8f7ed; border: 1px solid #c4e6d0; border-radius: 6px; font-size: 10px; font-weight: 750; text-decoration: none; }
+.maintenanceWhatsAppUnavailable { color: var(--admin-muted); font-size: 9px; line-height: 1.4; }
+.dialogBackdrop { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; padding: 18px; background: #071d19a8; }
+.dialog { position: relative; width: min(420px, 100%); max-height: calc(100vh - 36px); overflow-y: auto; padding: 25px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 11px; box-shadow: 0 20px 70px #0003; }
+.maintenanceDialog { width: min(760px, 100%); max-height: calc(100vh - 36px); overflow-y: auto; padding: 0; font-family: Arial, sans-serif; }
+.maintenanceDialogHeader { position: relative; display: flex; min-height: 82px; align-items: center; gap: 14px; padding: 14px 54px 14px 22px; color: #fff; background: linear-gradient(110deg, #17604b, #064334); }
+.maintenanceDialogHeaderIcon { display: grid; width: 48px; height: 48px; flex: 0 0 48px; place-items: center; color: #fff; background: #10a66d; border-radius: 50%; }
+.maintenanceDialogHeader h2 { margin: 0; color: #fff; font: 750 23px Arial, sans-serif; }
+.maintenanceDialogHeader p { margin: 4px 0 0; color: #e0eee9; font-size: 13px; }
+.maintenanceDialog .maintenanceDialogHeader h2 { color: #fff; }
+.maintenanceDialog .maintenanceDialogHeader p { color: #e0eee9; }
+.maintenanceDialogClose { position: absolute; top: 17px; right: 16px; width: 36px; height: 36px; color: #fff; background: transparent; border: 0; font-size: 27px; cursor: pointer; }
+.maintenanceDialogBody { padding: 15px 16px 18px; }
+.maintenanceDialogInfoGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.maintenanceDialogInfoCard { display: flex; min-width: 0; min-height: 72px; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid #e1e9e5; border-radius: 10px; }
+.maintenanceInfoIcon { display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center; color: #087354; background: #e9f6f1; border-radius: 9px; }
+.maintenanceInfoContent { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.maintenanceInfoContent small,.maintenanceDialogMetric small { color: #53665e; font-size: 12px; }
+.maintenanceInfoContent strong { color: #111827; font-size: 19px; }
+.maintenanceInfoContent input { width: 100%; min-width: 0; padding: 1px 0; color: #111827; background: transparent; border: 0; outline: 0; font-size: 18px; font-weight: 750; }
+.maintenanceInfoContent input:focus-visible { outline: 2px solid #168578; outline-offset: 3px; border-radius: 3px; }
+.maintenanceDialogMetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0 17px; }
+.maintenanceDialogMetric { display: flex; min-width: 0; min-height: 80px; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; box-shadow: 0 2px 6px #183d3210; }
+.maintenanceDialogMetric > svg { flex: 0 0 24px; }
+.maintenanceDialogMetric > span { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.maintenanceDialogMetric strong,.maintenanceDialogMetric input { max-width: 100%; overflow: hidden; color: #132821; font: 750 20px Arial, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.maintenanceMetricRate { color: #1683bd; background: #edf7ff; border-color: #d7eafa; }
+.maintenanceMetricReceived { color: #138342; background: #effbf1; border-color: #d6efda; }
+.maintenanceMetricPending { color: #d02b2d; background: #fff1f1; border-color: #f5dddd; }
+.maintenanceMetricDues { color: #c17a00; background: #fff8e9; border-color: #f1e7ca; }
+.maintenanceDialogMetric input { width: 100%; min-width: 0; padding: 0; color: #132821; background: transparent; border: 0; outline: 0; }
+.maintenanceDialogMetric input:focus-visible { outline: 2px solid #168578; outline-offset: 2px; border-radius: 3px; }
+.maintenanceBankNote { display: flex; min-height: 54px; align-items: center; gap: 12px; margin: 5px 0 3px; padding: 11px 15px; color: #344a42; background: #eef9f3; border-radius: 8px; font-size: 13px; }
+.maintenanceDialog .maintenanceBankNote { color: #344a42; }
+.maintenanceBankNote svg { flex: 0 0 22px; color: #087354; }
+.maintenanceDialog .dialogForm { gap: 10px 14px; padding: 12px 0 8px; }
+.maintenanceDialog .field > span { color: #374a43; font-size: 12px; font-weight: 700; }
+.maintenanceDialog .field input,.maintenanceDialog .field select { min-height: 44px; border-radius: 8px; font-size: 13px; }
+.currencyInputGroup,.maintenanceInputWithIcon { display: flex; min-width: 0; min-height: 44px; align-items: center; overflow: hidden; background: #fff; border: 1px solid #d5ded9; border-radius: 8px; }
+.currencyInputGroup > span,.maintenanceInputWithIcon > svg { display: grid; width: 52px; height: 100%; flex: 0 0 52px; place-items: center; color: #30433b; background: #f3f6f4; border-right: 1px solid #d5ded9; }
+.currencyInputGroup > input,.maintenanceInputWithIcon > input { width: 100%; min-width: 0; min-height: 42px; padding: 0 12px; color: #111827; background: transparent; border: 0; border-radius: 0; outline: 0; font-size: 17px; font-weight: 650; }
+.currencyInputGroup:focus-within,.maintenanceInputWithIcon:focus-within { outline: 2px solid #168578; outline-offset: 1px; }
+.maintenanceInputWithIcon > svg { padding: 13px; color: #344a42; }
+.maintenanceInputWithIcon > input::-webkit-calendar-picker-indicator { opacity: 0; }
+.paymentModeField { display: flex; min-width: 0; flex-wrap: wrap; gap: 0 30px; margin: 0; padding: 0; border: 0; }
+.paymentModeField legend { width: 100%; margin-bottom: 10px; color: #374a43; font-size: 12px; font-weight: 700; }
+.paymentModeField label { display: inline-flex; min-height: 28px; align-items: center; gap: 9px; color: #283a33; font-size: 14px; font-weight: 500; cursor: pointer; }
+.paymentModeField input { width: 22px; height: 22px; min-height: 22px !important; accent-color: #087354; }
+.maintenanceDialogActions { padding-top: 6px; border-top: 1px solid #e2e8e5; }
+.maintenanceDialogActions summary { color: #17604b; font-size: 11px; font-weight: 750; cursor: pointer; }
+.maintenanceDialog .fullField { grid-column: 1/-1; }
+.maintenanceDialog .dialogActions { grid-template-columns: minmax(100px, .55fr) minmax(140px, 1fr) minmax(140px, 1fr); align-items: center; gap: 10px; margin: 17px 0 0; padding-top: 13px; border-top: 1px solid #e2e8e5; }
+.maintenanceDialog .dialogActions button { min-height: 48px; border-radius: 9px; font-size: 13px; font-weight: 750; }
+.maintenanceDialog .dialogActions .primaryButton { justify-self: end; width: 100%; color: #fff; background: linear-gradient(100deg, #17604b, #064334); border: 0; }
+.maintenanceDialog .dialogActions .secondaryButton { min-width: 100px; }
+.maintenanceDialog .dialogActions .cancelButton { color: #17212c; background: #fff; border: 1px solid #cfd5da; }
+.maintenanceDialog .dialogActions .saveNameButton { color: #126044; background: #fff; border: 1px solid #c6e5d6; }
+.maintenanceDialog h2 { font-family: Arial, sans-serif; font-weight: 750; }
+.maintenanceDialog > .dialogForm { min-height: 0; align-content: start; margin: 0; padding: 3px 0 7px; }
+.maintenanceDialog h2 { font-family: Arial, sans-serif; font-weight: 750; }
+.dialogActions { display: grid; flex: 0 0 auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; padding-top: 10px; background: var(--admin-surface); border-top: 1px solid var(--admin-line); }
+.dialogActions p { grid-column: 1/-1; margin: 0; color: var(--admin-muted); font-size: 9px; line-height: 1.4; }
+.dialogActions button { min-width: 0; padding: 8px; white-space: normal; }
+.dialogClose { position: absolute; top: 8px; right: 9px; width: 36px; height: 36px; color: var(--admin-muted); background: transparent; font-size: 23px; }
+.dialog h2 { margin: 14px 0 7px; color: var(--admin-green); font-family: Arial, sans-serif; font-size: 19px; }
+.dialog p { margin: 0 0 12px; color: var(--admin-muted); font-size: 11px; line-height: 1.6; }
+
+@media (max-width: 1000px) {
+  .assetGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metricGrid { gap: 8px; }
+  .expenseForm { grid-template-columns: 1fr; }
+  .expenseStepWide { grid-column: auto; }
+}
+
+@media (max-width: 760px) {
+  .maintenanceDialog { width: min(600px, 100%); }
+  .maintenanceDialogHeader { min-height: 72px; gap: 10px; padding: 12px 48px 12px 15px; }
+  .maintenanceDialogHeaderIcon { width: 42px; height: 42px; flex-basis: 42px; }
+  .maintenanceDialogHeader h2 { font-size: 19px; }
+  .maintenanceDialogBody { padding: 12px; }
+  .maintenanceDialogMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .maintenanceDialogMetric { min-height: 72px; padding: 9px; }
+  .maintenanceDialogMetric strong,.maintenanceDialogMetric input { font-size: 17px; }
+  .maintenanceDialog .dialogActions { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "cancel name" "save save"; }
+  .maintenanceDialog .dialogActions .cancelButton { grid-area: cancel; }
+  .maintenanceDialog .dialogActions .saveNameButton { grid-area: name; }
+  .maintenanceDialog .dialogActions .primaryButton { grid-area: save; }
+  .modulePage { padding: 10px 0 24px; }
+  .previewBanner { align-items: flex-start; }
+  .pageHeading { align-items: flex-start; flex-direction: column; gap: 10px; margin: 15px 0 12px; }
+  .pageHeading > .primaryButton { width: 100%; }
+  .maintenancePage .pageHeading { gap: 12px; }
+  .maintenanceActions { width: 100%; flex-wrap: wrap; justify-content: stretch; }
+  .maintenanceRateBadge { flex: 1 1 100%; align-items: center; }
+  .maintenanceActions .maintenancePeriod { flex: 1 1 100%; }
+  .maintenanceActions .maintenancePeriod select { flex: 1; min-width: 0; }
+  .maintenanceActions .primaryButton,.maintenanceActions .secondaryButton { flex: 1; }
+  .maintenanceMetrics { gap: 7px; }
+  .maintenanceMetric { min-height: 84px; grid-template-columns: 32px minmax(0, 1fr); gap: 6px; padding: 10px; }
+  .maintenanceMetricIcon svg { width: 23px; height: 23px; }
+  .maintenanceMetricContent > span { font-size: 10px; line-height: 1.3; }
+  .maintenanceMetricContent strong { font-size: clamp(16px, 4.5vw, 23px); }
+  .maintenanceMetricContent small { font-size: 8px; }
+  .maintenanceBottomGrid { grid-template-columns: 1fr; gap: 0; }
+  .maintenancePanelHeading { align-items: flex-start; flex-direction: column; }
+  .maintenanceLegend { justify-content: flex-start; gap: 8px 11px; }
+  .maintenanceFloorRow { grid-template-columns: 43px minmax(0, 1fr); gap: 6px; }
+  .maintenanceFlatRow { gap: 5px; }
+  .maintenanceFloorLabel,.maintenanceFlat { min-height: 36px; font-size: 10px; }
+  .maintenancePage .tableScroll { display: none; }
+  .maintenancePage .mobileRecords { display: grid; gap: 7px; }
+  .maintenanceSignIn { grid-template-columns: 1fr; }
+  .maintenanceSignIn button { grid-column: auto; }
+  .expensePageHeading { margin-bottom: 12px; }
+  .expensePageHeading h1 { font-size: 19px; }
+  .expenseStep { padding: 10px; }
+  .expenseDocumentGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .uploadDropzone,.attachmentPreview { min-height: 90px; }
+  .expenseFormFooter { align-items: stretch; flex-wrap: wrap; }
+  .expenseFormFooter > div { flex: 1; justify-content: flex-end; }
+  .expenseCancelButton,.expenseDraftButton,.expenseSubmitButton { min-height: 38px; }
+  .metricGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .metricCard { min-height: 78px; padding: 9px 8px; }
+  .metricCard span { font-size: 8px; line-height: 1.35; }
+  .metricCard strong { font-size: clamp(15px, 4vw, 19px); }
+  .metricCard small { font-size: 7px; line-height: 1.3; }
+  .card { padding: 12px; }
+  .cardHeading { align-items: flex-start; }
+  .cardHeading h2 { font-size: 15px; }
+  .softBadge { min-height: 25px; padding: 0 7px; font-size: 8px; }
+  .formGrid { grid-template-columns: 1fr 1fr; gap: 10px 8px; }
+  .field input,.field select,.field textarea { min-height: 40px; padding: 8px; }
+  .fullField,.formFooter { grid-column: 1/-1; }
+  .formFooter { align-items: stretch; flex-direction: column; }
+  .formFooter .primaryButton { width: 100%; }
+  .tableScroll { display: none; }
+  .mobileRecords { display: grid; gap: 8px; }
+  .recordCard { padding: 11px; background: var(--admin-bg); border: 1px solid var(--admin-line); border-radius: 7px; }
+  .recordHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .recordHeading > strong { color: var(--admin-green); font-size: 11px; }
+  .recordCard > p { margin: 4px 0 9px; color: var(--admin-muted); font-size: 9px; }
+  .recordGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .featureBar { align-items: flex-start; flex-direction: column; padding: 10px; }
+  .featureBar .secondaryButton { width: 100%; }
+  .assetGrid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .assetCard { padding: 11px; }
+  .assetCard h2 { font-size: 14px; }
+  .assetAmount { font-size: 18px; }
+  .assetDetails .dataPoint strong { font-size: 8px; }
+  .expenseRow { flex-wrap: wrap; gap: 8px; }
+  .expenseIcon { width: 32px; height: 32px; flex-basis: 32px; }
+  .expenseInfo { flex-basis: calc(100% - 48px); }
+  .expenseDocument { min-width: 0; flex: 1; padding-left: 40px; text-align: left; }
+  .expenseRow > .secondaryButton { min-height: 34px; padding: 0 8px; }
+  .filterBar { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 420px) {
+  .maintenanceDialogInfoGrid { grid-template-columns: 1fr; gap: 8px; }
+  .maintenanceDialogMetric { gap: 7px; }
+  .maintenanceDialog .dialogActions { grid-template-columns: minmax(90px, 1fr) minmax(130px, 1.5fr); }
+  .maintenanceDialog .dialogActions button { padding: 8px 5px; font-size: 11px; }
+  .metricGrid { grid-template-columns: 1fr 1fr; }
+  .metricCard:last-child:nth-child(odd) { grid-column: 1/-1; }
+  .assetGrid { grid-template-columns: 1fr; }
+  .expenseTwoColumns,.expenseThreeColumns,.voucherDetails { grid-template-columns: 1fr; }
+  .voucherNotice { grid-column: auto; }
+  .expenseDocumentGrid { grid-template-columns: 1fr 1fr; }
+  .expenseFormFooter { flex-direction: column-reverse; }
+  .expenseFormFooter > div { width: 100%; }
+  .expenseCancelButton,.expenseDraftButton,.expenseSubmitButton { flex: 1; padding: 0 8px; }
+  .formGrid { grid-template-columns: 1fr; }
+  .fullField,.formFooter { grid-column: auto; }
+  .filterBar { grid-template-columns: 1fr; }
+  .dialogActions { grid-template-columns: 1fr; }
+  .dialogActions p { grid-column: auto; }
+  .cardHeading { flex-direction: column; }
+  .featureBar { font-size: 9px; }
+  .maintenanceMetrics { grid-template-columns: 1fr; }
+  .maintenanceMetric { min-height: 70px; }
+  .maintenanceFloorRow { grid-template-columns: 37px minmax(0, 1fr); gap: 4px; }
+  .maintenanceFlatRow { gap: 4px; }
+  .maintenanceFloorLabel,.maintenanceFlat { min-height: 36px; font-size: 9px; }
+  .maintenanceFlat { gap: 3px; }
+  .maintenanceFlat svg { width: 13px; height: 13px; }
+  .maintenanceLegend { gap: 6px 9px; }
+  .maintenanceLegend > span { font-size: 8px; }
+  .maintenancePanelHeading h2 { font-size: 14px; }
+  .maintenanceMobileRow { grid-template-columns: minmax(50px, .7fr) minmax(55px, .8fr) auto; padding: 9px 6px; gap: 5px; }
+  .maintenancePaymentItem { align-items: flex-start; flex-direction: column; }
+  .maintenancePaymentItem button { width: 100%; }
+}

@@ -1,15 +1,23 @@
 # Handover
 
-- Current development phase: Frontend prototype
-- Last completed task: Compact desktop dashboard into one screen, add month dropdown with distinct monthly data, replace block count with floor/flat facts
-- Current task: Completed local UI work; live Supabase setup remains unconfigured
-- Relevant source: `app/CommunityDashboard.tsx`, `app/community-dashboard.module.css`, `src/lib/language.ts`, `app/page.tsx`, `app/api/public/`, `app/financial/`, `src/lib/finance/`, `supabase/migrations/`
-- Database migration status: Migration `20261206190000_financial_transparency.sql` created; not applied
-- Resume commands: `npm run dev`; `npm run build`
-- Tests passed: `npm run build`; `npm test` (5 tests); `npm run test:e2e` (8 tests); targeted ESLint
-- Tests failed: None
-- Known blockers: Supabase credentials and real apartment configuration
-- Next recommended task: Add Supabase schema and authentication
+- Current development phase: Protected maintenance and expense entry workflows implemented; Supabase staging validation is still required.
+- Last completed task: Enable expense draft/review submissions, clarify maintenance save blockers, and align randomized flat-status markers across Dashboard and Maintenance.
+- Relevant source: `app/admin/`, `app/api/admin/expenses/route.ts`, `app/api/admin/maintenance/`, `src/lib/finance/`, `src/lib/language.ts`, and `supabase/migrations/`.
+- Database migrations: `20261206190000_financial_transparency.sql`, `20261208080000_apartment_accounting.sql`, `20261208100000_maintenance_flat_editing.sql`, `20261208110000_maintenance_payment_idempotency.sql`, and `20261208120000_expense_entry_workflow.sql`. These have not been applied to a configured Supabase project.
+- Resume commands: `npm run dev`; `npm run build`; local preview: `http://127.0.0.1:3120/admin`.
+- Latest validation: `npx tsc --noEmit`, targeted ESLint, and `npm test` (17 tests) pass. Six focused admin Playwright tests pass for expense submission/errors, maintenance records/payments, bill generation, and status markers. Supabase persistence and migration execution remain unverified.
+- Known blockers: Supabase credentials, applying/testing migrations, apartment and role provisioning, and real authenticated database/storage integration.
+- Next recommended task: Configure a staging Supabase project, apply all migrations, and validate authenticated expense uploads, payment verification, ledger posting, RLS, and publication workflow end-to-end.
 - Public APIs remain approved-snapshot-only. When the latest statement is empty, a labelled UI-only sample preview appears. The dropdown supports distinct June–November 2026 sample statements in `src/lib/finance/design-preview.ts`; published records take precedence. API failures never use samples. Missing months outside that sample range remain empty. Preview report details explain that reports require published records.
 - Desktop (1672px) and mobile (390px) screenshots were visually inspected in both languages. Browser-test screenshots are under `test-results/`.
 - One-screen bounds verified at 1280×720, 1366×768, and 1440×900 in English and Telugu. Compact desktop styles apply from 1001px wide through 950px screen height; phones retain scrolling. The desktop layout needs at least 704px height.
+- Admin preview is reachable from the homepage login dialog’s Admin preview link. It reads only approved public financial snapshots; no admin-only source tables or credentials exist yet. Daily, weekly and custom ranges explain that their data is unavailable from the monthly snapshot source.
+- Admin metrics with no approved source (cash/bank balances, occupancy, flat-specific dues, complaints and operations) remain unknown. Flat cards expose no resident identities or invented payment status. Shortcut dialogs do not persist data.
+- Admin checks: Playwright covers editable flat details, month/year filters, all 20 flat markers, payment save/verification/receipt flow, expense draft/review submission, and explicit authentication errors. Demo payment/expense records remain write-protected.
+- Playwright accepts `PLAYWRIGHT_PORT` to avoid colliding with an already-running local development server.
+- Accounting foundation includes monthly bill generation (`generate_monthly_maintenance_bills`), verified receipt allocations/advance balances, unique ledger sources, expense approvals, reversals, private storage metadata, and versioned public statements. Maintenance payments use the authenticated maintenance API; expense drafts/review entries and private attachments use `/api/admin/expenses`. The database automatically posts approved source records to the ledger.
+- No PostgreSQL/Supabase CLI or configured database is available in this workspace; migration syntax, storage access, and RLS behavior must be exercised in staging before use. Expense persistence requires the new expense workflow migration. Maintenance writes require configured flat profiles and bills; the UI now explains when a flat is unconfigured.
+- Random preview is opt-in and session-scoped. The 20 maintenance flat statuses are randomized across paid, partial, unpaid, and not-billed states and shared between Dashboard and Maintenance. Preview data is never saved or verified; Excel preview exports are explicitly marked `PREVIEW`.
+- The monthly workbook matches the requested two-sheet layout (`Monthly Accounts`, `Water Tanker Details`); it exports only authorized maintenance rows and approved statement summaries. Water tanker rows remain empty until authorized data is connected.
+- The spreadsheet icon invokes the same download handler as the main button, and uses the same emerald color. If no authorized records are available it explains why no workbook was generated.
+- `npm install` reported 14 dependency advisories (9 moderate, 3 high, 2 critical); no automated dependency upgrades were applied.

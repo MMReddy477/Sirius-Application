@@ -1,15 +1,22 @@
 # Development Status
 
 - Phase: Frontend prototype
-- Current status: Public homepage, resident/admin/security previews and public financial transparency foundation implemented
+- Current status: Public homepage preserved; separate admin workspace preview and approved-financial read path added
+- Accounting update: Admin navigation/actions aligned to the requested groups; added integer-paise maintenance bill/allocation rules and a draft Supabase operations schema with role-scoped RLS, ledger posting triggers, reversals, private document storage, and publication workflow.
+- Accounting UI: Added responsive English/Telugu previews for maintenance, staff, AMC, expenses, public expenditure and documents. Selecting a flat opens a payment dialog; maintenance defaults to the current local month/year. An opt-in, session-only randomized preview populates admin pages with clearly labeled demo data and blocks writes and verification; Excel exports are available only as explicitly marked preview workbooks.
+- Persistence boundary: Maintenance API workflows are implemented, but Supabase credentials/migrations are unavailable here, so live persistence and receipt generation remain unverified. Other accounting forms and all randomized preview data are non-persistent.
 - Public hero: Building illustration reused from the supplied design reference
 - Public homepage: Reference green/gold header, financial cards, collection progress, category donut, six-month chart, report shortcuts and footer
 - Language: English/Telugu public dashboard, messages, login form and expenditure report; selection persists across refresh and navigation
-- Build status: Passing
-- Unit tests: 5 passing
-- End-to-end tests: 8 passing, including month-specific published/sample statements and one-screen layout at three laptop sizes in English/Telugu
+- Validation after latest edits: targeted ESLint, TypeScript, all 17 unit tests, and all 13 admin Playwright tests pass. Production build was not rerun after the latest edits.
+- Admin Reports: Monthly Excel follows the reference workbook structure with `Monthly Accounts` and `Water Tanker Details` sheets. The spreadsheet icon is keyboard-accessible, clickable and uses the same emerald as the download action; only authorized records can be exported.
 - Temporary design preview: Six monthly statements (June–November 2026), dated sample figures, carried balances, category breakdowns and collection percentages
 - Community facts: 20 Flats, 5 Floors | 4 Flats per Floor, One Community
 - Month selection: Visible dropdown in the reporting-period card; selects available months and requests corresponding published records
-- Database status: Migration added; live Supabase credentials not configured
+- Database status: Public snapshot migration and new operational accounting migration are authored but not applied; SQL integration tests, Supabase URL/key, and apartment setup are unavailable
 - Authentication status: UI prototype only
+- Admin workspace: `/admin`, linked from the existing Admin preview entry. Responsive grouped navigation, period selection, public-snapshot financial cards, exact-paise annual totals, 20-flat layout, Telugu toggle, optional dark mode, and an opt-in randomized design-preview mode are implemented.
+- Admin data/security boundary: The workspace reads only the existing anonymous-safe approved financial endpoint. Resident/flat-level, cash/bank, occupancy, complaint and operational records remain unavailable in live mode. Generated residents and figures appear only in the clearly labeled, opt-in randomized preview; they cannot be saved and may be exported only in a clearly marked `PREVIEW` workbook. Supabase authentication is absent; the operational schema is not applied or connected.
+- Admin validation: Browser coverage verifies approved-only empty states, module navigation, flat maintenance editing, current-period defaults, mobile layout, due calculation, document filters, Telugu labels, workbook headings, spreadsheet-icon download/color, and preview workbook labels with demo write restrictions.
+- Operational limitation: Apart from the maintenance API implementation, accounting module pages remain non-persistent; backend setup and authenticated data workflows are not verified. Do not treat `/admin` as a live accounting system or enable production use until migrations and policies are applied and tested.
+- Dependency note: `npm install` reported 14 advisories (9 moderate, 3 high, 2 critical); no broad audit fix was run.

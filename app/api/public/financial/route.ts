@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getSupabasePublicConfig } from "@/src/lib/supabase/config";
 
 export async function GET(request: NextRequest) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!url || !key) {
+  const config = getSupabasePublicConfig();
+  if (!config) {
     return NextResponse.json({ snapshot: null, history: [], availablePeriods: [] });
   }
 
-  const supabase = createClient(url, key);
+  const supabase = createClient(config.url, config.key);
   const month = request.nextUrl.searchParams.get("month");
   const year = request.nextUrl.searchParams.get("year");
 

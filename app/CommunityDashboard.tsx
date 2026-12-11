@@ -242,7 +242,7 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
       </nav>
       <div className={styles.headerActions}>
         <div className={styles.language} role="group" aria-label={t("Language options")}><button lang="en" aria-label="English" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button><button lang="te" aria-label="తెలుగు" aria-pressed={language === "te"} onClick={() => setLanguage("te")}>తెలుగు</button></div>
-        <button className={styles.login} aria-label={t("Resident Login")} onClick={onLogin}><UserRound fill="currentColor"/> <span>{t("Resident Login")}</span></button>
+        <button className={styles.login} aria-label={t("Admin Login")} onClick={onLogin}><UserRound fill="currentColor"/> <span>{t("Admin Login")}</span></button>
         <button className={styles.menu} aria-label={t("Toggle navigation")} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X/> : <Menu/>}</button>
       </div>
       <svg className={styles.headerWave} viewBox="0 0 1672 42" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="header-wave-green"><stop stopColor="#002e27"/><stop offset=".48" stopColor="#005041"/><stop offset="1" stopColor="#1e856d"/></linearGradient></defs><path d="M0 0H1672V3H400Q340 3 286 19Q145 67 0 7Z" fill="url(#header-wave-green)"/><path d="M0 7Q145 67 286 19Q340 3 400 3H1672" fill="none" stroke="#fff" strokeWidth="11"/><path d="M0 4Q145 64 286 16Q340 0 400 0H1672" fill="none" stroke="#e9bd53" strokeWidth="5"/></svg>
@@ -346,7 +346,7 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
       </aside>
     </main>
 
-    <button className={styles.mobileLogin} onClick={onLogin}><UserRound/>{t("Resident Login")}</button>
+    <button className={styles.mobileLogin} onClick={onLogin}><UserRound/>{t("Admin Login")}</button>
     <nav className={styles.mobileNav} aria-label={t("Mobile navigation")}>
       <a href="#home" className={styles.mobileActive}><House/><span>{t("Home")}</span></a>
       <a href="#financial-transparency"><Wallet/><span>{t("Accounts")}</span></a>
