@@ -87,7 +87,7 @@ function defaultDraft(): SettingsDraft {
   return {
     name: "MY ABODE THE SIRIUS",
     location: "Bandlaguda Jagir, Hyderabad",
-    monthlyRate: "2000.00",
+    monthlyRate: "",
     effectiveFrom: new Date().toISOString().slice(0, 7),
     autoCreateMonthlyBills: true,
     financialYearStart: financialYearStart(),
@@ -177,11 +177,11 @@ export default function SettingsModule() {
       setCurrentUserId(payload.currentUserId);
       setCurrentUserRole(payload.currentUserRole);
       setConnected(true);
-      return true;
+      return payload.settings.monthlyRatePaise;
     } catch (error) {
       setConnected(false);
       setLoadError(error instanceof Error ? error.message : "Settings could not be loaded.");
-      return false;
+      return null;
     } finally {
       setLoading(false);
     }
@@ -223,8 +223,13 @@ export default function SettingsModule() {
         body: JSON.stringify({ ...draft, monthlyRatePaise }),
       });
       if (!response.ok) throw new Error(await messageFrom(response));
-      if (!await loadSettings()) {
+      const persistedMonthlyRatePaise = await loadSettings();
+      if (persistedMonthlyRatePaise === null) {
         setNotice("Settings were saved, but the latest values could not be reloaded.");
+        return;
+      }
+      if (persistedMonthlyRatePaise !== monthlyRatePaise) {
+        setNotice(`The requested maintenance rate was not saved: the database still reports ₹${rupeesFromPaise(persistedMonthlyRatePaise)}. Confirm the shared-rate migration and try again.`);
         return;
       }
       setNotice("Settings saved to the shared apartment database.");
@@ -249,7 +254,7 @@ export default function SettingsModule() {
       if (!response.ok) throw new Error(await messageFrom(response));
       setUserName("");
       setUserEmail("");
-      setNotice(await loadSettings()
+      setNotice(await loadSettings() !== null
         ? "Invitation sent and apartment access assigned."
         : "Invitation sent and apartment access assigned, but the user list could not be refreshed.");
     } catch (error) {
@@ -287,7 +292,7 @@ export default function SettingsModule() {
       if (!response.ok) throw new Error(await messageFrom(response));
       const refreshed = await loadSettings();
       const actionLabel = action === "deactivate" ? "Apartment access deactivated." : action === "activate" ? "Apartment access reactivated." : "Apartment role updated.";
-      setNotice(refreshed ? actionLabel : `${actionLabel} The user list could not be refreshed.`);
+      setNotice(refreshed !== null ? actionLabel : `${actionLabel} The user list could not be refreshed.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "The apartment user's access was not updated.");
     } finally {

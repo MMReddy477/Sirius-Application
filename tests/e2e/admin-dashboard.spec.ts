@@ -496,6 +496,7 @@ test("admin sidebar matches the six primary reference sections", async ({ page }
 });
 
 test("Settings explains a missing migration and can retry loading", async ({ page }) => {
+  await mockMaintenanceApi(page);
   let settingsLoads = 0;
   await page.route("**/api/admin/settings/backups", route => route.fulfill({
     json: { walgEnabled: false, pitrEnabled: false, latestBackup: null },
@@ -517,6 +518,7 @@ test("Settings explains a missing migration and can retry loading", async ({ pag
   const alert = page.getByRole("region", { name: "Settings" }).getByRole("alert");
   await expect(alert).toContainText("20261208140000_persistent_apartment_settings.sql");
   await expect(alert).toContainText("Displayed values are reference defaults and have not been saved.");
+  await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("");
   await page.getByRole("button", { name: "Retry" }).click();
   await expect.poll(() => settingsLoads).toBe(2);
 });
@@ -580,7 +582,7 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
 
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sirius Residency" })).toBeVisible();
-  await expect(page.getByText("₹4,000", { exact: true })).toBeVisible();
+  await expect(page.getByText("₹4,000.00", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Flat 503:/ }).click();
   let dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Sirius Residency");
@@ -642,6 +644,10 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
   await expect(dialog.getByRole("button", { name: "Save Payment" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Save Payment" }).click();
   await expect(dialog.getByRole("status").filter({ hasText: "Payment saved and verified" })).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("4000.00");
 });
 
 test("expense entry persists private attachments and supports draft and review submission", async ({ page }) => {

@@ -116,6 +116,7 @@ export async function GET(request: NextRequest) {
       { data: bills, error: billsError },
       { data: payments, error: paymentsError },
       { data: rateHistory, error: rateHistoryError },
+      { data: apartmentSettings, error: settingsError },
     ] = await Promise.all([
       supabase
         .from("admin_flat_residents")
@@ -142,10 +143,15 @@ export async function GET(request: NextRequest) {
         .eq("apartment_id", apartmentId)
         .lte("effective_month", monthStart)
         .order("effective_month", { ascending: false }),
+      supabase
+        .from("apartment_settings")
+        .select("effective_from")
+        .eq("apartment_id", apartmentId)
+        .maybeSingle(),
     ]);
 
-    if (flatsError || billsError || paymentsError || rateHistoryError) {
-      console.error("Maintenance register query failed.", { flatsError, billsError, paymentsError, rateHistoryError });
+    if (flatsError || billsError || paymentsError || rateHistoryError || settingsError) {
+      console.error("Maintenance register query failed.", { flatsError, billsError, paymentsError, rateHistoryError, settingsError });
       if (rateHistoryError?.code === "PGRST205" || rateHistoryError?.code === "42P01") {
         return NextResponse.json({ error: { code: "maintenance_rate_migration_missing", message: "Apply the latest maintenance-rate migration before loading flat charges." } }, { status: 503, headers: privateHeaders });
       }
@@ -158,6 +164,11 @@ export async function GET(request: NextRequest) {
     for (const rate of rateHistory ?? []) {
       if (!rateByFlatId.has(rate.flat_id)) rateByFlatId.set(rate.flat_id, String(rate.monthly_rate_paise));
     }
+    const sharedRateEffectiveFrom = apartmentSettings?.effective_from
+      ? String(apartmentSettings.effective_from).slice(0, 10)
+      : null;
+    const sharedRateApplies = sharedRateEffectiveFrom !== null
+      && monthStart >= sharedRateEffectiveFrom;
     const flatNumbers = Array.from(new Set([
       ...apartmentFlats.map(flat => flat.number),
       ...(configuredFlats ?? []).map(flat => flat.flat_number),
@@ -175,9 +186,11 @@ export async function GET(request: NextRequest) {
         (total, payment) => total + BigInt(payment.received_amount_paise),
         0n,
       );
-      const currentMonthlyRate = configured
-        ? rateByFlatId.get(configured.flat_id) ?? monthlyMaintenancePaise
-        : monthlyMaintenancePaise;
+      const currentMonthlyRate = sharedRateApplies
+        ? monthlyMaintenancePaise
+        : configured
+          ? rateByFlatId.get(configured.flat_id) ?? monthlyMaintenancePaise
+          : monthlyMaintenancePaise;
       const expectedPaise = bill?.expected_amount_paise == null
         ? currentMonthlyRate == null ? null : BigInt(currentMonthlyRate)
         : BigInt(bill.expected_amount_paise);
