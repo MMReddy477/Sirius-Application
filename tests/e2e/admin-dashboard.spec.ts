@@ -689,10 +689,7 @@ test("maintenance delete actions cover pending payments and unpaid bills across 
     transactionReference: null,
     remarks: null,
   }];
-  page.on("dialog", dialog => {
-    if (dialog.type() === "prompt") void dialog.accept("CLEAR UNVERIFIED MAINTENANCE");
-    else void dialog.accept();
-  });
+  page.on("dialog", dialog => void dialog.accept());
   await page.goto("/admin");
   await page.getByRole("button", { name: "Maintenance", exact: true }).last().click();
 
@@ -709,6 +706,9 @@ test("maintenance delete actions cover pending payments and unpaid bills across 
   await expect(page.getByRole("button", { name: /Flat 503: Not billed/ })).toBeVisible();
 
   await page.getByRole("button", { name: /Clear unverified payments and unpaid bills/ }).click();
+  const cleanupDialog = page.getByRole("alertdialog", { name: "Clear unverified maintenance data?" });
+  await cleanupDialog.getByLabel("Type CLEAR UNVERIFIED MAINTENANCE to confirm.").fill("CLEAR UNVERIFIED MAINTENANCE");
+  await cleanupDialog.getByRole("button", { name: "Clear records" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Cleanup complete" })).toContainText("Automatic billing was paused");
   await expect(page.getByRole("button", { name: /Flat 101: Not billed/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Flat 503: Not billed/ })).toBeVisible();
