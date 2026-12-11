@@ -4,20 +4,20 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
 import {
-  ArrowDownLeft, ArrowLeft, ArrowRight, Bell, Building2,
+  ArrowDownLeft, ArrowLeft, ArrowRight, Bell, Building2, HandCoins,
   CalendarDays, CarFront, ChartNoAxesCombined, Check, ChevronDown, ChevronLeft,
-  ChevronRight, CircleHelp, ClipboardList, CreditCard, Eye, EyeOff, FileText,
+  ChevronRight, ClipboardList, CreditCard, Eye, EyeOff, FileText,
   House, LayoutDashboard, Menu, Megaphone, MessageSquareWarning,
   LockKeyhole, LogIn, Mail, Moon, MoreHorizontal, ReceiptText, Search, Settings, ShieldCheck,
   Sun, Users, Wallet, Wrench, X, Truck,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { FinancialSnapshot } from "@/src/lib/finance/public-transparency";
-import { formatInr, paise } from "@/src/lib/finance/public-transparency";
+import { availableBalancePaise, formatInr, paise } from "@/src/lib/finance/public-transparency";
 import { selectAdminDashboardData, type PublishedHistoryRow } from "@/src/lib/finance/admin-dashboard";
+import { formatBillingMonth, previousBillingMonth } from "@/src/lib/finance/reporting-period";
 import { apartmentFlats } from "@/src/lib/apartment/flat-layout";
 import { useMaintenanceRegister } from "@/src/lib/finance/maintenance-client";
-import { calculateMaintenanceTotals } from "@/src/lib/finance/maintenance";
 import { useLanguage } from "@/src/lib/language";
 import { createAuthenticatedSupabaseBrowserClient } from "@/src/lib/supabase/browser";
 import AdminReports from "./AdminReports";
@@ -137,20 +137,6 @@ function optionalMoney(value: bigint | null | undefined) {
 function currentBillingMonth() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function previousBillingMonth(month: string) {
-  const [yearValue, monthValue] = month.split("-").map(Number);
-  if (!yearValue || !monthValue) return "";
-  const previous = new Date(Date.UTC(yearValue, monthValue - 2, 1));
-  return `${previous.getUTCFullYear()}-${String(previous.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function formatBillingMonth(month: string, locale: string) {
-  const [yearValue, monthValue] = month.split("-").map(Number);
-  if (!yearValue || !monthValue) return "";
-  return new Date(Date.UTC(yearValue, monthValue - 1, 1))
-    .toLocaleDateString(locale, { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 function isAccountingModule(module: ModuleKey): module is AccountingModuleKey {
@@ -286,15 +272,23 @@ export default function AdminDashboard() {
   const snapshot = dashboardData.snapshot;
   const monthlyMetrics = snapshot ? {
     opening: paise(snapshot.opening_available_paise),
-    closing: paise(snapshot.closing_available_paise),
     received: paise(snapshot.maintenance_received_paise),
+    otherIncome: paise(snapshot.other_income_paise),
     expenditure: paise(snapshot.total_expenditure_paise),
+    closing: availableBalancePaise(
+      snapshot.opening_available_paise,
+      snapshot.maintenance_received_paise,
+      snapshot.other_income_paise,
+      snapshot.total_expenditure_paise,
+    ),
   } : null;
   const dashboardFigures = monthlyMetrics;
 
   const visibleFlats = flats.filter(flat => flat.number.includes(search.trim()));
   const currentMaintenanceBillingMonth = maintenanceBillingMonth || selectedMonth;
   const selectedMonthLabel = formatBillingMonth(selectedMonth, locale);
+  const selectedMonthName = formatBillingMonth(selectedMonth, locale, { month: "long", year: false });
+  const previousBalanceMonth = formatBillingMonth(previousBillingMonth(selectedMonth), locale, { month: "long" });
   const currentYear = Number(currentMonthValue.slice(0, 4)) || Number(selectedMonth.slice(0, 4)) || 2023;
   const currentMonth = Number(currentMonthValue.slice(5, 7)) || Number(selectedMonth.slice(5, 7)) || 12;
   const reportingYears = Array.from({ length: Math.max(1, currentYear - 2022) }, (_, index) => 2023 + index);
@@ -330,12 +324,6 @@ export default function AdminDashboard() {
     counts[flatPaymentStatus(flat.number)] += 1;
     return counts;
   }, { paid: 0, partial: 0, pending: 0, unbilled: 0 });
-  const maintenanceTotals = calculateMaintenanceTotals(maintenanceRecords);
-  const maintenanceMoney = (value: bigint) => maintenance.error
-    ? "—"
-    : maintenance.loading ? "…" : formatInr(value).replace(/\.00$/, "");
-  const maintenanceReceiptCount = flatPaymentCounts.paid + flatPaymentCounts.partial;
-  const maintenancePendingCount = flatPaymentCounts.pending + flatPaymentCounts.partial;
   const chartRows = dashboardData.history.slice(-5);
   const chartMaximum = chartRows.reduce((maximum, row) => {
     const income = paise(row.total_income_paise);
@@ -489,6 +477,10 @@ export default function AdminDashboard() {
         </section>
         <section className={styles.authMain}>
           <div className={styles.authCard}>
+            <Link className={styles.authBackLink} href="/">
+              <ArrowLeft size={16} aria-hidden="true" />
+              {t("Back to public page")}
+            </Link>
             <header className={styles.authHeading}>
               <span><ShieldCheck size={34} aria-hidden="true" /></span>
               <div><h1>{t("Admin Login")}</h1><p>{t("Sign in to manage society operations")}</p></div>
@@ -683,24 +675,24 @@ export default function AdminDashboard() {
 
               <section className={styles.dashboardSummaryGrid} aria-label={t("Financial summary")}>
                 <article className={`${styles.summaryCard} ${styles.summaryBalance}`}>
-                  <div className={styles.summaryCardHeading}><span><Wallet size={25} /></span><div><b>{t("Current Balance")}</b></div></div>
-                  <strong>{dashboardMoney(dashboardFigures?.closing)}</strong>
+                  <div className={styles.summaryCardHeading}><span><Wallet size={25} /></span><div><b>{previousBalanceMonth ? t("{month} Balance", { month: previousBalanceMonth }) : t("Previous Month Balance")}</b></div></div>
+                  <strong>{dashboardMoney(dashboardFigures?.opening)}</strong>
                 </article>
                 <article className={`${styles.summaryCard} ${styles.summaryMaintenance}`}>
-                  <div className={styles.summaryCardHeading}><span><ArrowDownLeft size={25} /></span><div><b>{t("Maintenance Collected")}</b><small>{maintenance.error ? "—" : `${maintenanceReceiptCount} / ${flats.length} ${t("Flats")}`}</small></div></div>
+                  <div className={styles.summaryCardHeading}><span><ArrowDownLeft size={25} /></span><div><b>{selectedMonthName ? t("{month} Maintenance Received", { month: selectedMonthName }) : t("Current Month Maintenance Received")}</b></div></div>
                   <strong>{dashboardMoney(dashboardFigures?.received)}</strong>
                 </article>
+                <article className={`${styles.summaryCard} ${styles.summaryOtherIncome}`}>
+                  <div className={styles.summaryCardHeading}><span><HandCoins size={25} /></span><div><b>{t("Other Income")}</b></div></div>
+                  <strong>{dashboardMoney(dashboardFigures?.otherIncome)}</strong>
+                </article>
                 <article className={`${styles.summaryCard} ${styles.summaryExpenses}`}>
-                  <div className={styles.summaryCardHeading}><span><ChartNoAxesCombined size={25} /></span><div><b>{t("Total Expenditure")}</b></div></div>
+                  <div className={styles.summaryCardHeading}><span><ChartNoAxesCombined size={25} /></span><div><b>{selectedMonthName ? t("{month} Expenses", { month: selectedMonthName }) : t("Current Month Expenses")}</b></div></div>
                   <strong>{dashboardMoney(dashboardFigures?.expenditure)}</strong>
                 </article>
-                <article className={`${styles.summaryCard} ${styles.summaryPending}`}>
-                  <div className={styles.summaryCardHeading}><span><CircleHelp size={25} /></span><div><b>{t("Pending Amount")}</b><small>{maintenance.error ? "—" : `${maintenancePendingCount} ${t("Flats")}`}</small></div></div>
-                  <strong>{maintenanceMoney(maintenanceTotals.pendingPaise)}</strong>
-                </article>
-                <article className={`${styles.summaryCard} ${styles.summaryWater}`}>
-                  <div className={styles.summaryCardHeading}><span><Truck size={25} /></span><div><b>{t("Water Tanker Cost")}</b><small>{t("No records available")}</small></div></div>
-                  <strong>—</strong>
+                <article className={`${styles.summaryCard} ${styles.summaryOverall}`}>
+                  <div className={styles.summaryCardHeading}><span><Wallet size={25} /></span><div><b>{t("Overall Available Balance")}</b></div></div>
+                  <strong>{dashboardMoney(dashboardFigures?.closing)}</strong>
                 </article>
               </section>
 

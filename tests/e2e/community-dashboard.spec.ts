@@ -1,16 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-// Published-response fixtures verify public rendering of authorized statement data.
+// Live-response fixtures verify anonymous public financial totals.
 const snapshot = {
-  id: "published-test", billing_month: "2026-12-01", financial_year: "2026-27", statement_status: "finalized",
-  opening_available_paise: "5000000", reserve_fund_paise: "0", maintenance_per_flat_paise: "200000",
+  billing_month: "2026-12-01",
+  opening_available_paise: "5000000",
   net_collectible_maintenance_paise: "4000000", maintenance_received_paise: "3600000",
-  previous_dues_collected_paise: "0", advance_payments_paise: "0", other_income_paise: "500000",
+  pending_maintenance_paise: "500000", other_income_paise: "500000",
   total_income_paise: "4100000", total_expenditure_paise: "2850000", monthly_surplus_paise: "1250000",
   closing_available_paise: "6250000", fully_paid_flats: 18, partially_paid_flats: 0, unpaid_flats: 2,
   collection_percentage_basis_points: 9000,
   expenditure_categories: { water_tankers: "900000", security: "800000", "Electricity (Common)": "400000", housekeeping: "300000", lift_maintenance: "250000", other: "200000" },
-  published_at: "2027-01-01T05:00:00Z",
 };
 const history = [7, 8, 9, 10, 11, 12].map((month, index) => ({
   billing_month: `2026-${String(month).padStart(2, "0")}-01`,
@@ -23,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/public/financial*", route => route.fulfill({ json: { snapshot, history } }));
 });
 
-test("published dashboard retains financial values and switches all dashboard information to Telugu", async ({ page }) => {
+test("live dashboard retains financial values and switches all dashboard information to Telugu", async ({ page }) => {
   await page.setViewportSize({ width: 1672, height: 941 });
   await page.goto("/");
   await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
@@ -34,10 +33,9 @@ test("published dashboard retains financial values and switches all dashboard in
   await page.getByRole("button", { name: "తెలుగు", exact: true }).click();
   await expect(page.getByRole("heading", { name: "మన ఇల్లు. మన సమాజం." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "ఆర్థిక పారదర్శకత" })).toBeVisible();
-  await expect(page.getByText("ఖరారు చేసిన నివేదిక", { exact: true })).toBeVisible();
+  await expect(page.locator("#financial-transparency").getByText("ప్రత్యక్షం", { exact: true })).toBeVisible();
   await expect(page.getByText("నీటి ట్యాంకర్లు", { exact: true })).toBeVisible();
-  await expect(page.getByText("18 చెల్లించారు")).toBeVisible();
-  await expect(page.getByText("2 పెండింగ్")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "నిర్వహణ బకాయిలు" })).toBeVisible();
   await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "te");
   await page.getByRole("button", { name: "ప్రకటనలు", exact: true }).click();
@@ -59,23 +57,97 @@ test("published dashboard retains financial values and switches all dashboard in
   await request;
 });
 
-test("finalized monthly statements show their publication date and committee verification", async ({ page }) => {
-  await page.route("**/api/public/financial*", route => {
-    const month = new URL(route.request().url()).searchParams.get("month");
-    const selected = month === "11"
-      ? { ...snapshot, billing_month: "2026-11-01", published_at: "2026-12-03T05:00:00Z" }
-      : snapshot;
-    return route.fulfill({ json: { snapshot: selected, history } });
-  });
+test("live summaries show no publication or committee-verification gate", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("combobox", { name: "Reporting month" }).selectOption("11");
   const finance = page.locator("#financial-transparency");
-  await expect(finance.getByText("Finalized Statement", { exact: true })).toBeVisible();
-  await expect(finance).toContainText("Published: 03 Dec 2026");
-  await expect(finance.getByText("Verified by Committee", { exact: true })).toBeVisible();
+  await expect(finance.getByText("Live", { exact: true })).toBeVisible();
+  await expect(finance.getByText("Live totals", { exact: true })).toBeVisible();
+  await expect(finance.getByText("Verified by Committee", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "తెలుగు", exact: true }).click();
-  await expect(finance.getByText("ఖరారు చేసిన నివేదిక", { exact: true })).toBeVisible();
-  await expect(finance.getByText("కమిటీ ద్వారా ధృవీకరించబడింది", { exact: true })).toBeVisible();
+  await expect(finance.getByText("ప్రత్యక్షం", { exact: true })).toBeVisible();
+});
+
+test("financial totals fit one clear row without changing the building image", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  const building = page.getByRole("img", { name: "Photograph of My Abode The Sirius residential building" });
+  await expect(building.locator("image")).toHaveAttribute("href", "/my-abode-sirius-community.png");
+
+  const metrics = page.locator("#financial-transparency [class*='metrics']");
+  const cards = metrics.locator("article");
+  await expect(cards).toHaveCount(5);
+  const layout = await cards.evaluateAll(elements => elements.map(element => {
+    const bounds = element.getBoundingClientRect();
+    return { top: bounds.top, left: bounds.left, right: bounds.right };
+  }));
+  expect(layout.every(card => Math.abs(card.top - layout[0].top) < 1)).toBe(true);
+  const parent = await metrics.boundingBox();
+  if (!parent) throw new Error("Financial totals row is missing.");
+  expect(layout[0].left).toBeGreaterThanOrEqual(parent.x);
+  expect(layout[layout.length - 1].right).toBeLessThanOrEqual(parent.x + parent.width + 1);
+});
+
+test("financial card labels follow the selected month and calculate the available balance", async ({ page }) => {
+  await page.route("**/api/public/financial*", route => route.fulfill({
+    json: { snapshot: { ...snapshot, closing_available_paise: "99999999" }, history },
+  }));
+  await page.goto("/");
+  const cards = page.locator("#financial-transparency [class*='metrics'] article");
+  await expect(cards).toHaveCount(5);
+  await expect(cards.nth(0)).toContainText("November 2026 Balance");
+  await expect(cards.nth(1)).toContainText("December Maintenance Received");
+  await expect(cards.nth(2)).toContainText("Other Income");
+  await expect(cards.nth(3)).toContainText("December Expenses");
+  await expect(cards.nth(4)).toContainText("Overall Available Balance");
+  await expect(cards.nth(4)).toContainText("₹62,500");
+  await expect(cards.nth(0)).toHaveClass(/blue/);
+  await expect(cards.nth(1)).toHaveClass(/green/);
+  await expect(cards.nth(2)).toHaveClass(/cyan/);
+  await expect(cards.nth(3)).toHaveClass(/red/);
+  await expect(cards.nth(4)).toHaveClass(/teal/);
+
+  const month = page.getByRole("combobox", { name: "Reporting month" });
+  const januaryRequest = page.waitForRequest("**/api/public/financial?month=01&year=2026");
+  await month.selectOption("01");
+  await januaryRequest;
+  await expect(cards.nth(0)).toContainText("December 2025 Balance");
+  await expect(cards.nth(1)).toContainText("January Maintenance Received");
+  await expect(cards.nth(3)).toContainText("January Expenses");
+  await page.getByRole("button", { name: "తెలుగు", exact: true }).click();
+  await expect(cards.nth(0)).toContainText("నిల్వ");
+  await expect(cards.nth(1)).toContainText("అందిన నిర్వహణ రుసుము");
+  await expect(cards.nth(2)).toContainText("ఇతర ఆదాయం");
+  await expect(cards.nth(3)).toContainText("ఖర్చులు");
+  await expect(cards.nth(4)).toContainText("మొత్తం అందుబాటు నిల్వ");
+});
+
+test("the public finance row refreshes saved totals automatically", async ({ page }) => {
+  let updated = false;
+  await page.route("**/api/public/financial*", route => route.fulfill({
+    json: { snapshot: updated ? { ...snapshot, closing_available_paise: "7500000" } : snapshot, history },
+  }));
+  await page.goto("/");
+  await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
+  updated = true;
+  await page.clock.fastForward(15000);
+  await expect(page.getByText("₹75,000", { exact: true })).toBeVisible();
+});
+
+test("mobile dashboard keeps the same five finance cards in a clear vertical layout", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const building = page.getByRole("img", { name: "Photograph of My Abode The Sirius residential building" });
+  const mobileImage = await building.evaluate(element => getComputedStyle(element).backgroundImage);
+  expect(mobileImage).toContain("my-abode-sirius-community.png");
+
+  const metrics = page.locator("#financial-transparency [class*='metrics']");
+  const cards = metrics.locator("article");
+  await expect(cards).toHaveCount(5);
+  const positions = await cards.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
+  expect(positions.every((top, index) => index === 0 || top > positions[index - 1])).toBe(true);
+  await expect(page.getByRole("heading", { name: "Our Home. Our Community." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Reports", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pending Maintenance" })).toBeVisible();
 });
 
 test("the building image keeps its natural proportion and preserves all community facts", async ({ page }) => {
@@ -95,7 +167,7 @@ test("the building image keeps its natural proportion and preserves all communit
     for (const fact of ["20 Flats", "5 Floors", "4 Flats / Floor", "One Community"]) {
       await expect(page.getByText(fact, { exact: true })).toBeVisible();
     }
-    await expect(page.locator("#financial-transparency").getByText("Finalized Statement", { exact: true })).toBeVisible();
+    await expect(page.locator("#financial-transparency").getByText("Live", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `test-results/building-hero-${viewport.width}.png`, fullPage: true });
   }
@@ -112,10 +184,9 @@ test("English and Telugu dashboards fit phone screens and preserve the language 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/dashboard-published-telugu-mobile.png", fullPage: true });
   await page.route("**/api/public/expenditure*", route => route.fulfill({ json: {
-    snapshot: { statement_status: "finalized" },
     rows: [
-      { transaction_date: "2026-12-01", category: "water_tankers", description: "నీటి సరఫరా", amount_paise: "900000" },
-      { transaction_date: "2026-12-02", category: "security", description: "నెలవారీ భద్రతా సేవ", amount_paise: "800000" },
+      { billing_month: "2026-12-01", category: "water_tankers", amount_paise: "900000" },
+      { billing_month: "2026-12-01", category: "security", amount_paise: "800000" },
     ],
   } }));
   const expenditureRequest = page.waitForRequest("**/api/public/expenditure?period=2026-12");
@@ -124,7 +195,7 @@ test("English and Telugu dashboards fit phone screens and preserve the language 
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("heading", { name: "ఖర్చుల వివరాలు", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "నీటి ట్యాంకర్లు" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "నెలవారీ భద్రతా సేవ" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "భద్రత" })).toBeVisible();
   await expect(page.getByRole("dialog")).toContainText("₹17,000");
   await page.screenshot({ path: "test-results/expenditure-details-mobile.png" });
   await page.keyboard.press("Escape");
@@ -150,7 +221,7 @@ test("expenditure dialog distinguishes a failed request from an empty statement"
   await page.goto("/");
   await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Expenditure Details", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("Unable to load approved expenditure details. Please try again.");
+  await expect(page.getByRole("dialog")).toContainText("Unable to load live expenditure totals. Please try again.");
 });
 
 test("a financial outage shows a translated safe empty state", async ({ page }) => {
@@ -161,7 +232,7 @@ test("a financial outage shows a translated safe empty state", async ({ page }) 
   await page.getByRole("button", { name: "తెలుగు", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("తాత్కాలికంగా అందుబాటులో లేదు");
   await page.getByRole("button", { name: "వార్షిక ఖాతాలు", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("పండుగ ఖాతాలు: ఆమోదించిన పండుగ ఖాతాలు ఇంకా ప్రచురించలేదు.");
+  await expect(page.getByRole("dialog")).toContainText("పండుగ ఖాతాలు: పండుగకు సంబంధించిన ఆర్థిక నమోదు వివరాలు లేవు.");
 });
 
 test("a missing published statement stays empty instead of displaying sample data", async ({ page }) => {
@@ -174,7 +245,7 @@ test("a missing published statement stays empty instead of displaying sample dat
   await expect(year).toHaveValue("2026");
   expect(await year.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value).filter(Boolean))).toEqual(["2026", "2025", "2024", "2023"]);
   const finance = page.locator("#financial-transparency");
-  await expect(finance.getByText("Not published", { exact: true })).toBeVisible();
+  await expect(finance.getByText("No records", { exact: true })).toBeVisible();
   await expect(finance.getByText("Sample data — design preview", { exact: true })).toHaveCount(0);
   for (const sampleAmount of ["₹1,11,000", "₹62,500", "₹72,000", "₹28,500"]) {
     await expect(finance.getByText(sampleAmount, { exact: true })).toHaveCount(0);
@@ -192,7 +263,7 @@ test("a missing published statement stays empty instead of displaying sample dat
   const novemberRequest = page.waitForRequest("**/api/public/financial?month=11&year=2026");
   await month.selectOption("11");
   await novemberRequest;
-  await expect(finance.getByText("Not published", { exact: true })).toBeVisible();
+  await expect(finance.getByText("No records", { exact: true })).toBeVisible();
   await expect(month).toHaveValue("11");
   await expect(finance.getByText("₹62,500", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "తెలుగు", exact: true }).click();
@@ -225,7 +296,7 @@ test("month selection stays in sync and the dashboard remains scrollable without
   const novemberRequest = page.waitForRequest("**/api/public/financial?month=11&year=2026");
   await month.selectOption("11");
   await novemberRequest;
-  await expect(page.getByText("Not published", { exact: true })).toBeVisible();
+  await expect(page.getByText("No records", { exact: true })).toBeVisible();
   await expect(page.getByText("Sample data — design preview", { exact: true })).toHaveCount(0);
   await expect(page.getByText("4 Blocks", { exact: true })).toHaveCount(0);
   await expect(page.getByText("5 Floors", { exact: true })).toBeVisible();
@@ -282,9 +353,7 @@ test("calendar month and year selections keep the statement period in sync", asy
   const historicNovember = {
     ...snapshot,
     billing_month: "2025-11-01",
-    financial_year: "2025-26",
     closing_available_paise: "5100000",
-    published_at: "2025-12-03T05:00:00Z",
   };
   await page.route("**/api/public/financial*", route => {
     const url = new URL(route.request().url());
@@ -292,7 +361,7 @@ test("calendar month and year selections keep the statement period in sync", asy
     const month = url.searchParams.get("month");
     const historical = year === "2025";
     const selected = historical
-      ? month === "11" ? historicNovember : month === "10" ? { ...historicNovember, billing_month: "2025-10-01", closing_available_paise: "4800000", published_at: "2025-11-03T05:00:00Z" } : null
+      ? month === "11" ? historicNovember : month === "10" ? { ...historicNovember, billing_month: "2025-10-01", closing_available_paise: "4800000" } : null
       : snapshot;
     const selectedHistory = historical
       ? [{ billing_month: "2025-10-01", total_income_paise: "3800000", total_expenditure_paise: "3000000" }, { billing_month: "2025-11-01", total_income_paise: "4100000", total_expenditure_paise: "2850000" }]
@@ -316,20 +385,19 @@ test("calendar month and year selections keep the statement period in sync", asy
   await year.selectOption("2025");
   await expect(month).toHaveValue("12");
   await expect(page.getByText("₹51,000", { exact: true })).toHaveCount(0);
-  await expect(page.locator("#financial-transparency").getByText("Not published", { exact: true })).toBeVisible();
+  await expect(page.locator("#financial-transparency").getByText("No records", { exact: true })).toBeVisible();
   await month.selectOption("11");
   await expect(page.getByText("₹51,000", { exact: true })).toBeVisible();
-  await expect(page.getByText("Published:")).toContainText("03 Dec 2025");
+  await expect(page.locator("#financial-transparency").getByText("Live", { exact: true })).toBeVisible();
 
   await month.selectOption("10");
   await expect(page.getByText("₹48,000", { exact: true })).toBeVisible();
   await expect(year).toHaveValue("2025");
-  await expect(page.getByText("Published:")).toContainText("03 Nov 2025");
 
   await month.selectOption("01");
   await expect(page.getByText("₹48,000", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Published: —")).toBeVisible();
-  await expect(page.getByText("No approved history is available for this period.")).toBeVisible();
+  await expect(page.getByText("No records", { exact: true })).toBeVisible();
+  await expect(page.getByText("No financial activity is available for this period.")).toBeVisible();
 
   await month.selectOption("12");
   await year.selectOption("2026");

@@ -1,30 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeIndianRupee, BanknoteArrowDown, Bell, Building2, Calculator, CalendarDays, ChartColumnIncreasing, ChartPie, Check, ChevronDown, Clock3, FileDown, FileText, HandCoins, Handshake, HeartHandshake, History as HistoryIcon, House, Layers, Menu, Megaphone, PartyPopper, Phone, ReceiptText, Share2, ShieldCheck, TrendingUp, Users, UserRound, Wallet, X } from "lucide-react";
-import { FinancialSnapshot, formatInr, paise } from "@/src/lib/finance/public-transparency";
-import { currentReportingMonth } from "@/src/lib/finance/reporting-period";
+import { BadgeIndianRupee, Bell, Building2, CalendarDays, ChartColumnIncreasing, ChartPie, Check, ChevronDown, Clock3, FileDown, FileText, HandCoins, Handshake, HeartHandshake, History as HistoryIcon, House, Layers, Menu, Megaphone, PartyPopper, Phone, ReceiptText, Share2, ShieldCheck, TrendingUp, Users, UserRound, Wallet, X } from "lucide-react";
+import { availableBalancePaise, FinancialSummary, formatInr, paise } from "@/src/lib/finance/public-transparency";
+import { currentReportingMonth, formatBillingMonth, previousBillingMonth } from "@/src/lib/finance/reporting-period";
 import { useLanguage } from "@/src/lib/language";
 import styles from "./community-dashboard.module.css";
 
 type History = { billing_month: string; total_income_paise: string | number; total_expenditure_paise: string | number };
-type ExpenditureRow = { transaction_date: string; category: string; description: string; amount_paise: string | number };
+type ExpenditureRow = { billing_month: string; category: string; amount_paise: string | number };
 const chartColors = ["#009b75", "#04b9cf", "#ffc45c", "#984ced", "#149bff", "#98a4ae"];
 const money = (value: string | number | bigint | null | undefined) => formatInr(value).replace(/\.00$/, "");
 const parseExpenditureRows = (value: unknown): ExpenditureRow[] => {
   if (!Array.isArray(value)) throw new Error("The expenditure response has an invalid shape.");
   return value.map((row: unknown) => {
     if (typeof row !== "object" || row === null ||
-      !("transaction_date" in row) || typeof row.transaction_date !== "string" ||
+      !("billing_month" in row) || typeof row.billing_month !== "string" ||
       !("category" in row) || typeof row.category !== "string" ||
-      !("description" in row) || typeof row.description !== "string" ||
       !("amount_paise" in row) || (typeof row.amount_paise !== "string" && typeof row.amount_paise !== "number")) {
       throw new Error("The expenditure response has an invalid shape.");
     }
     return {
-      transaction_date: row.transaction_date,
+      billing_month: row.billing_month,
       category: row.category,
-      description: row.description,
       amount_paise: row.amount_paise,
     };
   });
@@ -36,8 +34,8 @@ function BuildingMark() {
 
 export default function CommunityDashboard({ onLogin }: { onLogin: () => void }) {
   const { language, setLanguage, t, categoryLabel, locale } = useLanguage();
-  const [publishedSnapshot, setSnapshot] = useState<FinancialSnapshot | null>(null);
-  const [publishedHistory, setHistory] = useState<History[]>([]);
+  const [financialSummary, setSnapshot] = useState<FinancialSummary | null>(null);
+  const [financialHistory, setHistory] = useState<History[]>([]);
   const [currentPeriod, setCurrentPeriod] = useState("");
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -75,61 +73,109 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
 
   useEffect(() => {
     if (!expenditureOpen || !expenditurePeriod) return;
-    const controller = new AbortController();
-    fetch(`/api/public/expenditure?period=${encodeURIComponent(expenditurePeriod)}`, { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error("Unable to load approved expenditure details.");
+    let activeController: AbortController | null = null;
+    let hasResolved = false;
+    const refresh = async () => {
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+      try {
+        const response = await fetch(`/api/public/expenditure?period=${encodeURIComponent(expenditurePeriod)}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Unable to load live expenditure totals.");
         const body: { rows?: unknown } = await response.json();
         setExpenditureRows(parseExpenditureRows(body.rows));
-      })
-      .catch(error => {
-        if (error.name !== "AbortError") {
-          setExpenditureRows([]);
+        setExpenditureFailed(false);
+      } catch (error) {
+        if (!(error instanceof Error && error.name === "AbortError")) {
           setExpenditureFailed(true);
+          if (!hasResolved) setExpenditureRows([]);
         }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setExpenditureLoading(false);
-      });
-    return () => controller.abort();
+      } finally {
+        if (!controller.signal.aborted) {
+          hasResolved = true;
+          setExpenditureLoading(false);
+        }
+      }
+    };
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    void refresh();
+    const interval = window.setInterval(refreshIfVisible, 15000);
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      activeController?.abort();
+    };
   }, [expenditureOpen, expenditurePeriod]);
 
   useEffect(() => {
     if (!currentPeriod) return;
-    const controller = new AbortController();
     const query = selectedYear
       ? `?month=${selectedMonth}&year=${selectedYear}`
       : "";
-    fetch(`/api/public/financial${query}`, { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error("Unable to load statement");
-        return response.json();
-      })
-      .then(body => {
+    let hasResolved = false;
+    let activeController: AbortController | null = null;
+    const refresh = async () => {
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+      try {
+        const response = await fetch(`/api/public/financial${query}`, { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("Unable to load live financial data.");
+        const body = await response.json();
         setSnapshot(body.snapshot ?? null);
         setHistory(body.history ?? []);
-      })
-      .catch(error => { if (error.name !== "AbortError") { setFailed(true); setSnapshot(null); setHistory([]); } })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+        setFailed(false);
+      } catch (error) {
+        if (!(error instanceof Error && error.name === "AbortError")) {
+          setFailed(true);
+          if (!hasResolved) {
+            setSnapshot(null);
+            setHistory([]);
+          }
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          hasResolved = true;
+          setLoading(false);
+        }
+      }
+    };
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    void refresh();
+    const interval = window.setInterval(refreshIfVisible, 15000);
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      activeController?.abort();
+    };
   }, [currentPeriod, selectedMonth, selectedYear]);
 
-  const displayedYear = selectedYear || publishedSnapshot?.billing_month.slice(0, 4) || currentPeriod.slice(0, 4);
+  const displayedYear = selectedYear || financialSummary?.billing_month.slice(0, 4) || currentPeriod.slice(0, 4);
   const selectedPeriod = selectedMonth
     ? `${displayedYear}-${selectedMonth}`
-    : publishedSnapshot?.billing_month.slice(0, 7) || "";
-  const snapshot = publishedSnapshot;
-  const committeeVerified = snapshot?.statement_status === "finalized" || snapshot?.statement_status === "corrected";
-  const statementStatusLabel = snapshot
-    ? snapshot.statement_status === "finalized" ? t("Finalized Statement")
-      : snapshot.statement_status === "corrected" ? t("Corrected Statement")
-      : t(snapshot.statement_status)
-    : null;
-  const history = publishedHistory;
+    : financialSummary?.billing_month.slice(0, 7) || "";
+  const snapshot = financialSummary;
+  const history = financialHistory;
   const value = (amount: string | number | bigint | null | undefined) => snapshot ? money(amount) : "—";
   const monthLabel = selectedPeriod
     ? new Date(`${selectedPeriod}-01T00:00:00`).toLocaleDateString(locale, { month: "long", year: "numeric" })
     : t("Latest");
+  const selectedMonthName = formatBillingMonth(selectedPeriod, locale, { month: "long", year: false });
+  const previousMonthPeriod = previousBillingMonth(selectedPeriod);
+  const previousBalanceMonth = formatBillingMonth(previousMonthPeriod, locale, { month: "long" });
   const currentYear = Number(currentPeriod.slice(0, 4));
   const availableYears = Array.from(
     { length: Math.max(0, currentYear - 2023 + 1) },
@@ -153,6 +199,17 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
     setSelectedMonth(next);
   };
   const collection = snapshot ? snapshot.collection_percentage_basis_points / 100 : null;
+  const availableBalance = snapshot
+    ? availableBalancePaise(
+      snapshot.opening_available_paise,
+      snapshot.maintenance_received_paise,
+      snapshot.other_income_paise,
+      snapshot.total_expenditure_paise,
+    )
+    : undefined;
+  const pendingFlatCount = snapshot
+    ? snapshot.unpaid_flats + snapshot.partially_paid_flats
+    : null;
   const categories = Object.entries(snapshot?.expenditure_categories ?? {});
   const categoryTotal = categories.reduce((sum, [, amount]) => sum + paise(amount), 0n);
   let accumulated = 0;
@@ -166,10 +223,10 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
   const chartMax = recentHistory.reduce((max, row) => Math.max(max, Number(paise(row.total_income_paise)), Number(paise(row.total_expenditure_paise))), 0);
   const chartCeiling = Math.max(1000000, Math.ceil(chartMax / 1000000) * 1000000);
   const reportUrl = snapshot ? `/financial/${snapshot.billing_month.slice(0, 7)}` : null;
-  const showReport = () => reportUrl ? window.location.assign(reportUrl) : setInfo("No approved statement has been published yet. Reports will be available here after publication.");
+  const showReport = () => reportUrl ? window.location.assign(reportUrl) : setInfo("No financial records are available for this period yet.");
   const showExpenditureDetails = () => {
     if (!snapshot) {
-      setInfo("No approved statement has been published yet. Reports will be available here after publication.");
+      setInfo("No financial records are available for this period yet.");
       return;
     }
     setExpenditureRows([]);
@@ -184,8 +241,8 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
     : "";
   const annualAccountsSummary = history.length
     ? history.map(row => `${new Date(`${row.billing_month}T00:00:00`).toLocaleDateString(locale, { month: "long", year: "numeric" })} — ${t("Income")} ${money(row.total_income_paise)} · ${t("Expenses")} ${money(row.total_expenditure_paise)}`).join("\n")
-    : t("No approved annual accounts have been published yet.");
-  const festivalAccountsSummary = `${t("Festival Accounts")}: ${t("No approved festival accounts have been published yet.")}`;
+    : t("No financial activity is available for this period.");
+  const festivalAccountsSummary = `${t("Festival Accounts")}: ${t("No festival financial entries are available.")}`;
   const navInfo: Record<string, string> = {
     Notices: "No official notices have been published yet.",
     Events: "No community events have been published yet.",
@@ -256,26 +313,22 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
           <div className={styles.periodCard}>
             <label className={`${styles.periodDropdown} ${styles.monthDropdown}`}><CalendarDays/><select id="reporting-month" aria-label={t("Reporting month")} value={selectedMonth} disabled={!currentPeriod} onChange={event => changeMonth(event.target.value)}>{availableMonths.map(month => <option key={month} value={month}>{new Date(Date.UTC(2000, Number(month) - 1, 1)).toLocaleDateString(locale, { month: "long" })}</option>)}</select><ChevronDown/></label>
             <label className={`${styles.periodDropdown} ${styles.yearDropdown}`}><select id="reporting-year" aria-label={t("Reporting year")} value={selectedYear} disabled={!currentPeriod} onChange={event => changeYear(event.target.value)}>{availableYears.map(year => <option key={year} value={year}>{year}</option>)}</select><ChevronDown/></label>
-            <div className={styles.published}><span>{t("Published")}: {snapshot ? new Date(snapshot.published_at).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—"}{committeeVerified && <><span className={styles.publishedSeparator}> | </span><strong className={styles.verifiedByCommittee}>{t("Verified by Committee")}</strong></>}</span><span className={snapshot ? styles.status : styles.unpublished}>{snapshot && <Check/>}{loading ? t("Loading…") : statementStatusLabel ?? t("Not published")}</span></div>
+            <div className={styles.published}><span>{t("Live totals")}</span><span aria-label={t("All saved entries update live. Rejected entries are excluded; only aggregate amounts, categories, and flat counts are public.")} title={t("All saved entries update live. Rejected entries are excluded; only aggregate amounts, categories, and flat counts are public.")} className={snapshot ? styles.status : styles.unpublished}>{loading ? t("Loading…") : snapshot ? t("Live") : t("No records")}</span></div>
           </div>
         </div>
         <div className={styles.financeBody}>
-          <article className={styles.balance}>
-            <div className={styles.closing}><Wallet/><div><span>{t("Closing Available Balance")}</span><strong>{value(snapshot?.closing_available_paise)}</strong></div></div>
-            <div className={styles.balanceTop}><div><span>{t("Opening Balance")}</span><strong>{value(snapshot?.opening_available_paise)}</strong></div><div><span>{t("Monthly Surplus")}</span><strong>{value(snapshot?.monthly_surplus_paise)}</strong></div></div>
-          </article>
           <div className={styles.metrics}>
             {[
-              { label: "Expected Maintenance", amount: snapshot?.net_collectible_maintenance_paise, Icon: Calculator, tone: "grey" },
-              { label: "Maintenance Received", amount: snapshot?.maintenance_received_paise, Icon: BadgeIndianRupee, tone: "green" },
-              { label: "Pending Maintenance", amount: snapshot ? paise(snapshot.net_collectible_maintenance_paise) - paise(snapshot.maintenance_received_paise) : null, Icon: Clock3, tone: "orange" },
-              { label: "Other Income", amount: snapshot?.other_income_paise, Icon: HandCoins, tone: "cyan" },
-              { label: "Total Income", amount: snapshot?.total_income_paise, Icon: BanknoteArrowDown, tone: "teal" },
-              { label: "Total Expenditure", amount: snapshot?.total_expenditure_paise, Icon: ReceiptText, tone: "red" },
-            ].map(({ label, amount, Icon, tone }) => <article key={label} className={`${styles.metric} ${styles[tone]}`}><Icon/><div><span>{t(label)}</span><strong>{value(amount)}</strong>{label === "Total Income" && snapshot && <small>{t("Other Income")}: {money(snapshot.other_income_paise)}</small>}</div></article>)}
+              { label: previousBalanceMonth ? t("{month} Balance", { month: previousBalanceMonth }) : t("Previous Month Balance"), amount: snapshot?.opening_available_paise, Icon: Wallet, tone: "blue" },
+              { label: selectedMonthName ? t("{month} Maintenance Received", { month: selectedMonthName }) : t("Current Month Maintenance Received"), amount: snapshot?.maintenance_received_paise, Icon: BadgeIndianRupee, tone: "green" },
+              { label: t("Other Income"), amount: snapshot?.other_income_paise, Icon: HandCoins, tone: "cyan" },
+              { label: selectedMonthName ? t("{month} Expenses", { month: selectedMonthName }) : t("Current Month Expenses"), amount: snapshot?.total_expenditure_paise, Icon: ReceiptText, tone: "red" },
+              { label: t("Overall Available Balance"), amount: availableBalance, Icon: Wallet, tone: "teal" },
+            ].map(({ label, amount, Icon, tone }) => <article key={label} className={`${styles.metric} ${styles[tone]}`}><Icon/><div><span>{label}</span><strong>{value(amount)}</strong></div></article>)}
           </div>
         </div>
-        {failed && <p className={styles.error} role="status">{t("Published financial data is temporarily unavailable. Please try again later.")}</p>}
+        <p className={styles.liveNote}>{t("All saved entries update live. Rejected entries are excluded; only aggregate amounts, categories, and flat counts are public.")}</p>
+        {failed && <p className={styles.error} role="status">{t("Live financial data is temporarily unavailable. Please try again later.")}</p>}
       </section>
 
       <section className={`${styles.card} ${styles.collection}`}>
@@ -284,16 +337,21 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
         <p className={styles.collectionCounts}>
           <span className={styles.paidCount}><Check/>{snapshot ? snapshot.fully_paid_flats : "—"} {t("Paid")}</span>
           <span className={styles.partialCount}><Clock3/>{snapshot ? snapshot.partially_paid_flats : "—"} {t("Partial")}</span>
-          <span className={styles.pendingCount}><Clock3/>{snapshot ? snapshot.unpaid_flats : "—"} {t("Pending")}</span>
+          <span className={styles.pendingCount}><X/>{snapshot ? snapshot.unpaid_flats : "—"} {t("Pending")}</span>
         </p>
         <p className={styles.collectionTarget}>{t("Target")}: {value(snapshot?.net_collectible_maintenance_paise)}</p>
+      </section>
+
+      <section className={`${styles.card} ${styles.pendingMaintenance}`}>
+        <h2><Clock3/>{t("Pending Maintenance")}</h2>
+        <p><span>{pendingFlatCount ?? "—"} {t("Flats Pending")}</span><strong>{t("Amount")}: {value(snapshot?.pending_maintenance_paise)}</strong></p>
       </section>
 
       <section className={`${styles.card} ${styles.expenses}`} id="expenses">
         <h2><ChartPie/><span className={styles.expenseDesktopTitle}>{t("Expenditure Breakdown")}</span><span className={styles.expenseMobileTitle}>{t("Where Our Money Goes")}</span>{snapshot ? ` (${money(snapshot.total_expenditure_paise)})` : ""}</h2>
         <div className={styles.expenseBody}>
-          <div className={styles.donut} style={{ background: donut.length && categoryTotal > 0n ? `conic-gradient(${donut.join(",")})` : "#e4ebef" }} role="img" aria-label={categories.length ? t("Expenditure by category") : t("No published expenditure")}><div><span>{t("Expenses")}</span><strong>{value(snapshot?.total_expenditure_paise)}</strong></div></div>
-          <div className={styles.categoryList}>{categories.length ? categories.map(([category, amount], index) => <div key={category}><i style={{ background: chartColors[index % chartColors.length] }}/><span>{categoryLabel(category)}</span><strong>{money(amount)}</strong><small>({categoryTotal > 0n ? (Number((paise(amount) * 10000n + categoryTotal / 2n) / categoryTotal) / 100).toFixed(2) : "0.00"}%)</small></div>) : <p>{t("No approved expenditure has been published.")}</p>}</div>
+          <div className={styles.donut} style={{ background: donut.length && categoryTotal > 0n ? `conic-gradient(${donut.join(",")})` : "#e4ebef" }} role="img" aria-label={categories.length ? t("Expenditure by category") : t("No expenditure recorded")}><div><span>{t("Expenses")}</span><strong>{value(snapshot?.total_expenditure_paise)}</strong></div></div>
+          <div className={styles.categoryList}>{categories.length ? categories.map(([category, amount], index) => <div key={category}><i style={{ background: chartColors[index % chartColors.length] }}/><span>{categoryLabel(category)}</span><strong>{money(amount)}</strong><small>({categoryTotal > 0n ? (Number((paise(amount) * 10000n + categoryTotal / 2n) / categoryTotal) / 100).toFixed(2) : "0.00"}%)</small></div>) : <p>{t("No expenditure has been recorded for this period.")}</p>}</div>
         </div>
       </section>
 
@@ -303,7 +361,7 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
         {recentHistory.length ? <div className={styles.chart}>
           <div className={styles.axis}>{[5, 4, 3, 2, 1, 0].map(tick => <span key={tick}>{Math.round(chartCeiling / 100 / 1000 * tick / 5)}{tick ? "k" : ""}</span>)}</div>
           <div className={styles.plot}>{recentHistory.map(row => <div className={styles.barGroup} key={row.billing_month}><div><i title={`${t("Income")}: ${money(row.total_income_paise)}`} style={{ height: `${Number(paise(row.total_income_paise)) / chartCeiling * 100}%` }}/><b title={`${t("Expenditure")}: ${money(row.total_expenditure_paise)}`} style={{ height: `${Number(paise(row.total_expenditure_paise)) / chartCeiling * 100}%` }}/></div><span>{new Date(`${row.billing_month}T00:00:00`).toLocaleDateString(locale, { month: "short" })}</span></div>)}</div>
-        </div> : <div className={styles.emptyChart}>{t("No approved history is available for this period.")}</div>}
+        </div> : <div className={styles.emptyChart}>{t("No financial activity is available for this period.")}</div>}
       </section>
 
       <section className={styles.reportSection} id="reports" aria-label={t("Community reports")}>
@@ -331,31 +389,29 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
       <a href="#home" className={styles.mobileActive}><House/><span>{t("Home")}</span></a>
       <a href="#financial-transparency"><Wallet/><span>{t("Accounts")}</span></a>
       <a href="#expenses"><ChartPie/><span>{t("Expenses")}</span></a>
+      <a href="#reports"><FileText/><span>{t("Reports")}</span></a>
       <button onClick={() => setInfo(navInfo.Notices)}><Bell/><span>{t("Notices")}</span></button>
-      <button onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen}><Menu/><span>{t("More")}</span></button>
     </nav>
-    <footer className={styles.footer}><div><span><ShieldCheck/>{t("Committee Verified Accounts")}</span><b>|</b><span><Handshake/>{t("Transparent")}</span><b>|</b><span><ShieldCheck/>{t("Secure")}</span><b>|</b><span><HeartHandshake/>{t("Community Managed")}</span></div><p>{t("MY ABODE THE SIRIUS")} © {currentPeriod ? currentPeriod.slice(0, 4) : ""}</p></footer>
+    <footer className={styles.footer}><div><span><Wallet/>{t("Live Financial Data")}</span><b>|</b><span><Handshake/>{t("Transparent")}</span><b>|</b><span><ShieldCheck/>{t("Secure")}</span><b>|</b><span><HeartHandshake/>{t("Community Managed")}</span></div><p>{t("MY ABODE THE SIRIUS")} © {currentPeriod ? currentPeriod.slice(0, 4) : ""}</p></footer>
     {info && <div className={styles.modalBackdrop} onClick={() => setInfo(null)}><section className={styles.infoModal} role="dialog" aria-modal="true" aria-label={t("Community information")} onClick={event => event.stopPropagation()}><button aria-label={t("Close information")} onClick={() => setInfo(null)}><X/></button><h2>{t("Community Information")}</h2><p>{t(info)}</p></section></div>}
     {expenditureOpen && <div className={styles.modalBackdrop} onClick={() => setExpenditureOpen(false)}>
       <section className={`${styles.infoModal} ${styles.expenditureModal}`} role="dialog" aria-modal="true" aria-labelledby="expenditure-dialog-title" onClick={event => event.stopPropagation()}>
         <button aria-label={t("Close information")} onClick={() => setExpenditureOpen(false)}><X/></button>
         <h2 id="expenditure-dialog-title">{t("Expenditure Details")}</h2>
         <p className={styles.expenditurePeriod}>{t("Reporting period")}: {expenditureMonthLabel}</p>
-        {expenditureLoading ? <p role="status">{t("Loading approved records...")}</p>
-          : expenditureFailed ? <p role="status">{t("Unable to load approved expenditure details. Please try again.")}</p>
+        {expenditureLoading ? <p role="status">{t("Loading live totals...")}</p>
+          : expenditureFailed ? <p role="status">{t("Unable to load live expenditure totals. Please try again.")}</p>
             : expenditureRows.length ? <div className={styles.expenditureTableWrap}>
               <table className={styles.expenditureTable}>
-                <thead><tr><th scope="col">{t("Date")}</th><th scope="col">{t("Category")}</th><th scope="col">{t("Description")}</th><th scope="col">{t("Amount")}</th></tr></thead>
-                <tbody>{expenditureRows.map((row, index) => <tr key={`${row.transaction_date}-${index}`}>
-                  <td data-label={t("Date")}>{new Date(`${row.transaction_date}T00:00:00`).toLocaleDateString(locale)}</td>
+                <thead><tr><th scope="col">{t("Category")}</th><th scope="col">{t("Amount")}</th></tr></thead>
+                <tbody>{expenditureRows.map(row => <tr key={row.category}>
                   <td data-label={t("Category")}>{categoryLabel(row.category)}</td>
-                  <td data-label={t("Description")}>{row.description}</td>
                   <td data-label={t("Amount")}>{money(row.amount_paise)}</td>
                 </tr>)}</tbody>
-                <tfoot><tr><th scope="row" colSpan={3}>{t("Total Expenditure")}</th><td>{money(expenditureTotal)}</td></tr></tfoot>
+                <tfoot><tr><th scope="row">{t("Total Expenditure")}</th><td>{money(expenditureTotal)}</td></tr></tfoot>
               </table>
             </div>
-            : <div className={styles.expenditureEmpty}><h3>{t("No approved expenditure details")}</h3><p>{t("Transaction-level details appear only after authorized publication.")}</p></div>}
+            : <div className={styles.expenditureEmpty}><h3>{t("No expenses recorded")}</h3><p>{t("Expense totals appear here as soon as Admin records them. Only category totals are public.")}</p></div>}
       </section>
     </div>}
   </div>;

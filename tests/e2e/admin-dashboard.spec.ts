@@ -237,10 +237,9 @@ async function mockMaintenanceApi(page: Page) {
   };
 }
 
-test("Admin Login opens the credential page directly", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Admin Login" }).click();
-  await expect(page).toHaveURL(/\/admin$/);
+test("Admin login page returns to the public page at all viewport sizes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Admin Login" })).toBeVisible();
   await expect(page.getByText("Sign in to manage society operations")).toBeVisible();
   await expect(page.getByRole("list", { name: "Admin features" }).getByRole("listitem")).toHaveCount(4);
@@ -255,10 +254,82 @@ test("Admin Login opens the credential page directly", async ({ page }) => {
   await expect(password).toHaveAttribute("type", "text");
   await page.getByRole("button", { name: "Hide password" }).click();
   await expect(password).toHaveAttribute("type", "password");
-  await expect(page.getByRole("link", { name: "My Abode The Sirius home" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Back to public page" })).toHaveCount(0);
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const publicPageLink = page.getByRole("link", { name: "Back to public page" });
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 980, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await expect(publicPageLink).toBeVisible();
+    await expect(publicPageLink).toHaveAttribute("href", "/");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await publicPageLink.click();
+  await expect(page).toHaveURL("/");
+});
+
+test("admin financial cards use selected months and calculate the available balance", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-15T12:00:00+05:30") });
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await mockMaintenanceApi(page);
+  await page.route("**/api/public/financial**", route => route.fulfill({
+    json: {
+      snapshot: {
+        id: "statement-2026-12",
+        billing_month: "2026-12-01",
+        financial_year: "2026-27",
+        statement_status: "finalized",
+        opening_available_paise: "5000000",
+        reserve_fund_paise: "0",
+        maintenance_per_flat_paise: "200000",
+        net_collectible_maintenance_paise: "4000000",
+        maintenance_received_paise: "3600000",
+        previous_dues_collected_paise: "0",
+        advance_payments_paise: "0",
+        other_income_paise: "500000",
+        total_income_paise: "4100000",
+        total_expenditure_paise: "2850000",
+        monthly_surplus_paise: "1250000",
+        closing_available_paise: "99999999",
+        fully_paid_flats: 18,
+        partially_paid_flats: 0,
+        unpaid_flats: 2,
+        collection_percentage_basis_points: 9000,
+        expenditure_categories: {},
+        published_at: "2026-12-15T12:00:00.000Z",
+      },
+      history: [],
+    },
+  }));
+  await page.goto("/admin");
+  const cards = page.locator("article[class*='summaryCard']");
+  await expect(cards).toHaveCount(5);
+  await expect(cards.nth(0)).toContainText("November 2026 Balance");
+  await expect(cards.nth(0)).toContainText("₹50,000");
+  await expect(cards.nth(1)).toContainText("December Maintenance Received");
+  await expect(cards.nth(1)).toContainText("₹36,000");
+  await expect(cards.nth(2)).toContainText("Other Income");
+  await expect(cards.nth(2)).toContainText("₹5,000");
+  await expect(cards.nth(3)).toContainText("December Expenses");
+  await expect(cards.nth(3)).toContainText("₹28,500");
+  await expect(cards.nth(4)).toContainText("Overall Available Balance");
+  await expect(cards.nth(4)).toContainText("₹62,500");
+  await expect(cards.nth(0)).toHaveClass(/summaryBalance/);
+  await expect(cards.nth(1)).toHaveClass(/summaryMaintenance/);
+  await expect(cards.nth(2)).toHaveClass(/summaryOtherIncome/);
+  await expect(cards.nth(3)).toHaveClass(/summaryExpenses/);
+  await expect(cards.nth(4)).toHaveClass(/summaryOverall/);
+
+  const reportingMonth = page.getByLabel("Reporting month");
+  const januaryRequest = page.waitForRequest("**/api/public/financial?month=01&year=2026");
+  await reportingMonth.selectOption("1");
+  await januaryRequest;
+  await expect(cards.nth(0)).toContainText("December 2025 Balance");
+  await expect(cards.nth(1)).toContainText("January Maintenance Received");
+  await expect(cards.nth(3)).toContainText("January Expenses");
+  await page.getByRole("button", { name: "Switch language" }).click();
+  await expect(cards.nth(0)).toContainText("నిల్వ");
+  await expect(cards.nth(1)).toContainText("అందిన నిర్వహణ రుసుము");
+  await expect(cards.nth(2)).toContainText("ఇతర ఆదాయం");
+  await expect(cards.nth(3)).toContainText("ఖర్చులు");
+  await expect(cards.nth(4)).toContainText("మొత్తం అందుబాటు నిల్వ");
 });
 
 test("Admin dashboard requires sign-in when the session is missing", async ({ page }) => {
