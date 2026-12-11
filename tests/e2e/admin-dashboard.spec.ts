@@ -648,6 +648,16 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
   await dialog.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("4000.00");
+
+  monthlyRatePaise = "450000";
+  maintenanceApi.setMonthlyRatePaise(monthlyRatePaise);
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("4500.00");
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByText("₹4,500.00", { exact: true })).toBeVisible();
 });
 
 test("expense entry persists private attachments and supports draft and review submission", async ({ page }) => {

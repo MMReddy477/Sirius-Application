@@ -139,6 +139,7 @@ export default function SettingsModule() {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<SettingsTab>("General");
   const [draft, setDraft] = useState<SettingsDraft>(defaultDraft);
+  const [savedDraftJson, setSavedDraftJson] = useState<string | null>(null);
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [currentUserId, setCurrentUserId] = useState("");
   const [currentUserRole, setCurrentUserRole] = useState<"super_admin" | "admin">("admin");
@@ -168,10 +169,12 @@ export default function SettingsModule() {
       const response = await fetch("/api/admin/settings", { cache: "no-store" });
       if (!response.ok) throw new Error(await messageFrom(response));
       const payload = await response.json() as SettingsResponse;
-      setDraft({
+      const loadedDraft = {
         ...payload.settings,
         monthlyRate: rupeesFromPaise(payload.settings.monthlyRatePaise),
-      });
+      };
+      setDraft(loadedDraft);
+      setSavedDraftJson(JSON.stringify(loadedDraft));
       setUsers(payload.users);
       setUserDirectoryMessage(payload.userDirectoryMessage);
       setCurrentUserId(payload.currentUserId);
@@ -206,6 +209,23 @@ export default function SettingsModule() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadBackups, loadSettings]);
+
+  useEffect(() => {
+    if (!connected || saving || savedDraftJson === null || JSON.stringify(draft) !== savedDraftJson) return;
+    let refreshTimer: number | undefined;
+    const refreshIfUnchanged = () => {
+      if (document.visibilityState !== "visible" || JSON.stringify(draft) !== savedDraftJson) return;
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => void loadSettings(), 100);
+    };
+    window.addEventListener("focus", refreshIfUnchanged);
+    document.addEventListener("visibilitychange", refreshIfUnchanged);
+    return () => {
+      window.removeEventListener("focus", refreshIfUnchanged);
+      document.removeEventListener("visibilitychange", refreshIfUnchanged);
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+    };
+  }, [connected, draft, loadSettings, savedDraftJson, saving]);
 
   const saveSettings = useCallback(async () => {
     if (!connected || saving) return;

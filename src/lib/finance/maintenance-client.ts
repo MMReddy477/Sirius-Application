@@ -183,8 +183,20 @@ export function useMaintenanceRegister(month: string, enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
-    const timer = window.setTimeout(() => refresh().catch(() => undefined), 0);
-    return () => window.clearTimeout(timer);
+    let refreshTimer: number | undefined;
+    const refreshIfVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => refresh().catch(() => undefined), 100);
+    };
+    refreshIfVisible();
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+    };
   }, [enabled, refresh]);
 
   const savePayment = useCallback(async (payment: PaymentInput) => {
