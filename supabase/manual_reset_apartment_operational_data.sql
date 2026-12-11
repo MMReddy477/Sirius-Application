@@ -1,7 +1,8 @@
 -- One-time reset for the MY ABODE THE SIRIUS apartment.
 -- Run in the Supabase SQL Editor as a project administrator.
 -- Preserves the apartment, admin memberships, flat layout, settings, and maintenance rates.
--- Removes operational records, resident names, financial history, audit history, and documents.
+-- Removes operational records, resident names, financial history, audit history, and document metadata.
+-- Storage objects must be removed through the Supabase Storage API, not SQL.
 -- Auto-create monthly bills is preserved; if enabled, bills may be recreated on a later month visit.
 
 begin;
@@ -61,10 +62,6 @@ begin
   update public.maintenance_payments
   set payment_proof_document_id = null
   where apartment_id = target_apartment_id;
-
-  delete from storage.objects
-  where bucket_id = 'apartment-private-documents'
-    and (storage.foldername(name))[1] = target_apartment_id::text;
 
   delete from public.apartment_documents
   where apartment_id = target_apartment_id;
