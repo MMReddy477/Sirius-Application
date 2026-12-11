@@ -40,7 +40,7 @@ async function getContext(): Promise<{ context: ExpenseContext } | { response: N
     return { response: NextResponse.json({ error: { code: "authentication_unavailable", message: "Admin authentication could not be checked." } }, { status: 503, headers: privateHeaders }) };
   }
   if (!user) {
-    return { response: NextResponse.json({ error: { code: "sign_in_required", message: "Sign in with an authorized apartment account to save expenses." } }, { status: 401, headers: privateHeaders }) };
+    return { response: NextResponse.json({ error: { code: "sign_in_required", message: "Sign in with an authorized apartment account to manage expenses." } }, { status: 401, headers: privateHeaders }) };
   }
 
   const { data: apartments, error: apartmentError } = await supabase
@@ -66,9 +66,166 @@ async function getContext(): Promise<{ context: ExpenseContext } | { response: N
     return { response: NextResponse.json({ error: { code: "admin_authorization_unavailable", message: "Admin access could not be verified." } }, { status: 503, headers: privateHeaders }) };
   }
   if (isAdmin !== true) {
-    return { response: NextResponse.json({ error: { code: "admin_access_required", message: "Sign in with an authorized Admin account to save expenses." } }, { status: 403, headers: privateHeaders }) };
+    return { response: NextResponse.json({ error: { code: "admin_access_required", message: "Sign in with an authorized Admin account to manage expenses." } }, { status: 403, headers: privateHeaders }) };
   }
   return { context: { supabase, apartmentId: apartments[0].id } };
+}
+
+export async function GET() {
+  try {
+    const result = await getContext();
+    if ("response" in result) return result.response;
+    const { supabase, apartmentId } = result.context;
+    const { data: expenses, error } = await supabase
+      .from("expenses")
+      .select("id,category,expense_date,amount_paise,description,bill_available,bill_number,approval_status")
+      .eq("apartment_id", apartmentId)
+      .order("expense_date", { ascending: false });
+    if (error) {
+      console.error("Expense register lookup failed.", error);
+      return NextResponse.json({ error: { code: "expense_lookup_failed", message: "Saved expenses could not be loaded." } }, { status: 503, headers: privateHeaders });
+    }
+
+    const expenseIds = (expenses ?? []).map(expense => expense.id);
+    const { data: ledgerEntries, error: ledgerError } = expenseIds.length
+      ? await supabase
+        .from("financial_ledger")
+        .select("source_id")
+        .eq("apartment_id", apartmentId)
+        .eq("source_type", "expense")
+        .in("source_id", expenseIds)
+      : { data: [], error: null };
+    if (ledgerError) {
+      console.error("Expense ledger status lookup failed.", ledgerError);
+      return NextResponse.json({ error: { code: "expense_ledger_lookup_failed", message: "Expense deletion eligibility could not be checked." } }, { status: 503, headers: privateHeaders });
+    }
+
+    const postedExpenseIds = new Set((ledgerEntries ?? []).map(entry => entry.source_id));
+    return NextResponse.json({
+      expenses: (expenses ?? []).map(expense => ({
+        id: expense.id,
+        category: expense.category,
+        expenseDate: expense.expense_date,
+        amountPaise: String(expense.amount_paise),
+        description: expense.description,
+        billAvailable: expense.bill_available,
+        billNumber: expense.bill_number,
+        approvalStatus: expense.approval_status,
+        canDelete: ["draft", "review", "rejected"].includes(expense.approval_status)
+          && !postedExpenseIds.has(expense.id),
+      })),
+    }, { headers: privateHeaders });
+  } catch (error) {
+    console.error("Expense register request failed.", error);
+    return NextResponse.json({ error: { code: "expense_lookup_failed", message: "Saved expenses could not be loaded." } }, { status: 500, headers: privateHeaders });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const result = await getContext();
+    if ("response" in result) return result.response;
+    const { supabase, apartmentId } = result.context;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: { code: "invalid_request", message: "Select an expense to delete." } }, { status: 400, headers: privateHeaders });
+    }
+    const expenseId = body && typeof body === "object" && "expenseId" in body && typeof body.expenseId === "string"
+      ? body.expenseId
+      : "";
+    if (!uuidPattern.test(expenseId)) {
+      return NextResponse.json({ error: { code: "invalid_expense", message: "Select a valid expense to delete." } }, { status: 400, headers: privateHeaders });
+    }
+
+    const { data: expense, error: expenseError } = await supabase
+      .from("expenses")
+      .select("id,approval_status")
+      .eq("apartment_id", apartmentId)
+      .eq("id", expenseId)
+      .maybeSingle();
+    if (expenseError) {
+      console.error("Expense deletion lookup failed.", expenseError);
+      return NextResponse.json({ error: { code: "expense_lookup_failed", message: "The expense could not be checked before deletion." } }, { status: 503, headers: privateHeaders });
+    }
+    if (!expense) {
+      return NextResponse.json({ error: { code: "expense_not_found", message: "The expense was not found." } }, { status: 404, headers: privateHeaders });
+    }
+    if (!["draft", "review", "rejected"].includes(expense.approval_status)) {
+      return NextResponse.json({ error: { code: "expense_not_deletable", message: "Approved expenses cannot be deleted. Record an approved reversal instead." } }, { status: 409, headers: privateHeaders });
+    }
+
+    const { data: ledgerEntry, error: ledgerError } = await supabase
+      .from("financial_ledger")
+      .select("id")
+      .eq("apartment_id", apartmentId)
+      .eq("source_type", "expense")
+      .eq("source_id", expenseId)
+      .maybeSingle();
+    if (ledgerError) {
+      console.error("Expense ledger deletion check failed.", ledgerError);
+      return NextResponse.json({ error: { code: "expense_ledger_lookup_failed", message: "The expense could not be checked before deletion." } }, { status: 503, headers: privateHeaders });
+    }
+    if (ledgerEntry) {
+      return NextResponse.json({ error: { code: "expense_already_posted", message: "This expense has been posted to the financial ledger and cannot be deleted." } }, { status: 409, headers: privateHeaders });
+    }
+
+    const { count: disclosureCount, error: disclosureError } = await supabase
+      .from("public_expense_disclosures")
+      .select("id", { count: "exact", head: true })
+      .eq("apartment_id", apartmentId)
+      .eq("expense_id", expenseId);
+    if (disclosureError) {
+      console.error("Expense publication deletion check failed.", disclosureError);
+      return NextResponse.json({ error: { code: "expense_publication_lookup_failed", message: "The expense publication status could not be checked." } }, { status: 503, headers: privateHeaders });
+    }
+    if (disclosureCount) {
+      return NextResponse.json({ error: { code: "expense_already_published", message: "An expense linked to a public financial record cannot be deleted." } }, { status: 409, headers: privateHeaders });
+    }
+
+    const { data: documents, error: documentError } = await supabase
+      .from("apartment_documents")
+      .select("storage_path")
+      .eq("apartment_id", apartmentId)
+      .eq("expense_id", expenseId);
+    if (documentError) {
+      console.error("Expense document lookup failed.", documentError);
+      return NextResponse.json({ error: { code: "expense_document_lookup_failed", message: "Expense attachments could not be checked before deletion." } }, { status: 503, headers: privateHeaders });
+    }
+
+    const { data: deletedExpense, error: deleteError } = await supabase
+      .from("expenses")
+      .delete()
+      .eq("apartment_id", apartmentId)
+      .eq("id", expenseId)
+      .in("approval_status", ["draft", "review", "rejected"])
+      .select("id")
+      .maybeSingle();
+    if (deleteError) {
+      console.error("Expense deletion failed.", deleteError);
+      return NextResponse.json({ error: { code: "expense_delete_failed", message: "The expense could not be deleted." } }, { status: 503, headers: privateHeaders });
+    }
+    if (!deletedExpense) {
+      return NextResponse.json({ error: { code: "expense_not_deletable", message: "The expense changed while it was being deleted. Refresh the register and try again." } }, { status: 409, headers: privateHeaders });
+    }
+
+    const storagePaths = (documents ?? []).map(document => document.storage_path);
+    let storageCleanupWarning: string | undefined;
+    if (storagePaths.length) {
+      const { error: storageError } = await supabase.storage
+        .from("apartment-private-documents")
+        .remove(storagePaths);
+      if (storageError) {
+        console.error("Deleted expense storage cleanup failed.", storageError);
+        storageCleanupWarning = "The expense was deleted, but some private attachment files could not be removed.";
+      }
+    }
+    return NextResponse.json({ deleted: true, storageCleanupWarning }, { headers: privateHeaders });
+  } catch (error) {
+    console.error("Expense deletion request failed.", error);
+    return NextResponse.json({ error: { code: "expense_delete_failed", message: "The expense could not be deleted." } }, { status: 500, headers: privateHeaders });
+  }
 }
 
 export async function POST(request: NextRequest) {

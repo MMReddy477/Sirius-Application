@@ -576,9 +576,14 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
 test("expense entry persists private attachments and supports draft and review submission", async ({ page }) => {
   const submissions: string[] = [];
   await page.route("**/api/admin/expenses", async route => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ status: 200, json: { expenses: [] } });
+      return;
+    }
     submissions.push(route.request().postDataBuffer()?.toString("utf8") ?? "");
     await route.fulfill({ status: 201, json: { expenseId: `expense-${submissions.length}` } });
   });
+  await mockMaintenanceApi(page);
   await page.goto("/admin");
   await page.getByRole("button", { name: "Expenses", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Add New Expense (with Bill)" })).toBeVisible();
@@ -586,6 +591,7 @@ test("expense entry persists private attachments and supports draft and review s
   await expect(page.getByRole("heading", { name: "Vendor / Payment Details" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Category-Specific Details" })).toBeVisible();
   await expect(page.getByLabel("Tanker supplier")).toBeVisible();
+  await page.getByLabel("Expense date").fill("2026-12-10");
   await page.getByLabel("Expense amount (₹)").fill("9000");
   await page.getByLabel("Number of tankers").fill("2");
   await expect(page.getByLabel("Rate per tanker (₹)")).toHaveValue("₹4,500");
@@ -603,6 +609,7 @@ test("expense entry persists private attachments and supports draft and review s
   expect(submissions).toHaveLength(1);
   expect(submissions[0]).toContain("Test Water Supplier");
   expect(submissions[0]).toContain("approvalStatus");
+  await page.getByLabel("Expense date").fill("2026-12-10");
   await page.getByLabel("Expense amount (₹)").fill("9000");
   await page.getByLabel("Tanker supplier").fill("Test Water Supplier");
   await page.getByLabel("Quantity (litres)").fill("10000");
@@ -620,11 +627,53 @@ test("expense entry persists private attachments and supports draft and review s
   await expect(page.getByLabel("Salary month")).toBeVisible();
 });
 
+test("saved draft expenses show a delete icon and refresh after deletion", async ({ page }) => {
+  let deleted = false;
+  await page.route("**/api/admin/expenses", async route => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        json: {
+          expenses: deleted ? [] : [{
+            id: "c2d81770-40f3-4f2e-b3df-c2ed474fc292",
+            category: "repairs",
+            expenseDate: "2026-12-10",
+            amountPaise: "12345",
+            description: "Repair entry",
+            billAvailable: false,
+            billNumber: null,
+            approvalStatus: "draft",
+            canDelete: true,
+          }],
+        },
+      });
+      return;
+    }
+    if (route.request().method() === "DELETE") {
+      deleted = true;
+      await route.fulfill({ status: 200, json: { deleted: true } });
+      return;
+    }
+    await route.fulfill({ status: 201, json: { expenseId: "new-expense" } });
+  });
+
+  await mockMaintenanceApi(page);
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Expenses", exact: true }).click();
+  const deleteButton = page.getByRole("button", { name: "Delete expense Repairs" });
+  await expect(deleteButton).toBeVisible();
+  await deleteButton.click();
+  const confirmation = page.getByRole("alertdialog", { name: "Delete expense?" });
+  await confirmation.getByRole("button", { name: "Delete expense" }).click();
+  await expect(page.getByText("No expense records have been saved.")).toBeVisible();
+});
+
 test("expense save errors prompt for admin sign-in instead of silently doing nothing", async ({ page }) => {
   await page.route("**/api/admin/expenses", route => route.fulfill({
     status: 401,
     json: { error: { code: "sign_in_required", message: "Sign in with an authorized apartment account to save expenses." } },
   }));
+  await mockMaintenanceApi(page);
   await page.goto("/admin");
   await page.getByRole("button", { name: "Expenses", exact: true }).click();
   await page.getByLabel("Expense amount (₹)").fill("9000");

@@ -9,7 +9,13 @@ import {
 import { useLanguage } from "@/src/lib/language";
 import { apartmentFlats } from "@/src/lib/apartment/flat-layout";
 import { calculateMaintenanceTotals } from "@/src/lib/finance/maintenance";
-import { ExpenseRequestError, saveExpense } from "@/src/lib/finance/expense-client";
+import {
+  deleteExpense,
+  ExpenseRequestError,
+  getExpenses,
+  saveExpense,
+  type ExpenseApiRecord,
+} from "@/src/lib/finance/expense-client";
 import type {
   FlatDetailsInput,
   MaintenanceFlatRecord,
@@ -24,7 +30,16 @@ export type MaintenanceRecord = MaintenanceFlatRecord;
 
 type StaffPaymentRecord = { type: string; amount: number; status: string; date: string; acknowledged: boolean };
 type AmcItem = { name: string; nextDue: string; amount: number; status: string; frequency: string };
-type ExpenseItem = { category: string; date: string; dateIso: string; description: string; amount: number; document: string };
+type ExpenseItem = {
+  id: string;
+  category: string;
+  date: string;
+  dateIso: string;
+  description: string;
+  amountPaise: bigint;
+  document: string;
+  canDelete: boolean;
+};
 
 const staffPayments: StaffPaymentRecord[] = [];
 const amcItems: AmcItem[] = [];
@@ -49,6 +64,28 @@ function moneyFromPaise(amount: bigint) {
   const rupees = amount / 100n;
   const paise = amount % 100n;
   return paise === 0n ? inr(Number(rupees)) : `₹${rupees.toLocaleString("en-IN")}.${paise.toString().padStart(2, "0")}`;
+}
+
+function expenseItemFromApi(expense: ExpenseApiRecord): ExpenseItem {
+  const categoryLabel: Record<string, string> = {
+    water_tanker: "Water Tanker",
+    electricity: "Electricity",
+    staff_salary: "Staff Salary",
+    festival_mamulu: "Festival Mamulu",
+    amc: "AMC Payment",
+    repairs: "Repairs",
+    other: "Other",
+  };
+  return {
+    id: expense.id,
+    category: categoryLabel[expense.category] ?? expense.category,
+    dateIso: expense.expenseDate,
+    date: new Date(`${expense.expenseDate}T00:00:00`).toLocaleDateString("en-GB"),
+    description: expense.description,
+    amountPaise: BigInt(expense.amountPaise),
+    document: expense.billAvailable ? expense.billNumber || "Bill available" : "Internal voucher",
+    canDelete: expense.canDelete,
+  };
 }
 
 export default function AccountingModules({
@@ -1248,7 +1285,7 @@ function AmcModule({ initialAction, items }: { initialAction: string | null; ite
 function ExpenseModule({
   onCancel,
   amcItems: contracts,
-  expenseItems: rows,
+  expenseItems: initialRows,
   previewOnly,
 }: {
   onCancel: () => void;
@@ -1257,6 +1294,10 @@ function ExpenseModule({
   previewOnly: boolean;
 }) {
   const { t } = useLanguage();
+  const [rows, setRows] = useState(initialRows);
+  const [expensesLoading, setExpensesLoading] = useState(!previewOnly);
+  const [deleteTarget, setDeleteTarget] = useState<ExpenseItem | null>(null);
+  const [deletingExpense, setDeletingExpense] = useState(false);
   const [category, setCategory] = useState("Water Tanker");
   const [billAvailable, setBillAvailable] = useState("yes");
   const [files, setFiles] = useState<File[]>([]);
@@ -1278,6 +1319,39 @@ function ExpenseModule({
   const tankerRate = amountPaise !== null && Number.isSafeInteger(tankerCountValue) && tankerCountValue > 0
     ? moneyFromPaise(amountPaise / BigInt(tankerCountValue)).replace(/\.00$/, "")
     : "—";
+
+  const refreshExpenses = useCallback(async () => {
+    if (previewOnly) return null;
+    setExpensesLoading(true);
+    try {
+      setRows((await getExpenses()).map(expenseItemFromApi));
+      setAuthRequired(false);
+      return null;
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : t("Saved expenses could not be loaded.");
+      if (caught instanceof ExpenseRequestError && caught.status === 401) setAuthRequired(true);
+      return message;
+    } finally {
+      setExpensesLoading(false);
+    }
+  }, [previewOnly, t]);
+
+  useEffect(() => {
+    if (previewOnly) return;
+    let active = true;
+    void getExpenses().then(expenses => {
+      if (!active) return;
+      setRows(expenses.map(expenseItemFromApi));
+      setAuthRequired(false);
+    }).catch(caught => {
+      if (!active) return;
+      if (caught instanceof ExpenseRequestError && caught.status === 401) setAuthRequired(true);
+      setNotice(caught instanceof Error ? caught.message : t("Saved expenses could not be loaded."));
+    }).finally(() => {
+      if (active) setExpensesLoading(false);
+    });
+    return () => { active = false; };
+  }, [previewOnly, t]);
 
   async function submitExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1310,7 +1384,6 @@ function ExpenseModule({
     setNotice("");
     try {
       await saveExpense(form);
-      setNotice(t(approvalStatus === "draft" ? "Expense draft saved." : "Expense saved and submitted for committee review."));
       formElement.reset();
       setCategory("Water Tanker");
       setBillAvailable("yes");
@@ -1323,6 +1396,11 @@ function ExpenseModule({
       setExpenseAmount("");
       setTankerCount("1");
       setIdempotencyKey("");
+      const refreshError = await refreshExpenses();
+      setNotice([
+        t(approvalStatus === "draft" ? "Expense draft saved." : "Expense saved and submitted for committee review."),
+        refreshError,
+      ].filter(Boolean).join(" "));
     } catch (caught) {
       if (caught instanceof ExpenseRequestError && caught.status === 401) setAuthRequired(true);
       setNotice(caught instanceof Error ? caught.message : t("The expense could not be saved."));
@@ -1345,9 +1423,30 @@ function ExpenseModule({
         return;
       }
       setAuthRequired(false);
-      setNotice(t("Signed in. Submit the expense again to save it."));
+      const refreshError = await refreshExpenses();
+      setNotice([t("Signed in. Submit the expense again to save it."), refreshError].filter(Boolean).join(" "));
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : t("Sign in could not be completed."));
+    }
+  }
+
+  async function confirmExpenseDeletion() {
+    if (!deleteTarget || deletingExpense) return;
+    setDeletingExpense(true);
+    setNotice("");
+    try {
+      const result = await deleteExpense(deleteTarget.id);
+      setDeleteTarget(null);
+      const refreshError = await refreshExpenses();
+      setNotice([
+        t("Expense deleted."),
+        result.storageCleanupWarning ? t(result.storageCleanupWarning) : "",
+        refreshError,
+      ].filter(Boolean).join(" "));
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : t("The expense could not be deleted."));
+    } finally {
+      setDeletingExpense(false);
     }
   }
 
@@ -1457,7 +1556,37 @@ function ExpenseModule({
         </div>
         {notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
       </form>
-      <ExpenseRows title="Recent expenses" showViewAction={false} items={rows} />
+      {expensesLoading && <p className={styles.inlineNotice} role="status">{t("Loading saved expenses…")}</p>}
+      <ExpenseRows title="Recent expenses" showViewAction={false} items={rows} onDelete={item => setDeleteTarget(item)} />
+      {deleteTarget && <div className={styles.dialogBackdrop}>
+        <section
+          className={styles.dialog}
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="expense-delete-title"
+          aria-describedby="expense-delete-description"
+        >
+          <h2 id="expense-delete-title">{t("Delete expense?")}</h2>
+          <p id="expense-delete-description">{t("Delete {category} for {date}? This cannot be undone.", {
+            category: t(deleteTarget.category),
+            date: deleteTarget.date,
+          })}</p>
+          <div className={styles.dialogActions}>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              disabled={deletingExpense}
+              onClick={() => setDeleteTarget(null)}
+            >{t("Cancel")}</button>
+            <button
+              type="button"
+              className={styles.primaryButton}
+              disabled={deletingExpense}
+              onClick={() => void confirmExpenseDeletion()}
+            >{deletingExpense ? t("Deleting…") : t("Delete expense")}</button>
+          </div>
+        </section>
+      </div>}
     </>
   );
 }
@@ -1483,15 +1612,34 @@ function PublicExpenseModule({ expenseItems: rows }: { expenseItems: typeof expe
   </>;
 }
 
-function ExpenseRows({ title, showViewAction, onView, items }: { title: string; showViewAction: boolean; onView?: (title: string) => void; items: typeof expenseItems }) {
+function ExpenseRows({
+  title,
+  showViewAction,
+  onView,
+  onDelete,
+  items,
+}: {
+  title: string;
+  showViewAction: boolean;
+  onView?: (title: string) => void;
+  onDelete?: (item: ExpenseItem) => void;
+  items: typeof expenseItems;
+}) {
   const { t } = useLanguage();
   return <section className={styles.card}>
     <div className={styles.cardHeading}><div><p className={styles.eyebrow}>{t("EXPENSE REGISTER")}</p><h2>{t(title)}</h2></div></div>
-    <div className={styles.expenseList}>{items.map(item => <article className={styles.expenseRow} key={`${item.category}-${item.date}`}>
+    <div className={styles.expenseList}>{items.map(item => <article className={styles.expenseRow} key={item.id || `${item.category}-${item.date}`}>
       <span className={styles.expenseIcon}><ReceiptText size={17} /></span>
       <div className={styles.expenseInfo}><strong>{t(item.category)}</strong><span>{t(item.description)} · {item.date}</span></div>
-      <div className={styles.expenseDocument}><small>{t(item.document)}</small><strong>{inr(item.amount)}</strong></div>
+      <div className={styles.expenseDocument}><small>{t(item.document)}</small><strong>{moneyFromPaise(item.amountPaise)}</strong></div>
       {showViewAction && <button className={styles.secondaryButton} onClick={() => onView?.(item.category)}>{t("View document")}<ArrowRight size={14} /></button>}
+      {onDelete && item.canDelete && <button
+        type="button"
+        className={styles.maintenanceDeleteButton}
+        aria-label={t("Delete expense {category}", { category: t(item.category) })}
+        title={t("Delete expense")}
+        onClick={() => onDelete(item)}
+      ><Trash2 size={15} aria-hidden="true" /></button>}
     </article>)}
       {items.length === 0 && <p className={styles.emptyState}>{t("No expense records have been saved.")}</p>}
     </div>
