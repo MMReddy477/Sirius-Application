@@ -546,6 +546,9 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
     whatsappIncludePendingFlats: true,
     approvalWorkflowEnabled: true,
   });
+  let holdNextSettingsRead = false;
+  let notifyHeldSettingsReadStarted: (() => void) | undefined;
+  let releaseHeldSettingsRead: (() => void) | undefined;
   await page.route("**/api/admin/settings/backups", route => route.fulfill({
     json: { walgEnabled: true, pitrEnabled: false, latestBackup: null },
   }));
@@ -561,6 +564,19 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
         maintenanceApi.setMonthlyRatePaise(monthlyRatePaise);
       }
       return route.fulfill({ json: { saved: true } });
+    }
+    if (holdNextSettingsRead) {
+      holdNextSettingsRead = false;
+      const staleResponse = {
+        settings: settings(),
+        users: [{ id: "admin-1", email: "admin@example.com", role: "super_admin", active: true }],
+        userDirectoryMessage: null,
+        currentUserId: "admin-1",
+        currentUserRole: "super_admin",
+      };
+      notifyHeldSettingsReadStarted?.();
+      await new Promise<void>(resolve => { releaseHeldSettingsRead = resolve; });
+      return route.fulfill({ json: staleResponse });
     }
     return route.fulfill({
       json: {
@@ -658,6 +674,19 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
   await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("4500.00");
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.getByText("₹4,500.00", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Flats & Maintenance" }).click();
+  await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("4500.00");
+  holdNextSettingsRead = true;
+  const heldReadStarted = new Promise<void>(resolve => { notifyHeldSettingsReadStarted = resolve; });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await heldReadStarted;
+  await page.getByLabel("Monthly Maintenance Amount (₹) *").fill("5000");
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Settings saved to the shared apartment database." })).toBeVisible();
+  releaseHeldSettingsRead?.();
+  await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("5000.00");
 });
 
 test("expense entry persists private attachments and supports draft and review submission", async ({ page }) => {

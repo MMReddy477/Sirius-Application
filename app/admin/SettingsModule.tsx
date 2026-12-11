@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight, Bell, Building2, CalendarDays, ChartNoAxesCombined, Check, CheckCircle2, ChevronDown,
   Cloud, Coins, Database, FileText, Globe, HardDrive, Info, MapPin, MessageCircle,
@@ -139,6 +139,8 @@ export default function SettingsModule() {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<SettingsTab>("General");
   const [draft, setDraft] = useState<SettingsDraft>(defaultDraft);
+  const draftRef = useRef(draft);
+  const settingsRequestId = useRef(0);
   const [savedDraftJson, setSavedDraftJson] = useState<string | null>(null);
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [currentUserId, setCurrentUserId] = useState("");
@@ -159,11 +161,16 @@ export default function SettingsModule() {
   const [updatingUserId, setUpdatingUserId] = useState("");
 
   const updateDraft = useCallback((patch: Partial<SettingsDraft>) => {
-    setDraft(current => ({ ...current, ...patch }));
+    setDraft(current => {
+      const updatedDraft = { ...current, ...patch };
+      draftRef.current = updatedDraft;
+      return updatedDraft;
+    });
   }, []);
 
-  const loadSettings = useCallback(async () => {
-    setLoading(true);
+  const loadSettings = useCallback(async (expectedDraftJson?: string, showLoading = true) => {
+    const requestId = ++settingsRequestId.current;
+    if (showLoading) setLoading(true);
     setLoadError("");
     try {
       const response = await fetch("/api/admin/settings", { cache: "no-store" });
@@ -173,6 +180,11 @@ export default function SettingsModule() {
         ...payload.settings,
         monthlyRate: rupeesFromPaise(payload.settings.monthlyRatePaise),
       };
+      if (requestId !== settingsRequestId.current
+        || (expectedDraftJson !== undefined && JSON.stringify(draftRef.current) !== expectedDraftJson)) {
+        return null;
+      }
+      draftRef.current = loadedDraft;
       setDraft(loadedDraft);
       setSavedDraftJson(JSON.stringify(loadedDraft));
       setUsers(payload.users);
@@ -182,11 +194,15 @@ export default function SettingsModule() {
       setConnected(true);
       return payload.settings.monthlyRatePaise;
     } catch (error) {
+      if (requestId !== settingsRequestId.current
+        || (expectedDraftJson !== undefined && JSON.stringify(draftRef.current) !== expectedDraftJson)) {
+        return null;
+      }
       setConnected(false);
       setLoadError(error instanceof Error ? error.message : "Settings could not be loaded.");
       return null;
     } finally {
-      setLoading(false);
+      if (showLoading && requestId === settingsRequestId.current) setLoading(false);
     }
   }, []);
 
@@ -216,7 +232,7 @@ export default function SettingsModule() {
     const refreshIfUnchanged = () => {
       if (document.visibilityState !== "visible" || JSON.stringify(draft) !== savedDraftJson) return;
       if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
-      refreshTimer = window.setTimeout(() => void loadSettings(), 100);
+      refreshTimer = window.setTimeout(() => void loadSettings(savedDraftJson, false), 100);
     };
     window.addEventListener("focus", refreshIfUnchanged);
     document.addEventListener("visibilitychange", refreshIfUnchanged);
