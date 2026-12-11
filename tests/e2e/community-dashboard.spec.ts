@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Published-response fixtures also verify that actual records take precedence over the temporary sample preview.
+// Published-response fixtures verify public rendering of authorized statement data.
 const snapshot = {
   id: "published-test", billing_month: "2026-12-01", financial_year: "2026-27", statement_status: "finalized",
   opening_available_paise: "5000000", reserve_fund_paise: "0", maintenance_per_flat_paise: "200000",
@@ -46,10 +46,11 @@ test("published dashboard retains financial values and switches all dashboard in
   await page.screenshot({ path: "test-results/dashboard-published-telugu-desktop.png", fullPage: true });
   await page.reload();
   await expect(page.getByRole("heading", { name: "ఆర్థిక పారదర్శకత" })).toBeVisible();
-  await page.getByRole("button", { name: "నివాసుల లాగిన్", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "తిరిగి స్వాగతం" })).toBeVisible();
-  await expect(page.getByText("ఇమెయిల్ చిరునామా", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "లాగిన్ మూసివేయండి" }).click();
+  await page.getByRole("button", { name: "నిర్వాహకుల లాగిన్", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "నిర్వాహకుల లాగిన్" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "ఇమెయిల్ చిరునామా" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "మన ఇల్లు. మన సమాజం." })).toBeVisible();
   await page.getByRole("button", { name: "English", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Our Home. Our Community." })).toBeVisible();
   await page.getByRole("button", { name: "Past Months", exact: true }).click();
@@ -87,6 +88,10 @@ test("the building image keeps its natural proportion and preserves all communit
     const ratio = bounds.width / bounds.height;
     expect(ratio, `building image at ${viewport.width}px`).toBeGreaterThan(1.25);
     expect(ratio, `building image at ${viewport.width}px`).toBeLessThan(1.34);
+    const overview = await page.locator("section[aria-labelledby='community-heading']").boundingBox();
+    const facts = await page.locator("[class*='facts']").boundingBox();
+    if (!overview || !facts) throw new Error(`Community facts are missing at ${viewport.width}px.`);
+    expect(facts.width, `community facts width at ${viewport.width}px`).toBeLessThan(overview.width * 0.9);
     for (const fact of ["20 Flats", "5 Floors", "4 Flats / Floor", "One Community"]) {
       await expect(page.getByText(fact, { exact: true })).toBeVisible();
     }
@@ -159,7 +164,7 @@ test("a financial outage shows a translated safe empty state", async ({ page }) 
   await expect(page.getByRole("dialog")).toContainText("పండుగ ఖాతాలు: ఆమోదించిన పండుగ ఖాతాలు ఇంకా ప్రచురించలేదు.");
 });
 
-test("a missing published statement uses clearly marked current-month sample data", async ({ page }) => {
+test("a missing published statement stays empty instead of displaying sample data", async ({ page }) => {
   await page.route("**/api/public/financial*", route => route.fulfill({ json: { snapshot: null, history: [] } }));
   await page.goto("/");
   const month = page.getByRole("combobox", { name: "Reporting month" });
@@ -169,32 +174,28 @@ test("a missing published statement uses clearly marked current-month sample dat
   await expect(year).toHaveValue("2026");
   expect(await year.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value).filter(Boolean))).toEqual(["2026", "2025", "2024", "2023"]);
   const finance = page.locator("#financial-transparency");
-  await expect(finance.getByText("Sample data — design preview", { exact: true })).toBeVisible();
-  await expect(finance.getByText("₹1,11,000", { exact: true })).toBeVisible();
-  await expect(finance.getByText("Sample", { exact: true })).toBeVisible();
+  await expect(finance.getByText("Not published", { exact: true })).toBeVisible();
+  await expect(finance.getByText("Sample data — design preview", { exact: true })).toHaveCount(0);
+  for (const sampleAmount of ["₹1,11,000", "₹62,500", "₹72,000", "₹28,500"]) {
+    await expect(finance.getByText(sampleAmount, { exact: true })).toHaveCount(0);
+  }
   const updates = page.locator("#updates");
-  await expect(updates.getByText("December 2026 Maintenance")).toBeVisible();
-  await expect(updates.getByText("per flat", { exact: true })).toBeVisible();
-  await expect(updates.getByText("₹4,000", { exact: true })).toBeVisible();
+  await expect(updates.getByText("No official notices have been published yet.")).toBeVisible();
+  await expect(updates.getByText("Monthly residents’ meeting")).toHaveCount(0);
   const updateLayout = await updates.evaluate(element => ({
     cardBottom: element.getBoundingClientRect().bottom,
     lastRowBottom: element.lastElementChild!.getBoundingClientRect().bottom,
   }));
   expect(updateLayout.lastRowBottom).toBeLessThanOrEqual(updateLayout.cardBottom + 1);
-  await page.screenshot({ path: "test-results/dashboard-current-period-preview.png", fullPage: true });
+  await page.screenshot({ path: "test-results/dashboard-empty-financial-state.png", fullPage: true });
 
+  const novemberRequest = page.waitForRequest("**/api/public/financial?month=11&year=2026");
   await month.selectOption("11");
-  await expect(page.getByText("Sample data — design preview", { exact: true })).toBeVisible();
+  await novemberRequest;
+  await expect(finance.getByText("Not published", { exact: true })).toBeVisible();
   await expect(month).toHaveValue("11");
-  await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
-  await expect(page.getByText("Sample date:")).toContainText("03 Dec 2026");
-  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "90");
-  await page.screenshot({ path: "test-results/dashboard-sample-preview.png", fullPage: true });
-  await page.getByRole("button", { name: "Expenditure Details", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("Sample data is for preview only.");
-  await page.keyboard.press("Escape");
+  await expect(finance.getByText("₹62,500", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "తెలుగు", exact: true }).click();
-  await expect(page.getByText("నమూనా సమాచారం — డిజైన్ ప్రివ్యూ", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "నివేదిక నెల" })).toHaveValue("11");
   await expect(page.getByRole("combobox", { name: "నివేదిక సంవత్సరం" })).toHaveValue("2026");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -215,24 +216,20 @@ test("expanded tablet and mobile navigation sits below the header wave", async (
   }
 });
 
-test("month dropdown changes sample statements and the desktop dashboard remains scrollable", async ({ page }) => {
+test("month selection stays in sync and the dashboard remains scrollable without statement data", async ({ page }) => {
   await page.route("**/api/public/financial*", route => route.fulfill({ json: { snapshot: null, history: [] } }));
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
   const month = page.getByRole("combobox", { name: "Reporting month" });
   await expect(month).toHaveValue("12");
+  const novemberRequest = page.waitForRequest("**/api/public/financial?month=11&year=2026");
   await month.selectOption("11");
-  await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
+  await novemberRequest;
+  await expect(page.getByText("Not published", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sample data — design preview", { exact: true })).toHaveCount(0);
   await expect(page.getByText("4 Blocks", { exact: true })).toHaveCount(0);
   await expect(page.getByText("5 Floors", { exact: true })).toBeVisible();
   await expect(page.getByText("4 Flats / Floor", { exact: true })).toBeVisible();
-  await month.selectOption("06");
-  await expect(page.getByText("₹16,000", { exact: true })).toBeVisible();
-  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "87.5");
-  await month.selectOption("10");
-  await expect(page.getByText("₹42,000", { exact: true })).toBeVisible();
-  await month.selectOption("11");
-  await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
   for (const language of ["English", "తెలుగు"]) {
     await page.getByRole("button", { name: language, exact: true }).click();
     for (const viewport of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 1514, height: 706 }, { width: 1892, height: 882 }, { width: 1920, height: 1080 }]) {

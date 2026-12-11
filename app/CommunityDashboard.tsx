@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeIndianRupee, BanknoteArrowDown, Bell, Building2, Calculator, CalendarCheck, CalendarDays, ChartColumnIncreasing, ChartPie, Check, ChevronDown, Clock3, Droplets, FileDown, FileText, HandCoins, Handshake, HeartHandshake, History as HistoryIcon, House, Layers, Menu, Megaphone, PartyPopper, Phone, ReceiptText, Share2, ShieldCheck, TrendingUp, Users, UserRound, Wallet, X } from "lucide-react";
+import { BadgeIndianRupee, BanknoteArrowDown, Bell, Building2, Calculator, CalendarDays, ChartColumnIncreasing, ChartPie, Check, ChevronDown, Clock3, FileDown, FileText, HandCoins, Handshake, HeartHandshake, History as HistoryIcon, House, Layers, Menu, Megaphone, PartyPopper, Phone, ReceiptText, Share2, ShieldCheck, TrendingUp, Users, UserRound, Wallet, X } from "lucide-react";
 import { FinancialSnapshot, formatInr, paise } from "@/src/lib/finance/public-transparency";
-import { designPreviewHistory, designPreviewStatements } from "@/src/lib/finance/design-preview";
 import { currentReportingMonth } from "@/src/lib/finance/reporting-period";
 import { useLanguage } from "@/src/lib/language";
 import styles from "./community-dashboard.module.css";
@@ -43,10 +42,8 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [previewAvailable, setPreviewAvailable] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
-  const [previewPeriod, setPreviewPeriod] = useState("");
   const [info, setInfo] = useState<string | null>(null);
   const [expenditureOpen, setExpenditureOpen] = useState(false);
   const [expenditurePeriod, setExpenditurePeriod] = useState("");
@@ -111,40 +108,28 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
       .then(body => {
         setSnapshot(body.snapshot ?? null);
         setHistory(body.history ?? []);
-        const targetYear = selectedYear || currentPeriod.slice(0, 4);
-        const eligiblePreviews = designPreviewStatements.filter(row =>
-          row.billing_month.slice(0, 4) === targetYear &&
-          row.billing_month.slice(5, 7) === selectedMonth
-        );
-        const fallbackPeriod = eligiblePreviews[eligiblePreviews.length - 1]?.billing_month.slice(0, 7) ?? "";
-        setPreviewAvailable(!body.snapshot && !!fallbackPeriod);
-        setPreviewPeriod(fallbackPeriod);
       })
       .catch(error => { if (error.name !== "AbortError") { setFailed(true); setSnapshot(null); setHistory([]); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [currentPeriod, selectedMonth, selectedYear]);
 
-  const displayedYear = selectedYear || publishedSnapshot?.billing_month.slice(0, 4) || (previewAvailable ? previewPeriod.slice(0, 4) : currentPeriod.slice(0, 4));
+  const displayedYear = selectedYear || publishedSnapshot?.billing_month.slice(0, 4) || currentPeriod.slice(0, 4);
   const selectedPeriod = selectedMonth
     ? `${displayedYear}-${selectedMonth}`
-    : publishedSnapshot?.billing_month.slice(0, 7) || (previewAvailable ? previewPeriod : "");
-  const previewSnapshot = designPreviewStatements.find(row => row.billing_month.slice(0, 7) === selectedPeriod);
-  const isPreview = !loading && !failed && !publishedSnapshot && previewAvailable && !!previewSnapshot;
-  const snapshot = isPreview ? previewSnapshot! : publishedSnapshot;
-  const committeeVerified = !isPreview && (snapshot?.statement_status === "finalized" || snapshot?.statement_status === "corrected");
+    : publishedSnapshot?.billing_month.slice(0, 7) || "";
+  const snapshot = publishedSnapshot;
+  const committeeVerified = snapshot?.statement_status === "finalized" || snapshot?.statement_status === "corrected";
   const statementStatusLabel = snapshot
-    ? isPreview ? t("Sample")
-      : snapshot.statement_status === "finalized" ? t("Finalized Statement")
+    ? snapshot.statement_status === "finalized" ? t("Finalized Statement")
       : snapshot.statement_status === "corrected" ? t("Corrected Statement")
       : t(snapshot.statement_status)
     : null;
-  const history = isPreview ? designPreviewHistory : publishedHistory;
+  const history = publishedHistory;
   const value = (amount: string | number | bigint | null | undefined) => snapshot ? money(amount) : "—";
   const monthLabel = selectedPeriod
     ? new Date(`${selectedPeriod}-01T00:00:00`).toLocaleDateString(locale, { month: "long", year: "numeric" })
     : t("Latest");
-  const maintenanceAmount = snapshot?.maintenance_per_flat_paise ?? null;
   const currentYear = Number(currentPeriod.slice(0, 4));
   const availableYears = Array.from(
     { length: Math.max(0, currentYear - 2023 + 1) },
@@ -156,8 +141,6 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
     setFailed(false);
     setSnapshot(null);
     setHistory([]);
-    setPreviewAvailable(false);
-    setPreviewPeriod("");
   };
   const changeYear = (next: string) => {
     if (next === selectedYear) return;
@@ -182,11 +165,11 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
   const recentHistory = history.filter(row => !historyCutoff || row.billing_month <= historyCutoff).slice(-6);
   const chartMax = recentHistory.reduce((max, row) => Math.max(max, Number(paise(row.total_income_paise)), Number(paise(row.total_expenditure_paise))), 0);
   const chartCeiling = Math.max(1000000, Math.ceil(chartMax / 1000000) * 1000000);
-  const reportUrl = !isPreview && snapshot ? `/financial/${snapshot.billing_month.slice(0, 7)}` : null;
-  const showReport = () => reportUrl ? window.location.assign(reportUrl) : setInfo(isPreview ? "Sample data is for preview only. Published reports will appear here once available." : "No approved statement has been published yet. Reports will be available here after publication.");
+  const reportUrl = snapshot ? `/financial/${snapshot.billing_month.slice(0, 7)}` : null;
+  const showReport = () => reportUrl ? window.location.assign(reportUrl) : setInfo("No approved statement has been published yet. Reports will be available here after publication.");
   const showExpenditureDetails = () => {
-    if (isPreview || !snapshot) {
-      setInfo(isPreview ? "Sample data is for preview only. Published reports will appear here once available." : "No approved statement has been published yet. Reports will be available here after publication.");
+    if (!snapshot) {
+      setInfo("No approved statement has been published yet. Reports will be available here after publication.");
       return;
     }
     setExpenditureRows([]);
@@ -200,7 +183,7 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
     ? new Date(`${expenditurePeriod}-01T00:00:00`).toLocaleDateString(locale, { month: "long", year: "numeric" })
     : "";
   const annualAccountsSummary = history.length
-    ? `${isPreview ? `${t("Sample data — design preview")}\n\n` : ""}${history.map(row => `${new Date(`${row.billing_month}T00:00:00`).toLocaleDateString(locale, { month: "long", year: "numeric" })} — ${t("Income")} ${money(row.total_income_paise)} · ${t("Expenses")} ${money(row.total_expenditure_paise)}`).join("\n")}`
+    ? history.map(row => `${new Date(`${row.billing_month}T00:00:00`).toLocaleDateString(locale, { month: "long", year: "numeric" })} — ${t("Income")} ${money(row.total_income_paise)} · ${t("Expenses")} ${money(row.total_expenditure_paise)}`).join("\n")
     : t("No approved annual accounts have been published yet.");
   const festivalAccountsSummary = `${t("Festival Accounts")}: ${t("No approved festival accounts have been published yet.")}`;
   const navInfo: Record<string, string> = {
@@ -270,11 +253,10 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
       <section className={`${styles.card} ${styles.finance}`} id="financial-transparency" aria-labelledby="finance-heading">
         <div className={styles.financeHeading}>
           <div className={styles.financeTitle}><ChartColumnIncreasing/><h2 id="finance-heading"><span className={styles.desktopTitle}>{t("Financial Transparency")}</span><span className={styles.mobileTitle}>{t("Financial Overview")}</span></h2></div>
-          {isPreview && <p className={styles.previewNotice}>{t("Sample data — design preview")}</p>}
           <div className={styles.periodCard}>
             <label className={`${styles.periodDropdown} ${styles.monthDropdown}`}><CalendarDays/><select id="reporting-month" aria-label={t("Reporting month")} value={selectedMonth} disabled={!currentPeriod} onChange={event => changeMonth(event.target.value)}>{availableMonths.map(month => <option key={month} value={month}>{new Date(Date.UTC(2000, Number(month) - 1, 1)).toLocaleDateString(locale, { month: "long" })}</option>)}</select><ChevronDown/></label>
             <label className={`${styles.periodDropdown} ${styles.yearDropdown}`}><select id="reporting-year" aria-label={t("Reporting year")} value={selectedYear} disabled={!currentPeriod} onChange={event => changeYear(event.target.value)}>{availableYears.map(year => <option key={year} value={year}>{year}</option>)}</select><ChevronDown/></label>
-            <div className={styles.published}><span>{t(isPreview ? "Sample date" : "Published")}: {snapshot ? new Date(snapshot.published_at).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—"}{committeeVerified && <><span className={styles.publishedSeparator}> | </span><strong className={styles.verifiedByCommittee}>{t("Verified by Committee")}</strong></>}</span><span className={isPreview ? styles.sampleStatus : snapshot ? styles.status : styles.unpublished}>{!isPreview && snapshot && <Check/>}{loading ? t("Loading…") : statementStatusLabel ?? t("Not published")}</span></div>
+            <div className={styles.published}><span>{t("Published")}: {snapshot ? new Date(snapshot.published_at).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—"}{committeeVerified && <><span className={styles.publishedSeparator}> | </span><strong className={styles.verifiedByCommittee}>{t("Verified by Committee")}</strong></>}</span><span className={snapshot ? styles.status : styles.unpublished}>{snapshot && <Check/>}{loading ? t("Loading…") : statementStatusLabel ?? t("Not published")}</span></div>
           </div>
         </div>
         <div className={styles.financeBody}>
@@ -340,9 +322,7 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
 
       <aside className={styles.updates} id="updates">
         <h2><Megaphone/>{t("Community Updates")}<button onClick={() => setInfo(t("No official notices have been published yet."))}>{t("View All")} <span aria-hidden>→</span></button></h2>
-        <div className={styles.updateLine}><Droplets/><span><strong>{t(isPreview ? "Water supply: Normal" : "Water supply: Awaiting published status")}</strong><small>{t("Regular supply to all flats")}</small></span><b className={isPreview ? styles.activeStatus : styles.unpublishedStatus}>{t(isPreview ? "Active" : "Not published")}</b></div>
-        <div className={styles.updateLine}><CalendarCheck/><span><strong>{t("Monthly residents’ meeting")}</strong><small>{t(isPreview ? "10 Dec 2026 · 6:00 PM · Community Hall" : "Monthly residents’ meeting: Check notices")}</small></span><button className={styles.reminder} onClick={() => setInfo(t("Reminder added to your calendar."))}>{t("Reminder")}</button></div>
-        <div className={`${styles.updateLine} ${styles.maintenanceLine}`}><CalendarDays/><span><strong>{monthLabel} {t("Maintenance")}</strong><small>{t("per flat")}</small></span><b className={maintenanceAmount === null ? styles.unpublishedStatus : styles.maintenanceAmount}>{maintenanceAmount === null ? t("Not published") : money(maintenanceAmount)}</b></div>
+        <p className={styles.emptyUpdates}>{t("No official notices have been published yet.")}</p>
       </aside>
     </main>
 

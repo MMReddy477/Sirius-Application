@@ -115,7 +115,7 @@
 .communityIntro { width: 100%; text-align: center; }
 .communityIntro h1 { margin: 0; color: #10251f; font-size: clamp(20px, 2vw, 29px); font-weight: 700; line-height: 1.08; letter-spacing: -.65px; white-space: nowrap; }
 .communityIntro > p { margin: 5px 0 9px; font-size: clamp(10px, .92vw, 13px); }
-.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; }
+.facts { display: grid; width: min(88%, 820px); grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; margin-inline: auto; }
 .facts > div { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 30px; padding: 0 5px; border-right: 1px solid #d5e0e6; }
 .facts > div:last-child { border: 0; }
 .facts svg { flex: 0 0 auto; width: 21px; height: 21px; color: #a88a00; stroke-width: 2; }
@@ -135,7 +135,6 @@
 .financeTitle > svg { width: 24px; height: 24px; color: #009b45; stroke-width: 2.5; }
 .financeHeading h2 { margin: 0; font-size: clamp(18px, 1.5vw, 22px); line-height: 1.1; }
 .mobileTitle { display: none; }
-.previewNotice { overflow: hidden; margin: 0; color: #866318; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .periodCard { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-left: auto; }
 .periodDropdown { display: flex; align-items: center; gap: 5px; padding: 3px 7px; border: 1px solid #c8d8df; border-radius: 11px; background: #fff; }
 .periodDropdown > svg:first-child { width: 18px; height: 18px; color: #008744; }
@@ -147,11 +146,10 @@
 .published { display: flex; align-items: center; gap: 7px; color: #25302c; font-size: 9px; white-space: nowrap; }
 .publishedSeparator { margin: 0 2px; color: #85928c; font-weight: 400; }
 .verifiedByCommittee { color: #087a41; font-weight: 700; }
-.status, .unpublished, .sampleStatus { display: inline-flex; align-items: center; gap: 3px; padding: 4px 7px; border-radius: 14px; font-size: 10px; font-weight: 700; text-transform: capitalize; }
+.status, .unpublished { display: inline-flex; align-items: center; gap: 3px; padding: 4px 7px; border-radius: 14px; font-size: 10px; font-weight: 700; text-transform: capitalize; }
 .status { color: #fff; background: #0ca340; }
 .status svg { width: 13px; height: 13px; }
 .unpublished { color: #586760; background: #eef2f3; }
-.sampleStatus { color: #78590f; background: #fff1c8; }
 .financeBody { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, .88fr) minmax(0, 1.72fr); gap: 8px; min-height: 0; }
 .balance { display: flex; min-width: 0; flex-direction: column; justify-content: space-between; padding: 9px 13px 7px; border: 1px solid #13634b; border-bottom: 3px solid #e8c44e; border-radius: 13px; color: #fff; background: radial-gradient(ellipse at 82% 0%, #11775c, #004537 60%, #003c31); box-shadow: inset 0 0 0 1px #155b46; }
 .closing { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 0; }
@@ -231,20 +229,10 @@
 .shortcuts button:nth-child(6) svg { color: #14a75b; }
 .shortcuts strong { max-width: 100%; font-size: clamp(9px, .8vw, 11px); line-height: 1.15; text-align: center; }
 .updates { display: flex; grid-column: 8 / 13; grid-row: 4; min-width: 0; flex-direction: column; justify-content: center; padding: 7px 10px; border: 1px solid #f0dea7; border-radius: 13px; background: linear-gradient(135deg, #fff9e9, #fffdf7); box-shadow: 0 2px 3px #7997a626; }
+.emptyUpdates { margin: 0; padding: 8px 0; color: #57635e; font-size: 10px; }
 .updates h2 { flex: 0 0 auto; margin-bottom: 5px; font-size: 14px; }
 .updates h2 > svg { color: #0c8b50; }
 .updates h2 > button { display: flex; align-items: center; gap: 3px; margin-left: auto; padding: 2px; border: 0; color: #137447; background: transparent; font: inherit; font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; }
-.updateLine { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 0; border-top: 1px solid #f0ead8; }
-.updateLine > svg { flex: 0 0 auto; width: 17px; height: 17px; color: #08a8dc; }
-.updateLine:nth-of-type(3) > svg { color: #fb741f; }
-.maintenanceLine > svg { color: #b28a00; }
-.updateLine > span { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; }
-.updateLine strong { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.updateLine small { overflow: hidden; color: #57635e; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
-.activeStatus { flex: 0 0 auto; padding: 4px 9px; border-radius: 12px; color: #fff; background: #08a43d; font-size: 9px; }
-.unpublishedStatus { flex: 0 0 auto; padding: 4px 7px; border-radius: 12px; color: #52615a; background: #e9eeee; font-size: 8px; }
-.maintenanceAmount { flex: 0 0 auto; color: #875f00; font-size: 9px; white-space: nowrap; }
-.reminder { flex: 0 0 auto; padding: 4px 7px; border: 1px solid #36b476; border-radius: 9px; color: #09733d; background: #f5fff8; font: inherit; font-size: 9px; cursor: pointer; }
 
 .footer {
   display: flex;
@@ -344,7 +332,7 @@
   .building { order: 1; width: auto; height: auto; min-height: 0; align-self: stretch; border-radius: 10px; }
   .overview { order: 2; min-height: 34px; padding: 0 2px 4px; border-bottom: 1px solid #cbdbe2; }
   .communityIntro h1, .communityIntro > p { display: none; }
-  .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .facts { width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .facts > div { min-height: 28px; gap: 3px; padding: 0 2px; }
   .facts svg { width: 17px; height: 17px; }
   .facts strong { font-size: 8px; white-space: normal; }
@@ -352,13 +340,12 @@
   .financeHeading { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 1px 6px; }
   .financeTitle { gap: 4px; }.financeTitle > svg { width: 17px; height: 17px; }
   .financeHeading h2 { font-size: 14px; }.desktopTitle { display: none; }.mobileTitle { display: inline; }
-  .previewNotice { order: 3; width: 100%; font-size: 8px; }
   .periodCard { gap: 4px; }
   .periodDropdown { gap: 2px; padding: 2px 4px; border-radius: 8px; }
   .periodDropdown > svg:first-child { width: 14px; height: 14px; }.periodDropdown > svg:last-child { width: 11px; height: 11px; }
   .periodDropdown select { max-width: 84px; font-size: 9px; }
   .monthDropdown select { width: 84px; }.yearDropdown select { width: 58px; }
-  .published { display: none; }.status, .unpublished, .sampleStatus { padding: 3px 5px; font-size: 8px; }
+  .published { display: none; }.status, .unpublished { padding: 3px 5px; font-size: 8px; }
   .financeBody { display: flex; flex-direction: column; gap: 6px; }
   .balance { min-height: 82px; padding: 6px 9px 5px; border-radius: 10px; }
   .closing { gap: 8px; }.closing > svg { width: 31px; height: 31px; }
@@ -384,8 +371,6 @@
   .shortcuts svg { width: 18px; height: 18px; }.shortcuts strong { font-size: 7px; }
   .updates { order: 7; min-height: 90px; padding: 7px 8px; border-radius: 10px; }
   .updates h2 { margin-bottom: 3px; font-size: 11px; }.updates h2 > svg { width: 17px; height: 17px; }.updates h2 > button { font-size: 8px; }
-  .updateLine { gap: 4px; padding: 3px 0; }.updateLine > svg { width: 14px; height: 14px; }
-  .updateLine strong { font-size: 8px; }.updateLine small { font-size: 7px; }.activeStatus, .unpublishedStatus, .reminder { padding: 3px 5px; font-size: 7px; }
   .mobileLogin { display: flex; width: calc(100% - 16px); min-height: 34px; align-items: center; justify-content: center; gap: 6px; margin: 0 8px 7px; border: 0; border-radius: 9px; color: #fff; background: linear-gradient(100deg, #07864d, #00583e); font: inherit; font-size: 11px; font-weight: 700; }
   .mobileLogin svg { width: 16px; height: 16px; }
   .footer { display: none; }

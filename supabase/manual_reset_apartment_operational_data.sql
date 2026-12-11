@@ -1,9 +1,9 @@
 -- One-time reset for the MY ABODE THE SIRIUS apartment.
 -- Run in the Supabase SQL Editor as a project administrator.
--- Preserves the apartment, admin memberships, flat layout, settings, and maintenance rates.
+-- Preserves the apartment, admin memberships, flat layout, and maintenance rates.
+-- Other settings are preserved, but automatic monthly bill creation is disabled to keep the reset clean.
 -- Removes operational records, resident names, financial history, audit history, and document metadata.
 -- Storage objects must be removed through the Supabase Storage API, not SQL.
--- Auto-create monthly bills is preserved; if enabled, bills may be recreated on a later month visit.
 
 begin;
 
@@ -27,6 +27,10 @@ begin
   into target_apartment_id
   from public.apartments
   where name = 'MY ABODE THE SIRIUS';
+
+  update public.apartment_settings
+  set auto_create_monthly_bills = false, updated_by = null, updated_at = now()
+  where apartment_id = target_apartment_id;
 
   delete from public.financial_publication_history
   where publication_id in (
@@ -96,7 +100,7 @@ begin
   where apartment_id = target_apartment_id;
 
   raise notice
-    'Operational data reset completed for apartment % (id %). Apartment settings, flats, memberships, and maintenance rates were preserved.',
+    'Operational data reset completed for apartment % (id %). Apartment settings except automatic monthly bill creation, flats, memberships, and maintenance rates were preserved.',
     'MY ABODE THE SIRIUS',
     target_apartment_id;
 end;
