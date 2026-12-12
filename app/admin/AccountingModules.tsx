@@ -104,6 +104,12 @@ function moneyFromPaise(amount: bigint) {
   return paise === 0n ? inr(Number(rupees)) : `₹${rupees.toLocaleString("en-IN")}.${paise.toString().padStart(2, "0")}`;
 }
 
+function moneyFromPaiseFixed(amount: bigint) {
+  const rupees = amount / 100n;
+  const paise = amount % 100n;
+  return `₹${rupees.toLocaleString("en-IN")}.${paise.toString().padStart(2, "0")}`;
+}
+
 function expenseItemFromApi(expense: ExpenseApiRecord): ExpenseItem {
   const categoryLabel: Record<string, string> = {
     water_tanker: "Water Tanker",
@@ -504,7 +510,7 @@ function CorpusFundModule() {
         <section className={styles.corpusPanel}>
           <div className={styles.corpusPanelHeading}><Building2 size={22} /><div>
             <h2>{t("Flat-wise Corpus Collection")}</h2>
-            <p>{t("Configured contribution rate")}: {moneyFromPaise(BigInt(ratePaisePerSqFt))} / {t("sq ft")} · {flats.length} {t("Flats")}</p>
+            <p>{t("Configured contribution rate")}: {moneyFromPaiseFixed(BigInt(ratePaisePerSqFt))} / {t("sq ft")} · {flats.length} {t("Flats")}</p>
           </div></div>
           <div className={styles.corpusLegend}>
             <span><i className={styles.corpusLegendReceived} />{t("Received")} ({loading ? "…" : receivedCount})</span>
@@ -518,9 +524,17 @@ function CorpusFundModule() {
               <span>{t("Floor")} {floor}</span>
               <div>{flats.filter(flat => flat.floorNumber === floor).map(flat => {
                 const hasContribution = flat.contributionPaise !== null && BigInt(flat.contributionPaise) > 0n;
+                const contributionAmount = flat.contributionPaise === null ? null : BigInt(flat.contributionPaise);
                 const statusClass = flat.collection ? styles.corpusFlatReceived : hasContribution ? styles.corpusFlatPending : styles.corpusFlatUnknown;
                 const seriesDetails = getFlatSeriesDetails(flat.flatNumber);
-                const tileContent = <><b>{flat.flatNumber} {seriesDetails ? `· ${seriesDetails.bedroomCount}BHK` : ""}</b><small>{flat.areaSqFt ? `${flat.areaSqFt.toLocaleString("en-IN")} ${t("sq ft")}` : t("Area not set")}</small><small>{flat.collection ? t("Received") : hasContribution ? moneyFromPaise(BigInt(flat.contributionPaise!)) : t("Set area / rate")}</small></>;
+                const tileContent = <>
+                  <b>{flat.flatNumber} {seriesDetails ? `· ${seriesDetails.bedroomCount}BHK` : ""}</b>
+                  <small>{flat.areaSqFt ? `${flat.areaSqFt.toLocaleString("en-IN")} ${t("sq ft")}` : t("Area not set")}</small>
+                  <small className={contributionAmount !== null ? styles.corpusFlatAmount : undefined}>
+                    {contributionAmount !== null ? `${t("Total Amount")}: ${moneyFromPaiseFixed(contributionAmount)}` : t("Area not set")}
+                  </small>
+                  {flat.collection && <small>{t("Received")}</small>}
+                </>;
                 return hasContribution && !flat.collection
                   ? <button type="button" className={`${styles.corpusFlatButton} ${statusClass}`} key={flat.flatId} onClick={() => { setSelectedFlat(flat); setReceivedDate(currentLocalDate()); setPaymentMode("upi"); }}>{tileContent}</button>
                   : <span className={`${styles.corpusFlatButton} ${statusClass}`} key={flat.flatId}>{tileContent}</span>;
@@ -537,7 +551,7 @@ function CorpusFundModule() {
             <small>{t("Select a pending flat to record its full calculated contribution.")}</small>
           </div>
           <div className={styles.corpusDetails}>
-            <div><Database size={19} /><span>{t("Rate per sq ft")}<strong>{moneyFromPaise(BigInt(ratePaisePerSqFt))}</strong></span></div>
+            <div><Database size={19} /><span>{t("Rate per sq ft")}<strong>{moneyFromPaiseFixed(BigInt(ratePaisePerSqFt))} / {t("sq ft")}</strong></span></div>
             <div><Users size={19} /><span>{t("Pending Flats")}<strong>{loading ? "…" : pendingFlats.length}</strong></span></div>
           </div>
           <p className={styles.corpusDataNote} role="status">{t("Contributions are stored separately and do not change maintenance bills or payments.")}</p>

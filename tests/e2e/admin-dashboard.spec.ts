@@ -559,6 +559,10 @@ test("Corpus Fund records one full flat-wise contribution separately from mainte
   const summary = page.getByLabel("Corpus Fund summary");
   await expect(summary.locator("article")).toHaveCount(4);
   await expect(summary.getByText("₹72,000")).toBeVisible();
+  await expect(page.getByText("1,440 sq ft")).toBeVisible();
+  await expect(page.getByText("Total Amount: ₹72,000.00")).toBeVisible();
+  await expect(page.getByText("₹50.00 / sq ft").first()).toBeVisible();
+  await expect(page.getByText("Set area / rate")).toHaveCount(0);
   await expect(page.getByText("Loading Corpus Fund records…")).toHaveCount(0);
   await expect(page.getByLabel("Month", { exact: true })).toBeEnabled();
   await expect(page.getByLabel("Year", { exact: true })).toBeEnabled();
@@ -569,6 +573,7 @@ test("Corpus Fund records one full flat-wise contribution separately from mainte
   await expect(dialog.getByLabel("Amount")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Record Full Contribution" }).click();
   await expect(page.getByRole("status").filter({ hasText: "received from flat 101" })).toBeVisible();
+  await expect(page.getByText("Total Amount: ₹72,000.00")).toBeVisible();
   await expect.poll(() => submittedCollection).toMatchObject({
     flatId: contribution.flatId,
     paymentMode: "upi",
