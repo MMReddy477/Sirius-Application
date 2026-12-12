@@ -162,6 +162,23 @@
 .red { color: #e42525; background: linear-gradient(145deg, #fff, #fff1f3); }.red > svg { color: #f42f32; }
 .liveNote { margin: 4px 3px 0; color: #53665e; font-size: 9px; }
 .error { margin: 4px 2px 0; color: #9e2018; font-size: 11px; }
+.publicCorpus { display: grid; gap: 7px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #d5e2e8; }
+.publicCorpusHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.publicCorpusHeading > div { display: flex; align-items: center; gap: 6px; }
+.publicCorpusHeading svg { width: 17px; height: 17px; color: #07844a; }
+.publicCorpusHeading h3 { margin: 0; font-size: 12px; }
+.publicCorpusHeading p { margin: 0; color: #53665e; font-size: 9px; }
+.publicCorpusHeading p strong { color: #08733d; }
+.publicCorpusFloors { display: grid; gap: 5px; }
+.publicCorpusFloor { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: stretch; gap: 5px; }
+.publicCorpusFloor h4 { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0; padding: 5px; color: #14583e; background: #e8f6ed; border: 1px solid #d5e9db; border-radius: 7px; font-size: 9px; }
+.publicCorpusFloor h4 small { color: #597168; font-size: 7px; font-weight: 500; }
+.publicCorpusFloor > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.publicCorpusFloor article { display: flex; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 5px 3px; color: #173a2e; background: #f5f8fa; border: 1px solid #dce5e9; border-radius: 7px; text-align: center; }
+.publicCorpusFloor article b { font-size: 9px; }
+.publicCorpusFloor article span { color: #5a6e66; font-size: 8px; }
+.publicCorpusFloor article strong { max-width: 100%; color: #08733d; font-size: 8px; overflow-wrap: anywhere; }
+.publicCorpusMessage { margin: 0; color: #64736e; font-size: 10px; }
 
 .collection { display: flex; grid-column: 1 / 5; grid-row: 3; flex-direction: column; justify-content: center; padding: 9px 15px; }
 .collectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -343,6 +360,12 @@
   .metric { justify-content: space-between; gap: 7px; padding: 6px 9px; border-radius: 8px; }
   .metric > svg { width: 21px; height: 21px; }.metric > div { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; }.metric span { margin-bottom: 0; font-size: 10px; }.metric strong { font-size: 17px; }
   .liveNote { font-size: 8px; }
+  .publicCorpus { margin-top: 7px; padding-top: 7px; }
+  .publicCorpusHeading { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .publicCorpusHeading h3 { font-size: 11px; }.publicCorpusHeading p { font-size: 8px; }
+  .publicCorpusFloor { grid-template-columns: 1fr; gap: 3px; }
+  .publicCorpusFloor h4 { flex-direction: row; justify-content: space-between; padding: 4px 7px; }
+  .publicCorpusFloor > div { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   .collection { order: 4; min-height: 0; padding: 8px 10px; border-radius: 11px; }
   .collection h2, .expenses h2, .history h2 { font-size: 12px; }.collection h2 > svg, .expenses h2 > svg, .history h2 > svg { width: 16px; height: 16px; }
   .percentage { font-size: 18px; }.track { height: 9px; margin: 5px 0 3px; }

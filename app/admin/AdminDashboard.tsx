@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
 import {
-  ArrowDownLeft, ArrowLeft, ArrowRight, Bell, Building2, HandCoins,
+  ArrowDownLeft, ArrowLeft, ArrowRight, Bell, Building2, Coins, HandCoins,
   CalendarDays, CarFront, ChartNoAxesCombined, Check, ChevronDown, ChevronLeft,
   ChevronRight, CreditCard, Eye, EyeOff, FileText,
-  House, LayoutDashboard, Menu, Megaphone, MessageSquareWarning, Minus,
+  House, Menu, Megaphone, MessageSquareWarning, Minus,
   LockKeyhole, LogIn, Mail, Moon, MoreHorizontal, ReceiptText, Search, Settings, ShieldCheck,
   Sun, Users, Wallet, Wrench, X, Truck, CloudUpload, FileSpreadsheet, Droplet, Zap,
 } from "lucide-react";
@@ -89,7 +90,6 @@ const additionalNavigation: NavItem[] = [
   { key: "public", label: "Public Page Management", icon: House },
   { key: "documents", label: "Documents", icon: FileText },
 ];
-
 const moduleDescriptions: Partial<Record<ModuleKey, string>> = {
   maintenance: "Track maintenance collection, update payments and download records",
   corpus: "Review corpus fund collections, expenses and balance separately from maintenance",
@@ -150,6 +150,7 @@ function isAccountingModule(module: ModuleKey): module is AccountingModuleKey {
 const accountingModules = new Set<string>(["maintenance", "staff", "assets", "expenditure", "water", "public", "documents", "corpus"]);
 
 export default function AdminDashboard() {
+  const router = useRouter();
   const { language, locale, setLanguage, t } = useLanguage();
   const [activeModule, setActiveModule] = useState<ModuleKey>("dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -171,7 +172,7 @@ export default function AdminDashboard() {
     getServerRememberedAdminEmail,
   );
   const profileRef = useRef<HTMLDivElement>(null);
-  const [maintenanceBillingMonth, setMaintenanceBillingMonth] = useState(currentBillingMonth());
+  const [maintenanceBillingMonth, setMaintenanceBillingMonth] = useState("");
   const [currentMonthValue, setCurrentMonthValue] = useState("");
   const [quickAction, setQuickAction] = useState<string | null>(null);
   const [selectedMonthNumber, setSelectedMonthNumber] = useState("");
@@ -184,10 +185,14 @@ export default function AdminDashboard() {
   const selectedMonth = selectedMonthNumber && selectedYear
     ? `${selectedYear}-${selectedMonthNumber.padStart(2, "0")}`
     : "";
-  const dashboardMaintenanceMonth = selectedMonth || currentBillingMonth();
+  const dashboardMaintenanceMonth = selectedMonth || currentMonthValue;
   const maintenance = useMaintenanceRegister(
     activeModule === "dashboard" ? dashboardMaintenanceMonth : maintenanceBillingMonth,
-    activeModule === "dashboard" || activeModule === "maintenance" || activeModule === "reports" || selectedFlat !== null,
+    activeModule === "dashboard"
+      || activeModule === "maintenance"
+      || activeModule === "reports"
+      || selectedFlat !== null,
+    true,
   );
   const maintenanceRecords = maintenance.records;
 
@@ -197,6 +202,16 @@ export default function AdminDashboard() {
       const monthValue = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`;
       setCurrentMonthValue(monthValue);
       setMaintenanceBillingMonth(currentBillingMonth());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const requestedModule = new URLSearchParams(window.location.search).get("module");
+      const restoredModule = [...primaryNavigation, ...additionalNavigation]
+        .find(item => item.key === requestedModule)?.key;
+      if (restoredModule) setActiveModule(restoredModule);
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -314,8 +329,8 @@ export default function AdminDashboard() {
   const selectedMonthLabel = selectedMonth ? formatBillingMonth(selectedMonth, locale) : "";
   const selectedMonthName = selectedMonth ? formatBillingMonth(selectedMonth, locale, { month: "long", year: false }) : "";
   const previousBalanceMonth = selectedMonth ? formatBillingMonth(previousBillingMonth(selectedMonth), locale, { month: "long" }) : "";
-  const currentYear = Number(currentMonthValue.slice(0, 4)) || new Date().getFullYear();
-  const currentMonth = Number(currentMonthValue.slice(5, 7)) || new Date().getMonth() + 1;
+  const currentYear = Number(currentMonthValue.slice(0, 4)) || 2023;
+  const currentMonth = Number(currentMonthValue.slice(5, 7)) || 1;
   const reportingYears = Array.from({ length: Math.max(1, currentYear - 2022) }, (_, index) => 2023 + index);
   const [maintenanceYearValue, maintenanceMonthValue] = maintenanceBillingMonth.split("-").map(Number);
   const maintenanceYear = maintenanceYearValue || currentYear;
@@ -394,6 +409,10 @@ export default function AdminDashboard() {
 
   function activateModule(module: ModuleKey, initialAction: string | null = null) {
     setActiveModule(module);
+    const nextUrl = new URL(window.location.href);
+    if (module === "dashboard") nextUrl.searchParams.delete("module");
+    else nextUrl.searchParams.set("module", module);
+    window.history.replaceState(window.history.state, "", nextUrl);
     setMobileMenuOpen(false);
     setSelectedFlat(null);
     setShowPaymentHistory(false);
@@ -409,7 +428,7 @@ export default function AdminDashboard() {
       const client = createAuthenticatedSupabaseBrowserClient();
       const { error } = await client.auth.signOut();
       if (error) throw error;
-      window.location.assign("/");
+      router.replace("/");
     } catch (caught) {
       setProfileError(caught instanceof Error ? caught.message : t("Sign out could not be completed."));
     } finally {
@@ -584,8 +603,12 @@ export default function AdminDashboard() {
 
       {mobileMenuOpen && <button className={styles.mobileScrim} aria-label={t("Close menu")} onClick={() => setMobileMenuOpen(false)} />}
       <div className={styles.main}>
-        <header className={`${styles.topbar} ${activeModule === "dashboard" ? styles.dashboardTopbar : activeModule === "maintenance" ? styles.maintenanceTopbar : ""}`}>
+        <header className={`${styles.topbar} ${activeModule === "dashboard" ? styles.dashboardTopbar : activeModule === "maintenance" ? styles.maintenanceTopbar : activeModule === "expenditure" ? styles.expenseTopbar : ""}`}>
           <button className={styles.menuButton} onClick={() => setMobileMenuOpen(true)} aria-label={t("Open navigation")}><Menu size={21} /></button>
+          <Link className={styles.mobileBrand} href="/" aria-label={t("My Abode The Sirius home")}>
+            <Building2 size={38} aria-hidden="true" />
+            <span><b>MY ABODE</b><strong>THE SIRIUS</strong><small>{t("Residence Management")}</small></span>
+          </Link>
           {activeModule === "dashboard" ? (
             <h1 className={styles.topbarTitle}>
               <Building2 size={25} aria-hidden="true" />
@@ -670,7 +693,7 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        <main className={styles.content}>
+        <main key={activeModule} className={`${styles.content} ${styles.pageEnter}`}>
         {activeModule !== "dashboard" && activeModule !== "reports" && activeModule !== "settings" && !isAccountingModule(activeModule) && <div className={styles.previewNotice} role="status">
           <ShieldCheck size={18} />
           <p><strong>{t("Admin workspace")}</strong> {t("No sample records are displayed. Connect an authorized data source to load saved information.")}</p>
@@ -855,6 +878,7 @@ export default function AdminDashboard() {
               previewSeed={null}
               onBack={() => activateModule("dashboard")}
               onOpenWaterTankerExpense={() => activateModule("expenditure", "water")}
+              onOpenCorpusSettings={() => activateModule("settings")}
               maintenanceRecords={maintenanceRecords}
               apartmentName={maintenance.apartmentName}
               maintenanceBillingMonth={currentMaintenanceBillingMonth}
@@ -881,10 +905,10 @@ export default function AdminDashboard() {
         </main>
 
         <nav className={styles.mobileNav} aria-label={t("Mobile admin navigation")}>
-          <button className={activeModule === "dashboard" ? styles.mobileNavActive : ""} onClick={() => activateModule("dashboard")}><LayoutDashboard size={19} /><span>{t("Dashboard")}</span></button>
-          <button className={activeModule === "maintenance" ? styles.mobileNavActive : ""} onClick={() => activateModule("maintenance")}><CreditCard size={19} /><span>{t("Payments")}</span></button>
+          <button className={activeModule === "dashboard" ? styles.mobileNavActive : ""} onClick={() => activateModule("dashboard")}><House size={19} /><span>{t("Dashboard")}</span></button>
           <button className={activeModule === "expenditure" ? styles.mobileNavActive : ""} onClick={() => activateModule("expenditure")}><ReceiptText size={19} /><span>{t("Expenses")}</span></button>
-          <button className={activeModule === "flats" ? styles.mobileNavActive : ""} onClick={() => activateModule("flats")}><Building2 size={19} /><span>{t("Flats")}</span></button>
+          <button className={activeModule === "corpus" ? styles.mobileNavActive : ""} onClick={() => activateModule("corpus")}><Coins size={19} /><span>{t("Corpus Fund")}</span></button>
+          <button className={activeModule === "reports" ? styles.mobileNavActive : ""} onClick={() => activateModule("reports")}><ChartNoAxesCombined size={19} /><span>{t("Reports")}</span></button>
           <button onClick={() => setMobileMenuOpen(true)}><MoreHorizontal size={19} /><span>{t("More")}</span></button>
         </nav>
       </div>

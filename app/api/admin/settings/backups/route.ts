@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { getAdminSettingsContext, privateHeaders } from "@/src/lib/admin/settings-server";
 
 type Backup = {
@@ -13,6 +13,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export async function GET() {
+  await connection();
   try {
     const result = await getAdminSettingsContext();
     if ("response" in result) return result.response;

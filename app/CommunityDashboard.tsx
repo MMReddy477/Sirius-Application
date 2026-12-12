@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BadgeIndianRupee, Bell, Building2, CalendarDays, ChartColumnIncreasing, ChartPie, Check, ChevronDown, Clock3, FileDown, FileText, HandCoins, Handshake, HeartHandshake, History as HistoryIcon, House, Layers, Menu, Megaphone, PartyPopper, Phone, ReceiptText, Share2, ShieldCheck, TrendingUp, Users, UserRound, Wallet, X } from "lucide-react";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { availableBalancePaise, FinancialSummary, formatInr, paise } from "@/src/lib/finance/public-transparency";
 import { currentReportingMonth, formatBillingMonth, previousBillingMonth } from "@/src/lib/finance/reporting-period";
 import { useLanguage } from "@/src/lib/language";
@@ -9,6 +10,8 @@ import styles from "./community-dashboard.module.css";
 
 type History = { billing_month: string; total_income_paise: string | number; total_expenditure_paise: string | number };
 type ExpenditureRow = { billing_month: string; category: string; amount_paise: string | number };
+type PublicCorpusFlat = { flatNumber: string; floorNumber: number; areaSqFt: number | null; contributionPaise: string | null };
+type PublicCorpusResponse = { ratePaisePerSqFt: string; flats: PublicCorpusFlat[] };
 const chartColors = ["#009b75", "#04b9cf", "#ffc45c", "#984ced", "#149bff", "#98a4ae"];
 const money = (value: string | number | bigint | null | undefined) => formatInr(value).replace(/\.00$/, "");
 const parseExpenditureRows = (value: unknown): ExpenditureRow[] => {
@@ -36,6 +39,8 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
   const { language, setLanguage, t, categoryLabel, locale } = useLanguage();
   const [financialSummary, setSnapshot] = useState<FinancialSummary | null>(null);
   const [financialHistory, setHistory] = useState<History[]>([]);
+  const [publicCorpus, setPublicCorpus] = useState<PublicCorpusResponse | null>(null);
+  const [publicCorpusFailed, setPublicCorpusFailed] = useState(false);
   const [currentPeriod, setCurrentPeriod] = useState("");
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -163,6 +168,35 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
     };
   }, [currentPeriod, selectedMonth, selectedYear]);
 
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    void fetch("/api/public/corpus-fund", { cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        let payload: PublicCorpusResponse & { error?: string };
+        try {
+          payload = await response.json() as typeof payload;
+        } catch {
+          throw new Error("The Public Corpus Fund response is invalid.");
+        }
+        if (!response.ok) throw new Error(payload.error ?? "Public Corpus Fund details are unavailable.");
+        if (!/^(0|[1-9]\d*)$/.test(payload.ratePaisePerSqFt) || !Array.isArray(payload.flats)) {
+          throw new Error("The Public Corpus Fund response has an invalid shape.");
+        }
+        if (active) {
+          setPublicCorpus(payload);
+          setPublicCorpusFailed(false);
+        }
+      })
+      .catch(error => {
+        if (active && !(error instanceof Error && error.name === "AbortError")) setPublicCorpusFailed(true);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
   const displayedYear = selectedYear || financialSummary?.billing_month.slice(0, 4) || currentPeriod.slice(0, 4);
   const selectedPeriod = selectedMonth
     ? `${displayedYear}-${selectedMonth}`
@@ -272,6 +306,89 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
     }
     setInfo(`${t("Share Statement")}\n${statementUrl}`);
   };
+  const downloadReportsPdf = async () => {
+    if (!snapshot) {
+      showReport();
+      return;
+    }
+
+    try {
+      const pdf = await PDFDocument.create();
+      pdf.setTitle(`MY ABODE THE SIRIUS Financial Statement ${snapshot.billing_month.slice(0, 7)}`);
+      pdf.setAuthor("MY ABODE THE SIRIUS");
+      const font = await pdf.embedFont(StandardFonts.Helvetica);
+      const boldFont = await pdf.embedFont(StandardFonts.HelveticaBold);
+      const page = pdf.addPage([595.28, 841.89]);
+      const { width, height } = page.getSize();
+      const margin = 44;
+      const green = rgb(0, 0.27, 0.2);
+      const muted = rgb(0.35, 0.42, 0.39);
+      const reportAmount = (amount: string | number | bigint) => money(amount).replace("₹", "INR ");
+      const drawRow = (label: string, amount: string | number | bigint, y: number) => {
+        page.drawText(label, { x: margin, y, size: 11, font, color: muted, maxWidth: 340 });
+        const value = reportAmount(amount);
+        page.drawText(value, {
+          x: width - margin - boldFont.widthOfTextAtSize(value, 11),
+          y,
+          size: 11,
+          font: boldFont,
+          color: green,
+        });
+      };
+
+      page.drawRectangle({ x: 0, y: height - 122, width, height: 122, color: green });
+      page.drawText("MY ABODE THE SIRIUS", { x: margin, y: height - 52, size: 21, font: boldFont, color: rgb(1, 1, 1) });
+      page.drawText("Monthly Financial Statement", { x: margin, y: height - 78, size: 13, font, color: rgb(0.9, 0.95, 0.92) });
+      page.drawText(`Reporting period: ${snapshot.billing_month.slice(0, 7)}`, { x: margin, y: height - 101, size: 10, font, color: rgb(0.9, 0.95, 0.92) });
+
+      let y = height - 158;
+      page.drawText("Financial Summary", { x: margin, y, size: 14, font: boldFont, color: green });
+      y -= 25;
+      drawRow("Previous available balance", snapshot.opening_available_paise, y); y -= 21;
+      drawRow("Maintenance received", snapshot.maintenance_received_paise, y); y -= 21;
+      drawRow("Other income", snapshot.other_income_paise, y); y -= 21;
+      drawRow("Total expenditure", snapshot.total_expenditure_paise, y); y -= 21;
+      drawRow("Monthly surplus", snapshot.monthly_surplus_paise, y); y -= 21;
+      drawRow("Closing available balance", snapshot.closing_available_paise, y); y -= 34;
+
+      page.drawText("Maintenance Collection", { x: margin, y, size: 14, font: boldFont, color: green }); y -= 23;
+      page.drawText(`Fully paid flats: ${snapshot.fully_paid_flats}`, { x: margin, y, size: 10, font, color: muted });
+      page.drawText(`Partially paid flats: ${snapshot.partially_paid_flats}`, { x: margin + 180, y, size: 10, font, color: muted });
+      page.drawText(`Unpaid flats: ${snapshot.unpaid_flats}`, { x: margin + 365, y, size: 10, font, color: muted }); y -= 34;
+
+      page.drawText("Expenditure by Category", { x: margin, y, size: 14, font: boldFont, color: green }); y -= 23;
+      const categoryRows = Object.entries(snapshot.expenditure_categories ?? {});
+      if (categoryRows.length) {
+        for (const [category, amount] of categoryRows) {
+          drawRow(category, amount, y);
+          y -= 20;
+        }
+      } else {
+        page.drawText("No category totals are available for this period.", { x: margin, y, size: 10, font, color: muted });
+      }
+
+      page.drawText("Public summary only. Resident names and payment details are not included.", {
+        x: margin,
+        y: 38,
+        size: 9,
+        font,
+        color: muted,
+      });
+
+      const pdfBytes = await pdf.save();
+      const pdfBuffer = new ArrayBuffer(pdfBytes.byteLength);
+      new Uint8Array(pdfBuffer).set(pdfBytes);
+      const url = URL.createObjectURL(new Blob([pdfBuffer], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `sirius-financial-statement-${snapshot.billing_month.slice(0, 7)}.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      console.error("Could not generate the public financial PDF.", error);
+      setInfo(t("Unable to create the PDF report. Please try again."));
+    }
+  };
 
   return <div className={styles.page} lang={language}>
     <header className={styles.header}>
@@ -313,7 +430,7 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
           <div className={styles.periodCard}>
             <label className={`${styles.periodDropdown} ${styles.monthDropdown}`}><CalendarDays/><select id="reporting-month" aria-label={t("Reporting month")} value={selectedMonth} disabled={!currentPeriod} onChange={event => changeMonth(event.target.value)}>{availableMonths.map(month => <option key={month} value={month}>{new Date(Date.UTC(2000, Number(month) - 1, 1)).toLocaleDateString(locale, { month: "long" })}</option>)}</select><ChevronDown/></label>
             <label className={`${styles.periodDropdown} ${styles.yearDropdown}`}><select id="reporting-year" aria-label={t("Reporting year")} value={selectedYear} disabled={!currentPeriod} onChange={event => changeYear(event.target.value)}>{availableYears.map(year => <option key={year} value={year}>{year}</option>)}</select><ChevronDown/></label>
-            <div className={styles.published}><span>{t("Live totals")}</span><span aria-label={t("All saved entries update live. Rejected entries are excluded; only aggregate amounts, categories, and flat counts are public.")} title={t("All saved entries update live. Rejected entries are excluded; only aggregate amounts, categories, and flat counts are public.")} className={snapshot ? styles.status : styles.unpublished}>{loading ? t("Loading…") : snapshot ? t("Live") : t("No records")}</span></div>
+            <div className={styles.published}><span>{t("Live totals")}</span><span aria-label={t("Saved totals update live. Flat-wise Corpus Fund areas and amounts are public; resident and payment details are not.")} title={t("Saved totals update live. Flat-wise Corpus Fund areas and amounts are public; resident and payment details are not.")} className={snapshot ? styles.status : styles.unpublished}>{loading ? t("Loading…") : snapshot ? t("Live") : t("No records")}</span></div>
           </div>
         </div>
         <div className={styles.financeBody}>
@@ -327,7 +444,34 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
             ].map(({ label, amount, Icon, tone }) => <article key={label} className={`${styles.metric} ${styles[tone]}`}><Icon/><div><span>{label}</span><strong>{value(amount)}</strong></div></article>)}
           </div>
         </div>
-        <p className={styles.liveNote}>{t("All saved entries update live. Rejected entries are excluded; only aggregate amounts, categories, and flat counts are public.")}</p>
+        <section className={styles.publicCorpus} aria-labelledby="public-corpus-heading">
+          <div className={styles.publicCorpusHeading}>
+            <div><Building2 aria-hidden="true"/><h3 id="public-corpus-heading">{t("Corpus Fund by Flat")}</h3></div>
+            {publicCorpus && <p>{t("Rate per sq ft")}: <strong>{formatInr(publicCorpus.ratePaisePerSqFt)} / {t("sq ft")}</strong> · {publicCorpus.flats.length} {t("Flats")}</p>}
+          </div>
+          {publicCorpusFailed
+            ? <p className={styles.publicCorpusMessage} role="status">{t("Public Corpus Fund details are temporarily unavailable.")}</p>
+            : !publicCorpus
+              ? <p className={styles.publicCorpusMessage} role="status">{t("Loading Corpus Fund details…")}</p>
+              : !publicCorpus.flats.length
+                ? <p className={styles.publicCorpusMessage}>{t("No public flat-wise Corpus Fund details are available.")}</p>
+                : <div className={styles.publicCorpusFloors}>
+                  {[5, 4, 3, 2, 1].map(floor => {
+                    const floorFlats = publicCorpus.flats.filter(flat => flat.floorNumber === floor);
+                    return <section className={styles.publicCorpusFloor} key={floor}>
+                      <h4>{t("Floor")} {floor}<small>{floorFlats.length} {t("Flats")}</small></h4>
+                      <div>{floorFlats.map(flat => <article key={flat.flatNumber}>
+                        <b>{flat.flatNumber}</b>
+                        <span>{flat.areaSqFt === null ? t("Area not set") : `${flat.areaSqFt.toLocaleString("en-IN")} ${t("sq ft")}`}</span>
+                        <strong>{flat.contributionPaise === null
+                          ? t("Area not set")
+                          : `${t("Total Amount")}: ${formatInr(flat.contributionPaise)}`}</strong>
+                      </article>)}</div>
+                    </section>;
+                  })}
+                </div>}
+        </section>
+        <p className={styles.liveNote}>{t("Saved totals update live. Flat-wise Corpus Fund areas and amounts are public; resident and payment details are not.")}</p>
         {failed && <p className={styles.error} role="status">{t("Live financial data is temporarily unavailable. Please try again later.")}</p>}
       </section>
 
@@ -372,9 +516,9 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
           { Icon: ChartColumnIncreasing, label: "Annual Accounts", action: () => setInfo(`${annualAccountsSummary}\n\n${festivalAccountsSummary}`) },
           { Icon: ReceiptText, label: "Expenditure Details", action: showExpenditureDetails },
           { Icon: HistoryIcon, label: "Past Months", action: () => { const select = document.getElementById("reporting-month"); select?.focus(); select?.scrollIntoView({ behavior: "smooth", block: "center" }); } },
-          { Icon: FileDown, label: "Download Reports (PDF)", action: () => snapshot ? window.print() : showReport() },
+          { Icon: FileDown, label: "Download Reports (PDF)", action: () => void downloadReportsPdf() },
           { Icon: Share2, label: "Share Statement", action: shareStatement },
-        ].map(({ Icon, label, action }) => <button key={label} onClick={action} disabled={loading && label === "Expenditure Details"}><Icon/><strong>{t(label)}</strong></button>)}
+        ].map(({ Icon, label, action }) => <button type="button" key={label} onClick={action} disabled={loading && label === "Expenditure Details"}><Icon/><strong>{t(label)}</strong></button>)}
         </div>
       </section>
 

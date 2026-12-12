@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  ArrowDownLeft, ArrowLeft, ArrowRight, Banknote, Bell, Building2, CalendarDays, Check, CheckCircle2, Coins,
-  ChevronRight, CreditCard, Database, Droplet, FileCheck2, FileText, Gift, Hammer, Hourglass, Info, Layers,
-  Landmark, MoreHorizontal, Plus, Pencil, ReceiptText, Search, ShieldCheck, Smartphone, Sparkles, Trash2,
-  Truck, Upload, Users, Wallet, Wrench, X, Zap, type LucideIcon,
+  ArrowLeft, ArrowRight, Banknote, Bell, Building2, CalendarDays, ChartNoAxesCombined, ChartPie, Check, CheckCircle2,
+  CircleX, Clock3, Coins, ChevronRight, CreditCard, Droplet, FileCheck2, FileText, Gift, Hammer, HandCoins,
+  Hourglass, Info, Layers, Landmark, MessageSquare, MoreHorizontal, Plus, Pencil, ReceiptText, Search, ShieldCheck,
+  Smartphone, Sparkles, Target, Trash2, Truck, Upload, Users, Wallet, WalletCards, Wrench, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { useLanguage } from "@/src/lib/language";
 import { apartmentFlats, getFlatSeriesDetails } from "@/src/lib/apartment/flat-layout";
@@ -38,21 +38,38 @@ type CorpusFundCollection = {
   receivedDate: string;
   amountPaise: string;
   paymentMode: string;
+  remarks: string | null;
+};
+type CorpusFundExpense = {
+  id: string;
+  expenseDate: string;
+  category: "maintenance" | "lift_amc" | "security" | "others";
+  description: string;
+  amountPaise: string;
+  paymentMode: string;
 };
 type CorpusFundFlat = {
-  flatId: string;
+  flatId: string | null;
   flatNumber: string;
   floorNumber: number;
   areaSqFt: number | null;
   contributionPaise: string | null;
-  collection: Omit<CorpusFundCollection, "flatNumber"> | null;
+  collection: { amountPaise: string } | null;
 };
 type CorpusFundResponse = {
   month: string;
   ratePaisePerSqFt: string;
   flats: CorpusFundFlat[];
   collections: CorpusFundCollection[];
+  expenses: CorpusFundExpense[];
 };
+type CorpusDeleteTarget = { id: string; kind: "collection" | "expense"; description: string };
+const corpusExpenseCategories = [
+  { value: "maintenance", label: "Maintenance", Icon: Wrench },
+  { value: "lift_amc", label: "Lift / AMC", Icon: Building2 },
+  { value: "security", label: "Security", Icon: ShieldCheck },
+  { value: "others", label: "Others", Icon: MoreHorizontal },
+] as const;
 type ExpenseItem = {
   id: string;
   categoryCode: string;
@@ -99,15 +116,25 @@ export function parseRupeesToPaise(value: string): bigint | null {
 }
 
 function moneyFromPaise(amount: bigint) {
-  const rupees = amount / 100n;
-  const paise = amount % 100n;
-  return paise === 0n ? inr(Number(rupees)) : `₹${rupees.toLocaleString("en-IN")}.${paise.toString().padStart(2, "0")}`;
+  const isNegative = amount < 0n;
+  const absoluteAmount = isNegative ? -amount : amount;
+  const rupees = absoluteAmount / 100n;
+  const paise = absoluteAmount % 100n;
+  const formatted = paise === 0n ? inr(Number(rupees)) : `₹${rupees.toLocaleString("en-IN")}.${paise.toString().padStart(2, "0")}`;
+  return isNegative ? `-${formatted}` : formatted;
 }
 
 function moneyFromPaiseFixed(amount: bigint) {
-  const rupees = amount / 100n;
-  const paise = amount % 100n;
-  return `₹${rupees.toLocaleString("en-IN")}.${paise.toString().padStart(2, "0")}`;
+  const isNegative = amount < 0n;
+  const absoluteAmount = isNegative ? -amount : amount;
+  const rupees = absoluteAmount / 100n;
+  const paise = absoluteAmount % 100n;
+  return `${isNegative ? "-" : ""}₹${rupees.toLocaleString("en-IN")}.${paise.toString().padStart(2, "0")}`;
+}
+
+function decimalAmountInputValue(amountPaise: string) {
+  const amount = BigInt(amountPaise);
+  return `${amount / 100n}.${(amount % 100n).toString().padStart(2, "0")}`;
 }
 
 function expenseItemFromApi(expense: ExpenseApiRecord): ExpenseItem {
@@ -258,6 +285,7 @@ export default function AccountingModules({
   previewSeed,
   onBack,
   onOpenWaterTankerExpense,
+  onOpenCorpusSettings,
   maintenanceRecords,
   apartmentName,
   maintenanceBillingMonth,
@@ -279,6 +307,7 @@ export default function AccountingModules({
   previewSeed: number | null;
   onBack: () => void;
   onOpenWaterTankerExpense: () => void;
+  onOpenCorpusSettings: () => void;
   maintenanceRecords: MaintenanceRecord[];
   apartmentName: string;
   maintenanceBillingMonth: string;
@@ -333,7 +362,7 @@ export default function AccountingModules({
       {module === "water" && <WaterTankerModule onAddExpense={onOpenWaterTankerExpense} />}
       {module === "public" && <PublicExpenseModule expenseItems={expenseItems} />}
       {module === "documents" && <DocumentModule expenseItems={expenseItems} />}
-      {module === "corpus" && <CorpusFundModule />}
+      {module === "corpus" && <CorpusFundModule onOpenSettings={onOpenCorpusSettings} />}
     </section>
   );
 }
@@ -384,7 +413,7 @@ function SampleMetrics({ items }: { items: { label: string; value: string; note?
   );
 }
 
-function CorpusFundModule() {
+function CorpusFundModule({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { t } = useLanguage();
   const [selectedPeriod, setSelectedPeriod] = useState(currentLocalDate().slice(0, 7));
   const [periodYear, periodMonth] = selectedPeriod.split("-");
@@ -392,25 +421,122 @@ function CorpusFundModule() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [noticeError, setNoticeError] = useState(false);
+  const [showCorpusSettingsShortcut, setShowCorpusSettingsShortcut] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedFlat, setSelectedFlat] = useState<CorpusFundFlat | null>(null);
   const [receivedDate, setReceivedDate] = useState(currentLocalDate);
-  const [paymentMode, setPaymentMode] = useState("upi");
+  const [collectionAmount, setCollectionAmount] = useState("");
+  const [collectionRemarks, setCollectionRemarks] = useState("");
+  const [paymentMode, setPaymentMode] = useState("bank_transfer");
   const [savingCollection, setSavingCollection] = useState(false);
+  const [editingCollectionId, setEditingCollectionId] = useState<string | null>(null);
+  const [corpusEntryOpen, setCorpusEntryOpen] = useState(false);
+  const [corpusEntryMode, setCorpusEntryMode] = useState<"collection" | "expense">("collection");
+  const saveAndAddAnotherRef = useRef(false);
+  const visitedCollectionFlatsRef = useRef(new Set<string>());
+  const [flatStatusFilter, setFlatStatusFilter] = useState<"all" | "received" | "partial" | "pending">("all");
+  const [floorFilter, setFloorFilter] = useState("all");
+  const [showAllTransactions, setShowAllTransactions] = useState(false);
+  const [showAllExpenses, setShowAllExpenses] = useState(false);
+  const [expenseDate, setExpenseDate] = useState(currentLocalDate);
+  const [expenseCategory, setExpenseCategory] = useState<CorpusFundExpense["category"]>("others");
+  const [expenseDescription, setExpenseDescription] = useState("");
+  const [expenseAmount, setExpenseAmount] = useState("");
+  const [expensePaymentMode, setExpensePaymentMode] = useState("bank_transfer");
+  const [savingExpense, setSavingExpense] = useState(false);
+  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
+  const [deleteCorpusTarget, setDeleteCorpusTarget] = useState<CorpusDeleteTarget | null>(null);
+  const [deletingCorpusRecord, setDeletingCorpusRecord] = useState(false);
   const floors = [5, 4, 3, 2, 1];
   const months = maintenanceMonthNames;
-  const { flats = [], collections = [], ratePaisePerSqFt = "0" } = data ?? {};
+  const { flats = [], collections = [], expenses = [], ratePaisePerSqFt = "0" } = data ?? {};
+  const editingCollection = editingCollectionId
+    ? collections.find(collection => collection.id === editingCollectionId) ?? null
+    : null;
   const totalToCollect = flats.reduce((total, flat) => total + (flat.contributionPaise ? BigInt(flat.contributionPaise) : 0n), 0n);
   const amountReceived = collections.reduce((total, collection) => total + BigInt(collection.amountPaise), 0n);
-  const configuredFlats = flats.filter(flat => flat.contributionPaise !== null && BigInt(flat.contributionPaise) > 0n);
-  const pendingFlats = configuredFlats.filter(flat => !flat.collection);
-  const receivedCount = configuredFlats.length - pendingFlats.length;
-  const progress = configuredFlats.length ? Math.round(receivedCount / configuredFlats.length * 100) : 0;
+  const corpusExpenseTotal = expenses.reduce((total, expense) => total + BigInt(expense.amountPaise), 0n);
+  const receivedAmountForFlat = (flat: CorpusFundFlat) => BigInt(flat.collection?.amountPaise ?? "0");
+  const dueAmountForFlat = (flat: CorpusFundFlat) => BigInt(flat.contributionPaise ?? "0");
+  const flatStatus = (flat: CorpusFundFlat) => {
+    const received = receivedAmountForFlat(flat);
+    const due = dueAmountForFlat(flat);
+    return received >= due && due > 0n ? "received" : received > 0n ? "partial" : "pending";
+  };
+  const receivedFlats = flats.filter(flat => flatStatus(flat) === "received");
+  const partialFlats = flats.filter(flat => flatStatus(flat) === "partial");
+  const pendingFlats = flats.filter(flat => flatStatus(flat) === "pending");
+  const selectableFlats = flats.filter(flat =>
+    Boolean(flat.flatId) && receivedAmountForFlat(flat) < dueAmountForFlat(flat));
+  const collectionFlatOptions = editingCollectionId && selectedFlat
+    && !selectableFlats.some(flat => flat.flatId === selectedFlat.flatId)
+    ? [selectedFlat, ...selectableFlats]
+    : selectableFlats;
+  const needsCorpusSettings = BigInt(ratePaisePerSqFt) <= 0n
+    || flats.some(flat => flat.flatId && flat.areaSqFt === null);
+  const remainingForFlat = (flat: CorpusFundFlat) =>
+    dueAmountForFlat(flat) > receivedAmountForFlat(flat)
+      ? dueAmountForFlat(flat) - receivedAmountForFlat(flat)
+      : 0n;
+  const receivedBeforeEditedCollection = selectedFlat
+    ? receivedAmountForFlat(selectedFlat)
+      - (editingCollection?.flatNumber === selectedFlat.flatNumber ? BigInt(editingCollection.amountPaise) : 0n)
+    : 0n;
+  const collectionRemaining = selectedFlat && dueAmountForFlat(selectedFlat) > receivedBeforeEditedCollection
+    ? dueAmountForFlat(selectedFlat) - receivedBeforeEditedCollection
+    : 0n;
+  const collectionPreviewAmount = parseRupeesToPaise(collectionAmount) ?? 0n;
+  const collectionPreviewReceived = selectedFlat
+    ? receivedBeforeEditedCollection + collectionPreviewAmount
+    : 0n;
+  const collectionPreviewDue = selectedFlat ? dueAmountForFlat(selectedFlat) : 0n;
+  const collectionPreviewBalance = collectionPreviewDue > collectionPreviewReceived
+    ? collectionPreviewDue - collectionPreviewReceived
+    : 0n;
+  const collectionPreviewProgress = collectionPreviewDue > 0n
+    ? Math.min(Number(collectionPreviewReceived * 1000n / collectionPreviewDue) / 10, 100)
+    : 0;
+  const configuredStandardFlatCount = flats.filter(flat => flat.flatId && /^[1-5]0[1-4]$/.test(flat.flatNumber)).length;
+  const receivedCount = receivedFlats.length;
+  const progress = totalToCollect > 0n
+    ? Number((amountReceived * 10000n + totalToCollect / 2n) / totalToCollect) / 100
+    : 0;
+  const filteredFlats = flats.filter(flat => {
+    if (floorFilter !== "all" && flat.floorNumber !== Number(floorFilter)) return false;
+    return flatStatusFilter === "all" || flatStatus(flat) === flatStatusFilter;
+  });
+  const visibleFloors = floors.filter(floor => floorFilter === "all" || floor === Number(floorFilter));
+  const expenseCategoryTotals = corpusExpenseCategories.map(category => ({
+    ...category,
+    amount: expenses
+      .filter(expense => expense.category === category.value)
+      .reduce((total, expense) => total + BigInt(expense.amountPaise), 0n),
+  }));
+  const recentTransactions = [
+    ...collections.map(collection => ({
+      id: collection.id,
+      date: collection.receivedDate,
+      type: "collection" as const,
+      flatNumber: collection.flatNumber,
+      description: collection.remarks || t("Corpus collection"),
+      amount: BigInt(collection.amountPaise),
+    })),
+    ...expenses.map(expense => ({
+      id: expense.id,
+      date: expense.expenseDate,
+      type: "expense" as const,
+      flatNumber: "—",
+      description: expense.description,
+      amount: BigInt(expense.amountPaise),
+    })),
+  ].sort((left, right) => right.date.localeCompare(left.date));
+  const visibleTransactions = showAllTransactions ? recentTransactions : recentTransactions.slice(0, 5);
   const metrics = [
-    { label: "Total to Collect", value: moneyFromPaise(totalToCollect), icon: Layers, color: styles.corpusSummaryBlue, note: "Calculated from flat area × rate" },
-    { label: "Amount Received", value: moneyFromPaise(amountReceived), icon: CheckCircle2, color: styles.corpusSummaryGreen, note: "Collections this month" },
-    { label: "Corpus Expenses", value: moneyFromPaise(0n), icon: Wallet, color: styles.corpusSummaryRed, note: "No corpus expense records" },
-    { label: "Available Corpus Balance", value: moneyFromPaise(amountReceived), icon: ArrowDownLeft, color: styles.corpusSummaryBalance, note: "Collections less recorded corpus expenses" },
+    { label: "Corpus Amount (Fixed)", value: moneyFromPaise(totalToCollect), icon: Coins, color: styles.corpusSummaryBlue },
+    { label: "Total Received", value: moneyFromPaise(amountReceived), icon: HandCoins, color: styles.corpusSummaryGreen },
+    { label: "Total Expenses", value: moneyFromPaiseFixed(corpusExpenseTotal), icon: WalletCards, color: styles.corpusSummaryRed },
+    { label: "Available Balance", value: moneyFromPaiseFixed(amountReceived - corpusExpenseTotal), icon: Coins, color: styles.corpusSummaryBalance },
   ];
 
   useEffect(() => {
@@ -427,7 +553,7 @@ function CorpusFundModule() {
             throw new Error("The Corpus Fund service returned an invalid response.");
           }
           if (!response.ok) throw new Error(payload.error?.message ?? "Corpus Fund records could not be loaded.");
-          if (!Array.isArray(payload.flats) || !Array.isArray(payload.collections)
+          if (!Array.isArray(payload.flats) || !Array.isArray(payload.collections) || !Array.isArray(payload.expenses)
             || !/^(0|[1-9]\d*)$/.test(payload.ratePaisePerSqFt)) {
             throw new Error("The Corpus Fund service returned malformed records.");
           }
@@ -443,48 +569,292 @@ function CorpusFundModule() {
     return () => { active = false; window.clearTimeout(timer); };
   }, [refreshKey, selectedPeriod]);
 
-  const saveFullContribution = async (event: FormEvent<HTMLFormElement>) => {
+  const saveCorpusCollection = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedFlat || savingCollection || !selectedFlat.contributionPaise) return;
+    const shouldContinue = saveAndAddAnotherRef.current && !editingCollectionId;
+    saveAndAddAnotherRef.current = false;
+    if (!selectedFlat || !selectedFlat.flatId || savingCollection) return;
+    const amountPaise = parseRupeesToPaise(collectionAmount);
+    if (amountPaise === null || amountPaise <= 0n || amountPaise > collectionRemaining) {
+      setNotice(t("Enter an amount greater than zero and no more than the remaining contribution."));
+      setNoticeError(true);
+      return;
+    }
+    const isEditing = Boolean(editingCollectionId);
     setSavingCollection(true);
     setNotice("");
+    setNoticeError(false);
+    setShowCorpusSettingsShortcut(false);
     try {
       const response = await fetch("/api/admin/settings/corpus-fund", {
-        method: "POST",
+        method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          kind: "collection",
+          ...(editingCollectionId ? { recordId: editingCollectionId } : {}),
           flatId: selectedFlat.flatId,
-          billingMonth: selectedPeriod,
-          receivedDate,
+          ...(!isEditing ? { billingMonth: selectedPeriod } : {}),
+          ...(isEditing ? { recordDate: receivedDate } : { receivedDate }),
           paymentMode,
+          amountPaise: amountPaise.toString(),
+          remarks: collectionRemarks.trim() || null,
         }),
       });
-      let payload: { saved?: boolean; amountPaise?: string; error?: { message?: string } };
+      let payload: { saved?: boolean; updated?: boolean; amountPaise?: string; error?: { message?: string } };
       try {
         payload = await response.json() as typeof payload;
       } catch {
         throw new Error(t("The Corpus Fund service returned an invalid response."));
       }
       if (!response.ok) throw new Error(payload.error?.message ?? t("The contribution could not be recorded."));
-      if (payload.saved !== true || !payload.amountPaise || !/^[1-9]\d*$/.test(payload.amountPaise)) {
-        throw new Error(t("The Corpus Fund service did not confirm the full contribution."));
+      if (isEditing) {
+        if (payload.updated !== true) throw new Error(t("The Corpus Fund service did not confirm the update."));
+        setNotice(t("Corpus Fund collection updated."));
+        setNoticeError(false);
+        setEditingCollectionId(null);
+        setSelectedFlat(null);
+        setCorpusEntryOpen(false);
+        setRefreshKey(current => current + 1);
+        return;
       }
-      setNotice(`${moneyFromPaise(BigInt(payload.amountPaise))} ${t("received from flat")} ${selectedFlat.flatNumber}.`);
-      setSelectedFlat(null);
+      if (payload.saved !== true || !payload.amountPaise || !/^[1-9]\d*$/.test(payload.amountPaise)) {
+        throw new Error(t("The Corpus Fund service did not confirm the collection."));
+      }
+      const savedFlat = selectedFlat;
+      const currentIndex = selectableFlats.findIndex(flat => flat.flatId === savedFlat.flatId);
+      if (savedFlat.flatId) visitedCollectionFlatsRef.current.add(savedFlat.flatId);
+      const nextFlat = shouldContinue
+        ? [...selectableFlats.slice(currentIndex + 1), ...selectableFlats.slice(0, Math.max(currentIndex, 0))]
+          .find(flat => flat.flatId !== null && !visitedCollectionFlatsRef.current.has(flat.flatId))
+        : undefined;
+      setNotice(shouldContinue
+        ? nextFlat
+          ? `${moneyFromPaise(BigInt(payload.amountPaise))} ${t("received from flat")} ${savedFlat.flatNumber}. ${t("Continue with the next flat.")}`
+          : `${moneyFromPaise(BigInt(payload.amountPaise))} ${t("received from flat")} ${savedFlat.flatNumber}. ${t("No other flats have pending Corpus Fund balances.")}`
+        : `${moneyFromPaise(BigInt(payload.amountPaise))} ${t("received from flat")} ${savedFlat.flatNumber}.`);
+      setNoticeError(false);
+      setCollectionRemarks("");
+      if (nextFlat) {
+        setSelectedFlat(nextFlat);
+        setReceivedDate(currentLocalDate());
+        setCollectionAmount("");
+        setPaymentMode("bank_transfer");
+        setCorpusEntryMode("collection");
+      } else {
+        setSelectedFlat(null);
+        setCorpusEntryOpen(false);
+      }
       setRefreshKey(current => current + 1);
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : t("The contribution could not be recorded."));
+      setNoticeError(true);
     } finally {
       setSavingCollection(false);
     }
   };
 
+  const saveCorpusExpense = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const shouldContinue = saveAndAddAnotherRef.current && !editingExpenseId;
+    saveAndAddAnotherRef.current = false;
+    const isEditing = Boolean(editingExpenseId);
+    if (savingExpense) return;
+    const amountPaise = parseRupeesToPaise(expenseAmount);
+    if (amountPaise === null || amountPaise <= 0n) {
+      setNotice(t("Enter a positive Corpus Fund expense amount."));
+      setNoticeError(true);
+      return;
+    }
+    if (!expenseDescription.trim()) {
+      setNotice(t("Enter a description for the Corpus Fund expense."));
+      setNoticeError(true);
+      return;
+    }
+
+    setSavingExpense(true);
+    setNotice("");
+    setNoticeError(false);
+    setShowCorpusSettingsShortcut(false);
+    try {
+      const response = await fetch("/api/admin/settings/corpus-fund", {
+        method: isEditing ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "expense",
+          ...(editingExpenseId ? { recordId: editingExpenseId } : {}),
+          ...(isEditing ? { recordDate: expenseDate } : { expenseDate }),
+          category: expenseCategory,
+          description: expenseDescription.trim(),
+          amountPaise: amountPaise.toString(),
+          paymentMode: expensePaymentMode,
+        }),
+      });
+      let payload: { saved?: boolean; updated?: boolean; expenseId?: string; error?: { message?: string } };
+      try {
+        payload = await response.json() as typeof payload;
+      } catch {
+        throw new Error(t("The Corpus Fund service returned an invalid response."));
+      }
+      if (!response.ok) throw new Error(payload.error?.message ?? t("The Corpus Fund expense could not be recorded."));
+      if (isEditing) {
+        if (payload.updated !== true) throw new Error(t("The Corpus Fund service did not confirm the update."));
+        setEditingExpenseId(null);
+        setCorpusEntryOpen(false);
+        setNotice(t("Corpus Fund expense updated."));
+        setNoticeError(false);
+        setRefreshKey(current => current + 1);
+        return;
+      }
+      if (payload.saved !== true || !payload.expenseId) {
+        throw new Error(t("The Corpus Fund service did not confirm the expense."));
+      }
+      setExpenseCategory("others");
+      setExpenseDescription("");
+      setExpenseAmount("");
+      if (!shouldContinue) setCorpusEntryOpen(false);
+      setNotice(shouldContinue ? t("Corpus Fund expense recorded. Add another expense.") : t("Corpus Fund expense recorded."));
+      setNoticeError(false);
+      setRefreshKey(current => current + 1);
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : t("The Corpus Fund expense could not be recorded."));
+      setNoticeError(true);
+    } finally {
+      setSavingExpense(false);
+    }
+  };
+
+  const openCorpusExpenseDialog = () => {
+    setEditingCollectionId(null);
+    setEditingExpenseId(null);
+    setExpenseDate(currentLocalDate());
+    setExpenseCategory("others");
+    setExpenseDescription("");
+    setExpenseAmount("");
+    setExpensePaymentMode("bank_transfer");
+    setNotice("");
+    setNoticeError(false);
+    setShowCorpusSettingsShortcut(false);
+    setSelectedFlat(null);
+    setCorpusEntryMode("expense");
+    setCorpusEntryOpen(true);
+  };
+
+  const openCorpusCollectionDialog = (flat: CorpusFundFlat) => {
+    setEditingCollectionId(null);
+    setEditingExpenseId(null);
+    visitedCollectionFlatsRef.current = new Set(flat.flatId ? [flat.flatId] : []);
+    setSelectedFlat(flat);
+    setCorpusEntryMode("collection");
+    setCorpusEntryOpen(true);
+    setNotice("");
+    setShowCorpusSettingsShortcut(false);
+    setReceivedDate(currentLocalDate());
+    setCollectionAmount("");
+    setCollectionRemarks("");
+    setPaymentMode("bank_transfer");
+  };
+
+  const openCorpusCollectionEdit = (collection: CorpusFundCollection) => {
+    const flat = flats.find(item => item.flatId && item.flatNumber === collection.flatNumber);
+    if (!flat) {
+      setNotice(t("The flat linked to this collection is unavailable. Refresh the Corpus Fund register and try again."));
+      setNoticeError(true);
+      return;
+    }
+    setEditingCollectionId(collection.id);
+    setEditingExpenseId(null);
+    setSelectedFlat(flat);
+    setCorpusEntryMode("collection");
+    setCorpusEntryOpen(true);
+    setReceivedDate(collection.receivedDate);
+    setCollectionAmount(decimalAmountInputValue(collection.amountPaise));
+    setCollectionRemarks(collection.remarks ?? "");
+    setPaymentMode(collection.paymentMode);
+    setNotice("");
+    setNoticeError(false);
+    setShowCorpusSettingsShortcut(false);
+  };
+
+  const openCorpusExpenseEdit = (expense: CorpusFundExpense) => {
+    setEditingCollectionId(null);
+    setEditingExpenseId(expense.id);
+    setExpenseDate(expense.expenseDate);
+    setExpenseCategory(expense.category);
+    setExpenseDescription(expense.description);
+    setExpenseAmount(decimalAmountInputValue(expense.amountPaise));
+    setExpensePaymentMode(expense.paymentMode);
+    setSelectedFlat(null);
+    setCorpusEntryMode("expense");
+    setCorpusEntryOpen(true);
+    setNotice("");
+    setNoticeError(false);
+    setShowCorpusSettingsShortcut(false);
+  };
+
+  const deleteCorpusRecord = async () => {
+    if (!deleteCorpusTarget || deletingCorpusRecord) return;
+    setDeletingCorpusRecord(true);
+    setNotice("");
+    setNoticeError(false);
+    try {
+      const response = await fetch("/api/admin/settings/corpus-fund", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: deleteCorpusTarget.kind, recordId: deleteCorpusTarget.id }),
+      });
+      let payload: { deleted?: boolean; error?: { message?: string } };
+      try {
+        payload = await response.json() as typeof payload;
+      } catch {
+        throw new Error(t("The Corpus Fund service returned an invalid response."));
+      }
+      if (!response.ok) throw new Error(payload.error?.message ?? t("The Corpus Fund record could not be deleted."));
+      if (payload.deleted !== true) throw new Error(t("The Corpus Fund service did not confirm the deletion."));
+      setDeleteCorpusTarget(null);
+      setNotice(deleteCorpusTarget.kind === "collection"
+        ? t("Corpus Fund collection deleted.")
+        : t("Corpus Fund expense deleted."));
+      setNoticeError(false);
+      setRefreshKey(current => current + 1);
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : t("The Corpus Fund record could not be deleted."));
+      setNoticeError(true);
+    } finally {
+      setDeletingCorpusRecord(false);
+    }
+  };
+
+  const closeCorpusEntry = () => {
+    if (savingCollection || savingExpense) return;
+    setCorpusEntryOpen(false);
+    setSelectedFlat(null);
+    setEditingCollectionId(null);
+    setEditingExpenseId(null);
+  };
+
+  const handleCorpusFlatClick = (flat: CorpusFundFlat) => {
+    if (!flat.flatId) return;
+    if (dueAmountForFlat(flat) > 0n && remainingForFlat(flat) === 0n) {
+      setNotice(t("This flat has already received its full Corpus Fund contribution for this month."));
+      setNoticeError(false);
+      setShowCorpusSettingsShortcut(false);
+      return;
+    }
+    if (flat.areaSqFt === null || dueAmountForFlat(flat) <= 0n) {
+      setNotice(t("Set a positive Corpus Fund rate and confirm flat areas in Settings before adding a collection."));
+      setNoticeError(true);
+      setShowCorpusSettingsShortcut(true);
+      return;
+    }
+    openCorpusCollectionDialog(flat);
+  };
+
   return (
     <div className={styles.corpusDashboard}>
       <header className={styles.corpusHeader}>
-        <div><span className={styles.corpusHeaderIcon}><ShieldCheck size={26} /></span><div>
+        <div><span className={styles.corpusHeaderIcon}><Coins size={26} /></span><div>
           <h1>{t("Corpus Fund")}</h1>
-          <p>{t("Track Corpus Fund contributions separately from maintenance.")}</p>
+          <p>{t("Track corpus fund collections, expenses and balance separately from maintenance.")}</p>
         </div></div>
         <div className={styles.corpusPeriod}>
           <label><span className={styles.srOnly}>{t("Month")}</span><select aria-label={t("Month")} value={periodMonth} onChange={event => setSelectedPeriod(`${periodYear}-${event.target.value}`)}>
@@ -496,12 +866,15 @@ function CorpusFundModule() {
         </div>
       </header>
 
-      {notice && <p className={notice.includes("could not") || notice.includes("did not confirm") ? styles.corpusDataNote : styles.inlineNotice} role="status">{notice}</p>}
+      {notice && <div className={noticeError ? styles.corpusErrorState : styles.inlineNotice} role="status">
+        <span>{notice}</span>
+        {showCorpusSettingsShortcut && <button type="button" className={styles.corpusSettingsShortcut} onClick={onOpenSettings}>{t("Open Settings")}</button>}
+      </div>}
       <div className={styles.corpusSummaryGrid} aria-label={t("Corpus Fund summary")}>
-        {metrics.map(({ label, value, icon: Icon, color, note }) => (
+        {metrics.map(({ label, value, icon: Icon, color }) => (
           <article className={`${styles.corpusSummaryCard} ${color}`} key={label}>
             <Icon size={30} aria-hidden="true" />
-            <div><span>{t(label)}</span><strong>{loading ? "…" : error ? "—" : value}</strong><small>{t(note)}</small></div>
+            <div><span>{t(label)}</span><strong>{loading ? "…" : error ? "—" : value}</strong></div>
           </article>
         ))}
       </div>
@@ -510,89 +883,414 @@ function CorpusFundModule() {
         <section className={styles.corpusPanel}>
           <div className={styles.corpusPanelHeading}><Building2 size={22} /><div>
             <h2>{t("Flat-wise Corpus Collection")}</h2>
-            <p>{t("Configured contribution rate")}: {moneyFromPaiseFixed(BigInt(ratePaisePerSqFt))} / {t("sq ft")} · {flats.length} {t("Flats")}</p>
+            <p>{t("Contribution Rate")}: {moneyFromPaiseFixed(BigInt(ratePaisePerSqFt))} / {t("sq ft")} · {t("Total Flats")}: {flats.length}</p>
           </div></div>
-          <div className={styles.corpusLegend}>
-            <span><i className={styles.corpusLegendReceived} />{t("Received")} ({loading ? "…" : receivedCount})</span>
-            <span><i className={styles.corpusLegendPending} />{t("Pending")} ({loading ? "…" : pendingFlats.length})</span>
-            <span><i className={styles.corpusLegendUnknown} />{t("Area / rate required")}</span>
+          {!loading && !error && configuredStandardFlatCount < 20 && <p className={styles.corpusCoverageWarning} role="status">
+            {t("Showing all 20 standard flats. {count} are connected to saved records; apply 20261212140000_seed_default_apartment_flats.sql to enable collections for every flat.", { count: configuredStandardFlatCount })}
+          </p>}
+          <div className={styles.corpusControls}>
+            <div className={styles.corpusFilterGroup} role="group" aria-label={t("Filter Corpus Fund flats")}>
+              {([
+                ["all", "All", flats.length],
+                ["received", "Received", receivedCount],
+                ["partial", "Partial", partialFlats.length],
+                ["pending", "Pending", pendingFlats.length],
+              ] as const).map(([filter, label, count]) => (
+                <button type="button" key={filter} aria-pressed={flatStatusFilter === filter}
+                  className={flatStatusFilter === filter ? styles.corpusFilterActive : ""}
+                  onClick={() => setFlatStatusFilter(filter)}>
+                  <i className={filter === "received" ? styles.corpusLegendReceived
+                    : filter === "partial" ? styles.corpusLegendPartial
+                      : filter === "pending" ? styles.corpusLegendPending : ""} />
+                  {t(label)} ({loading ? "…" : count})
+                </button>
+              ))}
+            </div>
+            <label className={styles.corpusFloorSelect}>
+              <span>{t("Floor View")}</span>
+              <select aria-label={t("Floor View")} value={floorFilter} onChange={event => setFloorFilter(event.target.value)}>
+                <option value="all">{t("All Floors")}</option>
+                {floors.map(floor => <option value={floor} key={floor}>{t("Floor")} {floor}</option>)}
+              </select>
+            </label>
           </div>
           {loading && <p className={styles.corpusEmptyState} role="status">{t("Loading Corpus Fund records…")}</p>}
           {error && <div className={styles.corpusErrorState} role="alert"><span>{error}</span><button type="button" onClick={() => setRefreshKey(current => current + 1)}>{t("Retry")}</button></div>}
-          {!loading && !error && <div className={styles.corpusFloorGrid}>
-            {floors.map(floor => <div className={styles.corpusFloorRow} key={floor}>
-              <span>{t("Floor")} {floor}</span>
-              <div>{flats.filter(flat => flat.floorNumber === floor).map(flat => {
-                const hasContribution = flat.contributionPaise !== null && BigInt(flat.contributionPaise) > 0n;
+          {!loading && !error && <div className={styles.corpusFloorGrid} id="corpus-flat-grid">
+            {!filteredFlats.length && <p className={styles.corpusEmptyState}>{t("No flats match this filter.")}</p>}
+            {visibleFloors.map(floor => {
+              const floorFlats = filteredFlats.filter(flat => flat.floorNumber === floor);
+              if (!floorFlats.length) return null;
+              return <div className={styles.corpusFloorRow} key={floor}>
+              <span><Building2 size={12} />{t("Floor")} {floor}</span>
+              <div>{floorFlats.map(flat => {
                 const contributionAmount = flat.contributionPaise === null ? null : BigInt(flat.contributionPaise);
-                const statusClass = flat.collection ? styles.corpusFlatReceived : hasContribution ? styles.corpusFlatPending : styles.corpusFlatUnknown;
+                const status = flatStatus(flat);
+                const statusClass = status === "received" ? styles.corpusFlatReceived
+                  : status === "partial" ? styles.corpusFlatPartial
+                    : flat.areaSqFt === null ? styles.corpusFlatUnknown : styles.corpusFlatPending;
                 const seriesDetails = getFlatSeriesDetails(flat.flatNumber);
+                const StatusIcon = status === "received" ? CheckCircle2 : status === "partial" ? Clock3 : CircleX;
+                const received = receivedAmountForFlat(flat);
+                const remaining = remainingForFlat(flat);
                 const tileContent = <>
-                  <b>{flat.flatNumber} {seriesDetails ? `· ${seriesDetails.bedroomCount}BHK` : ""}</b>
+                  <b><StatusIcon size={14} aria-hidden="true" />{flat.flatNumber}{seriesDetails ? ` · ${seriesDetails.bedroomCount}BHK` : ""}</b>
                   <small>{flat.areaSqFt ? `${flat.areaSqFt.toLocaleString("en-IN")} ${t("sq ft")}` : t("Area not set")}</small>
                   <small className={contributionAmount !== null ? styles.corpusFlatAmount : undefined}>
                     {contributionAmount !== null ? `${t("Total Amount")}: ${moneyFromPaiseFixed(contributionAmount)}` : t("Area not set")}
                   </small>
-                  {flat.collection && <small>{t("Received")}</small>}
+                  <small>{t("Received")}: {moneyFromPaiseFixed(received)}</small>
+                  {remaining > 0n && status !== "pending" && <small>{t("Balance")}: {moneyFromPaiseFixed(remaining)}</small>}
+                  {!flat.flatId && <small className={styles.corpusFlatSetupNote}>{t("Needs database setup")}</small>}
                 </>;
-                return hasContribution && !flat.collection
-                  ? <button type="button" className={`${styles.corpusFlatButton} ${statusClass}`} key={flat.flatId} onClick={() => { setSelectedFlat(flat); setReceivedDate(currentLocalDate()); setPaymentMode("upi"); }}>{tileContent}</button>
-                  : <span className={`${styles.corpusFlatButton} ${statusClass}`} key={flat.flatId}>{tileContent}</span>;
+                return flat.flatId
+                  ? <button type="button" className={`${styles.corpusFlatButton} ${statusClass}`} key={flat.flatNumber}
+                    onClick={() => handleCorpusFlatClick(flat)} aria-label={`${t("Record Corpus Fund collection for flat")} ${flat.flatNumber}`}>{tileContent}</button>
+                  : <span className={`${styles.corpusFlatButton} ${statusClass}`} key={flat.flatNumber}>{tileContent}</span>;
               })}</div>
-            </div>)}
+            </div>;
+            })}
             {!flats.length && <p className={styles.corpusEmptyState}>{t("No active flats are configured.")}</p>}
           </div>}
         </section>
 
-        <aside className={styles.corpusActionsPanel}>
-          <div className={styles.corpusProgress}>
-            <div><strong>{t("Collection Progress")}</strong><span>{loading ? "…" : `${receivedCount} / ${configuredFlats.length}`} {t("Flats")}</span></div>
-            <div className={styles.corpusProgressTrack}><span style={{ width: `${loading ? 0 : progress}%` }} /></div>
-            <small>{t("Select a pending flat to record its full calculated contribution.")}</small>
-          </div>
-          <div className={styles.corpusDetails}>
-            <div><Database size={19} /><span>{t("Rate per sq ft")}<strong>{moneyFromPaiseFixed(BigInt(ratePaisePerSqFt))} / {t("sq ft")}</strong></span></div>
-            <div><Users size={19} /><span>{t("Pending Flats")}<strong>{loading ? "…" : pendingFlats.length}</strong></span></div>
-          </div>
-          <p className={styles.corpusDataNote} role="status">{t("Contributions are stored separately and do not change maintenance bills or payments.")}</p>
+        <aside className={styles.corpusRightColumn}>
+          <section className={styles.corpusActionCard}>
+            <div className={styles.corpusPanelHeading}><Zap size={20} /><h2>{t("Quick Actions")}</h2></div>
+            <div className={styles.corpusQuickActions}>
+              <button type="button" className={styles.corpusAddButton} disabled={loading || Boolean(error)}
+                onClick={() => {
+                  if (selectableFlats[0]) {
+                    setShowCorpusSettingsShortcut(false);
+                    openCorpusCollectionDialog(selectableFlats[0]);
+                  } else if (needsCorpusSettings) {
+                    setNotice(configuredStandardFlatCount < 20
+                      ? t("Set a positive Corpus Fund rate in Settings and apply the apartment-flat seed migration to enable all 20 flats.")
+                      : t("Set a positive Corpus Fund rate and confirm flat areas in Settings before adding a collection."));
+                    setNoticeError(true);
+                    setShowCorpusSettingsShortcut(true);
+                  } else if (configuredStandardFlatCount < 20) {
+                    setNotice(t("Apply supabase/migrations/20261212140000_seed_default_apartment_flats.sql to enable collections for every flat."));
+                    setNoticeError(true);
+                    setShowCorpusSettingsShortcut(false);
+                  } else {
+                    setNotice(t("All flats have received their configured Corpus Fund contribution for this month."));
+                    setNoticeError(false);
+                    setShowCorpusSettingsShortcut(false);
+                  }
+                }}>
+                <HandCoins size={17} />{t("Add Corpus Collection")}
+              </button>
+              <button type="button" className={styles.corpusExpenseButton} onClick={openCorpusExpenseDialog}>
+                <Wrench size={17} />{t("Add Corpus Expense")}
+              </button>
+            </div>
+          </section>
+          <section className={styles.corpusActionCard}>
+            <div className={styles.corpusPanelHeading}><ChartNoAxesCombined size={20} /><h2>{t("Corpus Summary")}</h2></div>
+            <div className={styles.corpusSummaryDetails}>
+              {metrics.map(({ label, value, icon: Icon, color }) => (
+                <div className={`${styles.corpusSummaryRow} ${color}`} key={label}>
+                  <Icon size={20} aria-hidden="true" />
+                  <span>{t(label)}</span>
+                  <strong>{loading ? "…" : error ? "—" : value}</strong>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className={`${styles.corpusActionCard} ${styles.corpusProgress}`}>
+            <div className={styles.corpusPanelHeading}><Target size={20} /><h2>{t("Collection Progress")}</h2></div>
+            <div className={styles.corpusProgressLine}>
+              <strong>{loading ? "…" : `${progress.toFixed(1)}%`}</strong>
+              <span>{loading ? "…" : `(${moneyFromPaise(amountReceived)} ${t("of")} ${moneyFromPaise(totalToCollect)})`}</span>
+            </div>
+            <div className={styles.corpusProgressTrack}><span style={{ width: `${loading ? 0 : Math.min(progress, 100)}%` }} /></div>
+          </section>
         </aside>
       </div>
 
       <div className={styles.corpusLowerGrid}>
         <section className={styles.corpusPanel}>
-          <div className={styles.corpusPanelHeading}><FileText size={21} /><h2>{t("Corpus Expenses")}</h2></div>
-          <div className={styles.corpusEmptyState}>{t("Corpus expense tracking is not configured.")}</div>
-          <div className={styles.corpusTotal}><strong>{t("Total Corpus Expenses")}</strong><b>{moneyFromPaise(0n)}</b></div>
+          <div className={styles.corpusPanelHeading}><Clock3 size={21} /><h2>{t("Recent Corpus Transactions")}</h2>
+            <button type="button" className={styles.corpusViewAll} aria-expanded={showAllTransactions}
+              onClick={() => setShowAllTransactions(current => !current)}>{t(showAllTransactions ? "Show Less" : "View All")}</button>
+          </div>
+          {loading ? <p className={styles.corpusEmptyState}>{t("Loading Corpus Fund records…")}</p> : error
+            ? <p className={styles.corpusEmptyState}>{t("Transactions are unavailable.")}</p>
+            : <div className={styles.corpusTableWrap}><table className={styles.corpusTable}>
+              <thead><tr>{["Date", "Type", "Flat No.", "Details", "Amount", "Actions"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
+              <tbody>{visibleTransactions.map(transaction => {
+                const collection = transaction.type === "collection"
+                  ? collections.find(item => item.id === transaction.id)
+                  : undefined;
+                const expense = transaction.type === "expense"
+                  ? expenses.find(item => item.id === transaction.id)
+                  : undefined;
+                return <tr key={`${transaction.type}-${transaction.id}`}>
+                  <td>{waterTankerDateLabel(transaction.date)}</td>
+                  <td><span className={`${styles.corpusTransactionType} ${transaction.type === "collection" ? styles.corpusTransactionIncome : styles.corpusTransactionExpense}`}>
+                    {transaction.type === "collection" ? <CheckCircle2 size={13} aria-hidden="true" /> : <ReceiptText size={13} aria-hidden="true" />}
+                    {transaction.type === "collection" ? t("Collection") : t("Expense")}
+                  </span></td>
+                  <td>{transaction.flatNumber}</td><td>{transaction.description}</td>
+                  <td className={transaction.type === "collection" ? styles.corpusTransactionIncome : styles.corpusTransactionExpense}>
+                    {transaction.type === "collection" ? "+" : "-"}{moneyFromPaise(transaction.amount)}
+                  </td>
+                  <td><div className={styles.corpusRecordActions}>
+                    <button type="button" className={styles.corpusRecordEditButton}
+                      aria-label={`${t("Edit Corpus Fund record")} ${transaction.type === "collection" ? transaction.flatNumber : transaction.description}`}
+                      onClick={() => {
+                        if (collection) openCorpusCollectionEdit(collection);
+                        if (expense) openCorpusExpenseEdit(expense);
+                      }}><Pencil size={15} aria-hidden="true" /></button>
+                    <button type="button" className={styles.corpusRecordDeleteButton}
+                      aria-label={`${t("Delete Corpus Fund record")} ${transaction.type === "collection" ? transaction.flatNumber : transaction.description}`}
+                      onClick={() => setDeleteCorpusTarget({
+                        id: transaction.id,
+                        kind: transaction.type,
+                        description: transaction.type === "collection"
+                          ? `${t("Collection")} · ${transaction.flatNumber} · ${moneyFromPaise(transaction.amount)}`
+                          : `${t("Expense")} · ${transaction.description} · ${moneyFromPaise(transaction.amount)}`,
+                      })}><Trash2 size={15} aria-hidden="true" /></button>
+                  </div></td>
+                </tr>;
+              })}
+                {!recentTransactions.length && <tr><td colSpan={6}>{t("No Corpus Fund transactions recorded for this month.")}</td></tr>}
+              </tbody>
+            </table></div>}
         </section>
         <section className={styles.corpusPanel}>
-          <div className={styles.corpusPanelHeading}><CalendarDays size={21} /><h2>{t("Collection History")}</h2></div>
-          {loading ? <p className={styles.corpusEmptyState}>{t("Loading collection history…")}</p> : error ? <p className={styles.corpusEmptyState}>{t("Collection history is unavailable.")}</p> : <div className={styles.corpusTableWrap}><table className={styles.corpusTable}>
-            <thead><tr>{["S.No.", "Flat No.", "Received Date", "Amount", "Mode"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
-            <tbody>{collections.map((collection, index) => <tr key={collection.id}>
-              <td>{index + 1}</td><td>{collection.flatNumber}</td><td>{waterTankerDateLabel(collection.receivedDate)}</td>
-              <td>{moneyFromPaise(BigInt(collection.amountPaise))}</td><td>{t(paymentModeLabel(collection.paymentMode))}</td>
-            </tr>)}
-              {!collections.length && <tr><td colSpan={5}>{t("No Corpus Fund collections have been recorded for this month.")}</td></tr>}
-            </tbody>
-          </table></div>}
+          <div className={styles.corpusPanelHeading}><ChartPie size={21} /><h2>{t("Corpus Expense Summary")}</h2>
+            <button type="button" className={styles.corpusViewAll} aria-expanded={showAllExpenses}
+              onClick={() => setShowAllExpenses(current => !current)}>{t(showAllExpenses ? "Show Less" : "View All")}</button>
+          </div>
+          {loading ? <p className={styles.corpusEmptyState}>{t("Loading Corpus Fund records…")}</p> : error
+            ? <p className={styles.corpusEmptyState}>{t("Corpus expenses are unavailable.")}</p>
+            : <>
+              <div className={styles.corpusCategoryList}>{expenseCategoryTotals.map(({ value, label, Icon, amount }) => (
+                <div className={styles.corpusCategoryRow} key={value}>
+                  <span className={styles.corpusCategoryIcon}><Icon size={16} aria-hidden="true" /></span>
+                  <span>{t(label)}</span>
+                  <strong>{moneyFromPaiseFixed(amount)}</strong>
+                </div>
+              ))}</div>
+              {showAllExpenses && <div className={styles.corpusTableWrap}><table className={styles.corpusTable}>
+                  <thead><tr>{["Date", "Category", "Expense Details", "Amount", "Actions"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
+                  <tbody>{expenses.map(expense => (
+                    <tr key={expense.id}>
+                      <td>{waterTankerDateLabel(expense.expenseDate)}</td>
+                      <td>{t(corpusExpenseCategories.find(item => item.value === expense.category)?.label ?? "Others")}</td>
+                      <td>{expense.description}</td>
+                      <td>{moneyFromPaiseFixed(BigInt(expense.amountPaise))}</td>
+                      <td><div className={styles.corpusRecordActions}>
+                        <button type="button" className={styles.corpusRecordEditButton}
+                          aria-label={`${t("Edit Corpus Fund record")} ${expense.description}`}
+                          onClick={() => openCorpusExpenseEdit(expense)}><Pencil size={15} aria-hidden="true" /></button>
+                        <button type="button" className={styles.corpusRecordDeleteButton}
+                          aria-label={`${t("Delete Corpus Fund record")} ${expense.description}`}
+                          onClick={() => setDeleteCorpusTarget({
+                            id: expense.id,
+                            kind: "expense",
+                            description: `${t("Expense")} · ${expense.description} · ${moneyFromPaise(BigInt(expense.amountPaise))}`,
+                          })}><Trash2 size={15} aria-hidden="true" /></button>
+                      </div></td>
+                    </tr>
+                  ))}
+                    {!expenses.length && <tr><td colSpan={5}>{t("No Corpus Fund expenses recorded for this month.")}</td></tr>}
+                  </tbody>
+                </table></div>}
+            </>}
+          <div className={styles.corpusTotal}><strong>{t("Total Corpus Expenses")}</strong><b>{loading || error ? "—" : moneyFromPaiseFixed(corpusExpenseTotal)}</b></div>
         </section>
       </div>
-      {selectedFlat && <div className={styles.dialogBackdrop} role="presentation" onMouseDown={() => setSelectedFlat(null)}>
-        <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="corpus-collection-title" onMouseDown={event => event.stopPropagation()}>
-          <button type="button" className={styles.dialogClose} onClick={() => setSelectedFlat(null)} aria-label={t("Close")}>×</button>
-          <span className={styles.expenseIcon}><Coins size={20} /></span>
-          <h2 id="corpus-collection-title">{t("Record full Corpus Fund contribution")}</h2>
-          <p>{t("Flat")} {selectedFlat.flatNumber} · {selectedFlat.areaSqFt?.toLocaleString("en-IN")} {t("sq ft")}</p>
-          <strong className={styles.corpusDueAmount}>{moneyFromPaise(BigInt(selectedFlat.contributionPaise ?? "0"))}</strong>
-          <form className={styles.corpusCollectionForm} onSubmit={event => void saveFullContribution(event)}>
-            <label><span>{t("Received Date")}</span><input type="date" value={receivedDate} onChange={event => setReceivedDate(event.target.value)} required /></label>
-            <label><span>{t("Payment Method")}</span><select value={paymentMode} onChange={event => setPaymentMode(event.target.value)}>
-              <option value="upi">{t("UPI")}</option><option value="bank_transfer">{t("Bank transfer")}</option><option value="cash">{t("Cash")}</option>
-            </select></label>
-            <p>{t("Only the full calculated amount can be recorded. Partial contributions are not accepted.")}</p>
-            <div><button type="button" className={styles.secondaryButton} onClick={() => setSelectedFlat(null)} disabled={savingCollection}>{t("Cancel")}</button>
-              <button type="submit" className={styles.primaryButton} disabled={savingCollection}>{savingCollection ? t("Saving…") : t("Record Full Contribution")}</button></div>
-          </form>
+      {corpusEntryOpen && <div className={styles.corpusModalBackdrop} role="presentation" onMouseDown={closeCorpusEntry}>
+        <section className={styles.corpusModal} role="dialog" aria-modal="true" aria-labelledby="corpus-entry-title" onMouseDown={event => event.stopPropagation()}>
+          <header className={styles.corpusModalHeader}>
+            <Coins size={39} aria-hidden="true" />
+            <div><h2 id="corpus-entry-title">{t(editingCollectionId
+              ? "Edit Corpus Collection"
+              : editingExpenseId
+                ? "Edit Corpus Expense"
+                : "Add Corpus Collection / Expense")}</h2>
+              <p>{t("Record corpus fund receipt (full or partial) or an expense from corpus fund.")}</p></div>
+            <button type="button" onClick={closeCorpusEntry} aria-label={t("Close")} disabled={savingCollection || savingExpense}>×</button>
+          </header>
+          <div className={styles.corpusEntryTabs} role="tablist" aria-label={t("Corpus Fund entry type")}>
+            <button type="button" role="tab" aria-selected={corpusEntryMode === "collection"}
+              disabled={Boolean(editingExpenseId)}
+              className={corpusEntryMode === "collection" ? styles.corpusEntryTabActive : ""}
+              onClick={() => {
+                if (editingExpenseId) {
+                  setEditingExpenseId(null);
+                  setExpenseAmount("");
+                  setExpenseDescription("");
+                }
+                setCorpusEntryMode("collection");
+                if (selectableFlats[0]) openCorpusCollectionDialog(selectableFlats[0]);
+                else setSelectedFlat(null);
+              }}>
+              <HandCoins size={18} />{t("Corpus Collection")} <small>({t("Flat Contribution")})</small>
+            </button>
+            <button type="button" role="tab" aria-selected={corpusEntryMode === "expense"}
+              disabled={Boolean(editingCollectionId)}
+              className={corpusEntryMode === "expense" ? styles.corpusEntryTabActive : ""}
+              onClick={() => {
+                setEditingCollectionId(null);
+                setSelectedFlat(null);
+                setCorpusEntryMode("expense");
+              }}>
+              <Wrench size={18} />{t("Corpus Expense")} <small>({t("From Corpus Fund")})</small>
+            </button>
+          </div>
+          {corpusEntryMode === "collection" && selectedFlat && <form className={styles.corpusModalBody}
+            onInvalidCapture={() => { saveAndAddAnotherRef.current = false; }} onSubmit={event => void saveCorpusCollection(event)}>
+            <div className={styles.corpusCollectionGrid}>
+              <label className={styles.corpusModalField}><span><Building2 size={15} />{t("Flat / Unit")} *</span>
+                <select aria-label={t("Flat / Unit")} value={selectedFlat.flatId ?? ""} onChange={event => {
+                  const flat = collectionFlatOptions.find(item => item.flatId === event.target.value);
+                  if (flat) {
+                    if (editingCollectionId) setSelectedFlat(flat);
+                    else openCorpusCollectionDialog(flat);
+                  }
+                }} required>
+                  {collectionFlatOptions.map(flat => {
+                    const series = getFlatSeriesDetails(flat.flatNumber);
+                    return <option value={flat.flatId ?? ""} key={flat.flatNumber}>
+                      {flat.flatNumber}{series ? ` – ${series.bedroomCount}BHK` : ""}
+                    </option>;
+                  })}
+                </select>
+              </label>
+              <label className={styles.corpusModalField}><span><Layers size={15} />{t("Area (Sq Ft)")} *</span>
+                <input value={selectedFlat.areaSqFt?.toLocaleString("en-IN") ?? ""} readOnly aria-label={t("Area (Sq Ft)")} />
+              </label>
+              <label className={styles.corpusModalField}><span><Coins size={15} />{t("Corpus Amount (₹)")} *</span>
+                <input className={styles.corpusFixedAmount} value={moneyFromPaise(dueAmountForFlat(selectedFlat))} readOnly aria-label={t("Corpus Amount (₹)")} />
+              </label>
+              <label className={styles.corpusModalField}><span><HandCoins size={15} />{t("Payment Received (₹)")} *</span>
+                <input type="number" min="0.01" step="0.01" inputMode="decimal"
+                  max={`${collectionRemaining / 100n}.${String(collectionRemaining % 100n).padStart(2, "0")}`}
+                  value={collectionAmount} onChange={event => setCollectionAmount(event.target.value)} required aria-label={t("Payment Received (₹)")} />
+              </label>
+              <label className={styles.corpusModalField}><span><CalendarDays size={15} />{t("Transaction Date")} *</span>
+                <input type="date" value={receivedDate} onChange={event => setReceivedDate(event.target.value)} required aria-label={t("Transaction Date")} />
+              </label>
+            </div>
+            <div className={styles.corpusCollectionStatus}>
+              <span><span><CheckCircle2 size={18} />{t("Total Received")}</span><b>{moneyFromPaise(collectionPreviewReceived)}</b></span>
+              <span><span><Hourglass size={18} />{t("Balance Pending")}</span><b>{moneyFromPaise(collectionPreviewBalance)}</b></span>
+              <span><span><Target size={18} />{t("Completion")}</span><b>{collectionPreviewProgress.toFixed(1)}%</b>
+                <i><i style={{ width: `${collectionPreviewProgress}%` }} /></i></span>
+            </div>
+            <div className={styles.corpusCollectionGrid}>
+              <label className={styles.corpusModalField}><span><CreditCard size={15} />{t("Payment Method")} *</span>
+                <select value={paymentMode} onChange={event => setPaymentMode(event.target.value)} aria-label={t("Payment Method")}>
+                  <option value="bank_transfer">{t("Bank transfer")}</option><option value="upi">{t("UPI")}</option><option value="cash">{t("Cash")}</option>
+                </select>
+              </label>
+              <label className={`${styles.corpusModalField} ${styles.corpusModalWide}`}><span><MessageSquare size={15} />{t("Remarks (optional)")}</span>
+                <input maxLength={500} value={collectionRemarks} onChange={event => setCollectionRemarks(event.target.value)}
+                  placeholder={t("e.g. First installment")} aria-label={t("Remarks (optional)")} />
+              </label>
+            </div>
+            {noticeError && notice && <p className={styles.corpusModalError} role="alert">{notice}</p>}
+            <footer className={styles.corpusModalActions}>
+              <button type="button" className={styles.corpusCancelButton} onClick={closeCorpusEntry} disabled={savingCollection}>
+                <CircleX size={16} />{t("Cancel")}
+              </button>
+              <div className={styles.corpusModalSaveActions}>
+                {!editingCollectionId && <button type="submit" className={styles.corpusContinueButton} disabled={savingCollection}
+                  onClick={() => { saveAndAddAnotherRef.current = true; }}>
+                  <Plus size={16} />{savingCollection ? t("Saving…") : t("Save & Add Another")}
+                </button>}
+                <button type="submit" className={styles.corpusSaveButton} disabled={savingCollection}
+                  onClick={() => { saveAndAddAnotherRef.current = false; }}>
+                  <CheckCircle2 size={17} />{savingCollection ? t("Saving…") : t(editingCollectionId ? "Save Changes" : "Save & Close")}
+                </button>
+              </div>
+            </footer>
+          </form>}
+          {corpusEntryMode === "collection" && !selectedFlat && <div className={styles.corpusNoFlatMessage} role="status">
+            <p>{needsCorpusSettings
+              ? configuredStandardFlatCount < 20
+                ? t("Set a positive Corpus Fund rate in Settings and apply the apartment-flat seed migration to enable all 20 flats.")
+                : t("Set a positive Corpus Fund rate and confirm flat areas in Settings before adding a collection.")
+              : configuredStandardFlatCount < 20
+                ? t("Apply supabase/migrations/20261212140000_seed_default_apartment_flats.sql to enable collections for every flat.")
+                : t("All flats have received their configured Corpus Fund contribution for this month.")}</p>
+            {needsCorpusSettings && <button type="button" className={styles.corpusSettingsShortcut} onClick={onOpenSettings}>{t("Open Settings")}</button>}
+          </div>}
+          {corpusEntryMode === "expense" && <form className={styles.corpusModalBody}
+            onInvalidCapture={() => { saveAndAddAnotherRef.current = false; }} onSubmit={event => void saveCorpusExpense(event)}>
+            <div className={styles.corpusCollectionGrid}>
+              <label className={styles.corpusModalField}><span><Building2 size={15} />{t("Expense Category")} *</span>
+                <select value={expenseCategory} onChange={event => setExpenseCategory(event.target.value as CorpusFundExpense["category"])} aria-label={t("Expense Category")}>
+                  {corpusExpenseCategories.map(category => <option value={category.value} key={category.value}>{t(category.label)}</option>)}
+                </select>
+              </label>
+              <label className={`${styles.corpusModalField} ${styles.corpusModalWide}`}><span><FileText size={15} />{t("Description / Work Details")} *</span>
+                <input type="text" maxLength={200} value={expenseDescription}
+                  onChange={event => setExpenseDescription(event.target.value)} required aria-label={t("Description / Work Details")} />
+              </label>
+              <label className={styles.corpusModalField}><span><Coins size={15} />{t("Amount (₹)")} *</span>
+                <input type="number" min="0.01" step="0.01" inputMode="decimal" value={expenseAmount}
+                  onChange={event => setExpenseAmount(event.target.value)} required aria-label={t("Amount (₹)")} />
+              </label>
+              <label className={styles.corpusModalField}><span><CalendarDays size={15} />{t("Expense Date")} *</span>
+                <input type="date" value={expenseDate} onChange={event => setExpenseDate(event.target.value)} required aria-label={t("Expense Date")} />
+              </label>
+              <label className={styles.corpusModalField}><span><CreditCard size={15} />{t("Payment Method")} *</span>
+                <select value={expensePaymentMode} onChange={event => setExpensePaymentMode(event.target.value)} aria-label={t("Payment Method")}>
+                  <option value="bank_transfer">{t("Bank transfer")}</option><option value="upi">{t("UPI")}</option><option value="cash">{t("Cash")}</option>
+                </select>
+              </label>
+            </div>
+            <div className={styles.corpusPaymentNote}><Landmark size={17} />{t("This expense will be deducted from the available Corpus Fund balance.")}</div>
+            {noticeError && notice && <p className={styles.corpusModalError} role="alert">{notice}</p>}
+            <footer className={styles.corpusModalActions}>
+              <button type="button" className={styles.corpusCancelButton} onClick={closeCorpusEntry} disabled={savingExpense}>
+                <CircleX size={16} />{t("Cancel")}
+              </button>
+              <div className={styles.corpusModalSaveActions}>
+                {!editingExpenseId && <button type="submit" className={styles.corpusContinueButton} disabled={savingExpense}
+                  onClick={() => { saveAndAddAnotherRef.current = true; }}>
+                  <Plus size={16} />{savingExpense ? t("Saving…") : t("Save & Add Another")}
+                </button>}
+                <button type="submit" className={styles.corpusSaveButton} disabled={savingExpense}
+                  onClick={() => { saveAndAddAnotherRef.current = false; }}>
+                  <CheckCircle2 size={17} />{savingExpense ? t("Saving…") : t(editingExpenseId ? "Save Changes" : "Save & Close")}
+                </button>
+              </div>
+            </footer>
+          </form>}
+        </section>
+      </div>}
+      {deleteCorpusTarget && <div className={styles.corpusModalBackdrop} role="presentation"
+        onMouseDown={event => {
+          if (event.target === event.currentTarget && !deletingCorpusRecord) setDeleteCorpusTarget(null);
+        }}>
+        <section className={`${styles.corpusModal} ${styles.corpusDeleteModal}`} role="dialog" aria-modal="true"
+          aria-labelledby="corpus-delete-title" onMouseDown={event => event.stopPropagation()}>
+          <header className={styles.corpusModalHeader}>
+            <Trash2 size={34} aria-hidden="true" />
+            <div><h2 id="corpus-delete-title">{t("Delete Corpus Fund record?")}</h2>
+              <p>{t("This record will be permanently removed from the Corpus Fund register.")}</p></div>
+            <button type="button" onClick={() => setDeleteCorpusTarget(null)} aria-label={t("Close")} disabled={deletingCorpusRecord}>×</button>
+          </header>
+          <div className={styles.corpusDeleteBody}>
+            <strong>{deleteCorpusTarget.description}</strong>
+            {noticeError && notice && <p className={styles.corpusModalError} role="alert">{notice}</p>}
+            <footer className={styles.corpusModalActions}>
+              <button type="button" className={styles.corpusCancelButton}
+                onClick={() => setDeleteCorpusTarget(null)} disabled={deletingCorpusRecord}>
+                <CircleX size={16} />{t("Cancel")}
+              </button>
+              <button type="button" className={styles.corpusDeleteConfirmButton}
+                onClick={() => void deleteCorpusRecord()} disabled={deletingCorpusRecord}>
+                <Trash2 size={16} />{deletingCorpusRecord ? t("Deleting…") : t("Delete Record")}
+              </button>
+            </footer>
+          </div>
         </section>
       </div>}
     </div>
@@ -1676,42 +2374,57 @@ function ExpenseWorkspace({
       expenseItems: typeof expenseItems;
       previewOnly: boolean;
 }) {
-      const { t } = useLanguage();
-      const [activeSection, setActiveSection] = useState<"expenses" | "staff" | "amc">(() =>
+      const [activeSection, setActiveSection] = useState<ExpenseSection>(() =>
         initialAction === "salary" ? "staff" : initialAction === "amc" ? "amc" : "expenses",
       );
-      const tabs = [
-        { id: "expenses", label: "All Expenses", icon: ReceiptText },
-        { id: "staff", label: "Staff Payments", icon: Users },
-        { id: "amc", label: "AMC & Services", icon: FileCheck2 },
-      ] as const;
       return (
-        <>
-          <div className={styles.expenseSectionTabs} role="tablist" aria-label={t("Expenses module sections")}>
-            {tabs.map(({ id, label, icon: Icon }) => (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeSection === id}
-                aria-controls="expense-module-panel"
-                id={`expense-tab-${id}`}
-                className={activeSection === id ? styles.expenseSectionTabActive : ""}
-                key={id}
-                onClick={() => setActiveSection(id)}
-              >
-                <Icon size={16} aria-hidden="true" />{t(label)}
-              </button>
-            ))}
-          </div>
-          <section id="expense-module-panel" role="tabpanel" aria-labelledby={`expense-tab-${activeSection}`}>
-            {activeSection === "expenses"
-              ? <ExpenseModule initialAction={initialAction} amcItems={contracts} expenseItems={rows} previewOnly={previewOnly} />
+        <div className={styles.expenseWorkspace}>
+          {(activeSection === "staff" || activeSection === "amc") && <ExpenseSectionTabs activeSection={activeSection} onSelect={setActiveSection} />}
+          <section className={styles.expenseModulePanel} id="expense-module-panel" role="tabpanel" aria-labelledby={`expense-tab-${activeSection}`}>
+            {activeSection === "expenses" || activeSection === "utilities" || activeSection === "other"
+              ? <ExpenseModule initialAction={initialAction} amcItems={contracts} expenseItems={rows} previewOnly={previewOnly}
+                sectionFilter={activeSection} onSectionChange={setActiveSection} />
               : activeSection === "staff"
                 ? <StaffModule initialAction={initialAction === "salary" ? initialAction : null} payments={staffPayments} />
                 : <AmcModule initialAction={initialAction === "amc" ? initialAction : null} items={contracts} />}
           </section>
-        </>
+        </div>
       );
+}
+
+type ExpenseSection = "expenses" | "staff" | "amc" | "utilities" | "other";
+const expenseSectionTabs = [
+  { id: "expenses", label: "All Expenses", icon: ReceiptText },
+  { id: "staff", label: "Staff Payments", icon: Users },
+  { id: "amc", label: "AMC & Services", icon: Wrench },
+  { id: "utilities", label: "Utility Bills", icon: Zap },
+  { id: "other", label: "Other Expenses", icon: MoreHorizontal },
+] as const;
+
+function ExpenseSectionTabs({
+  activeSection,
+  onSelect,
+}: {
+  activeSection: ExpenseSection;
+  onSelect: (section: ExpenseSection) => void;
+}) {
+  const { t } = useLanguage();
+  return <div className={styles.expenseSectionTabs} role="tablist" aria-label={t("Expenses module sections")}>
+    {expenseSectionTabs.map(({ id, label, icon: Icon }) => (
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeSection === id}
+        aria-controls="expense-module-panel"
+        id={`expense-tab-${id}`}
+        className={activeSection === id ? styles.expenseSectionTabActive : ""}
+        key={id}
+        onClick={() => onSelect(id)}
+      >
+        <Icon size={16} aria-hidden="true" />{t(label)}
+      </button>
+    ))}
+  </div>;
 }
 
 function ExpenseModule({
@@ -1719,11 +2432,15 @@ function ExpenseModule({
   amcItems: contracts,
   expenseItems: initialRows,
   previewOnly,
+  sectionFilter,
+  onSectionChange,
 }: {
   initialAction: string | null;
   amcItems: typeof amcItems;
   expenseItems: typeof expenseItems;
   previewOnly: boolean;
+  sectionFilter: ExpenseSection;
+  onSectionChange: (section: ExpenseSection) => void;
 }) {
   const { t } = useLanguage();
   const [rows, setRows] = useState(initialRows);
@@ -1946,10 +2663,16 @@ function ExpenseModule({
   }
 
   const monthExpenses = rows.filter(item => item.dateIso.startsWith(selectedMonth));
-  const visibleExpenses = monthExpenses.filter(item =>
+  const sectionExpenses = sectionFilter === "utilities"
+    ? monthExpenses.filter(item => item.categoryCode === "water_tanker" || item.categoryCode === "electricity")
+    : sectionFilter === "other"
+      ? monthExpenses.filter(item => item.categoryCode === "repairs" || item.categoryCode === "other")
+      : monthExpenses;
+  const visibleExpenses = sectionExpenses.filter(item =>
     `${item.category} ${item.description}`.toLowerCase().includes(search.trim().toLowerCase()),
   );
   const monthTotalPaise = monthExpenses.reduce((total, item) => total + item.amountPaise, 0n);
+  const sectionTotalPaise = sectionExpenses.reduce((total, item) => total + item.amountPaise, 0n);
   const staffTotalPaise = monthExpenses
     .filter(item => item.categoryCode === "staff_salary" || item.categoryCode === "festival_mamulu")
     .reduce((total, item) => total + item.amountPaise, 0n);
@@ -1963,6 +2686,10 @@ function ExpenseModule({
     <>
       {!showExpenseForm ? <ExpenseDashboard
         expenses={visibleExpenses}
+        categoryExpenses={monthExpenses}
+        selectedSection={sectionFilter}
+        registerTotal={sectionTotalPaise}
+        onSectionChange={onSectionChange}
         month={selectedMonth}
         onMonthChange={setSelectedMonth}
         search={search}
@@ -2154,6 +2881,10 @@ function ExpenseModule({
 
 function ExpenseDashboard({
   expenses,
+  categoryExpenses,
+  selectedSection,
+  registerTotal,
+  onSectionChange,
   month,
   onMonthChange,
   search,
@@ -2170,6 +2901,10 @@ function ExpenseDashboard({
   onDelete,
 }: {
   expenses: ExpenseItem[];
+  categoryExpenses: ExpenseItem[];
+  selectedSection: ExpenseSection;
+  registerTotal: bigint;
+  onSectionChange: (section: ExpenseSection) => void;
   month: string;
   onMonthChange: (month: string) => void;
   search: string;
@@ -2189,12 +2924,11 @@ function ExpenseDashboard({
   const quickCategories = [
     { label: "Water Tanker", category: "Water Tanker", icon: Droplet, tone: styles.expenseQuickBlue },
     { label: "Watchman Salary", category: "Staff Salary", icon: Users, tone: styles.expenseQuickPurple },
-    { label: "Festival Mamulu", category: "Festival Mamulu", icon: Gift, tone: styles.expenseQuickRed },
     { label: "Electricity", category: "Electricity", icon: Zap, tone: styles.expenseQuickGold },
     { label: "AMC / Service", category: "AMC Payment", icon: Wrench, tone: styles.expenseQuickGreen },
-    { label: "Repair & Maintenance", category: "Repairs", icon: Hammer, tone: styles.expenseQuickGold },
     { label: "Housekeeping", category: "Other", icon: Sparkles, tone: styles.expenseQuickGold },
     { label: "Building Works", category: "Other", icon: Building2, tone: styles.expenseQuickSlate },
+    { label: "Festival / Events", category: "Festival Mamulu", icon: Gift, tone: styles.expenseQuickRed },
     { label: "Other Expense", category: "Other", icon: MoreHorizontal, tone: styles.expenseQuickSlate },
   ];
 
@@ -2213,54 +2947,74 @@ function ExpenseDashboard({
   const displayDate = (date: string | null) => date
     ? new Date(`${date}T00:00:00`).toLocaleDateString("en-GB")
     : "—";
+  const [selectedYear = "", selectedMonth = ""] = month.split("-");
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: Math.max(1, currentYear - 2022) }, (_, index) => String(2023 + index));
+  if (selectedYear && !years.includes(selectedYear)) years.unshift(selectedYear);
+  const categoryAmounts = { amc: 0n, staff: 0n, utilities: 0n, maintenance: 0n, others: 0n };
+  for (const expense of categoryExpenses) {
+    if (expense.categoryCode === "amc") categoryAmounts.amc += expense.amountPaise;
+    else if (expense.categoryCode === "staff_salary" || expense.categoryCode === "festival_mamulu") categoryAmounts.staff += expense.amountPaise;
+    else if (expense.categoryCode === "water_tanker" || expense.categoryCode === "electricity") categoryAmounts.utilities += expense.amountPaise;
+    else if (expense.categoryCode === "repairs") categoryAmounts.maintenance += expense.amountPaise;
+    else categoryAmounts.others += expense.amountPaise;
+  }
+  const categories = [
+    { label: "AMC & Services", amount: categoryAmounts.amc, color: "#168bfa" },
+    { label: "Staff Payments", amount: categoryAmounts.staff, color: "#21bc32" },
+    { label: "Utility Bills", amount: categoryAmounts.utilities, color: "#ffb800" },
+    { label: "Maintenance", amount: categoryAmounts.maintenance, color: "#a92cf4" },
+    { label: "Others", amount: categoryAmounts.others, color: "#a8b3bf" },
+  ];
+  const groupedOtherTotal = categoryAmounts.maintenance + categoryAmounts.others;
+  let chartPosition = 0;
+  const chartStops = categories.map((category, index) => {
+    const start = chartPosition / 100;
+    chartPosition += monthlyTotal > 0n ? Number(category.amount * 10000n / monthlyTotal) : 0;
+    const end = index === categories.length - 1 ? 100 : chartPosition / 100;
+    return `${category.color} ${start}% ${end}%`;
+  });
+  const categoryChartStyle = {
+    background: monthlyTotal > 0n
+      ? `conic-gradient(${chartStops.join(", ")})`
+      : "conic-gradient(#e7edf0 0% 100%)",
+  };
 
   return <div className={styles.expenseDashboard}>
     <header className={styles.expenseDashHeading}>
-      <div><h1>{t("Expenses & Bills")}</h1><p>{t("Manage apartment expenses, bills, staff payments and services.")}</p></div>
+      <span className={styles.expenseDashIcon}><FileText size={34} aria-hidden="true" /></span>
+      <div><h1>{t("Expenses & Bills")}</h1><p>{t("Track all expenses, staff payments and AMC in one place.")}</p></div>
+      <div className={styles.expenseDashPeriod}>
+        <label><CalendarDays size={16} /><select aria-label={t("Select Month")} value={selectedMonth}
+          onChange={event => onMonthChange(`${selectedYear}-${event.target.value}`)}>
+          {maintenanceMonthNames.map((name, index) => <option value={String(index + 1).padStart(2, "0")} key={name}>{t(name)}</option>)}
+        </select></label>
+        <label><select aria-label={t("Select Year")} value={selectedYear}
+          onChange={event => onMonthChange(`${event.target.value}-${selectedMonth}`)}>
+          {years.map(year => <option value={year} key={year}>{year}</option>)}
+        </select></label>
+      </div>
     </header>
+    <ExpenseSectionTabs activeSection={selectedSection} onSelect={onSectionChange} />
     <div className={styles.expenseSummaryGrid}>
       {[
-        { label: "Monthly Expenses", note: "All categories", amount: monthlyTotal, icon: Database, style: styles.expenseSummaryMonthly },
-        { label: "Staff Payments", note: "Salary / Mamulu", amount: staffTotal, icon: Users, style: styles.expenseSummaryStaff },
-        { label: "AMC & Services", note: "Contracts / Renewals", amount: amcTotal, icon: Layers, style: styles.expenseSummaryAmc },
-      ].map(({ label, note, amount, icon: Icon, style }) => (
+        { label: "Total Expenses", amount: monthlyTotal, icon: Layers, style: styles.expenseSummaryMonthly },
+        { label: "Staff Payments", amount: staffTotal, icon: Users, style: styles.expenseSummaryStaff },
+        { label: "Utility Bills", amount: categoryAmounts.utilities, icon: Zap, style: styles.expenseSummaryUtilities },
+        { label: "AMC & Services", amount: amcTotal, icon: Wrench, style: styles.expenseSummaryAmc },
+        { label: "Other Expenses", amount: groupedOtherTotal, icon: Coins, style: styles.expenseSummaryOther },
+      ].map(({ label, amount, icon: Icon, style }) => (
         <article className={`${styles.expenseSummaryCard} ${style}`} key={label}>
           <Icon size={26} aria-hidden="true" />
-          <div><span>{t(label)} <small>({t(note)})</small></span><strong>{loading ? "…" : moneyFromPaise(amount)}</strong></div>
+          <div><span>{t(label)}</span><strong>{loading ? "…" : moneyFromPaise(amount)}</strong></div>
         </article>
       ))}
     </div>
 
     <div className={styles.expenseDashboardToolbar}>
-      <label><CalendarDays size={16} /><input type="month" aria-label={t("Select Month")} value={month} onChange={event => onMonthChange(event.target.value)} /></label>
-      <label><Search size={16} /><input type="search" aria-label={t("Search expense")} placeholder={t("Search expense…")} value={search} onChange={event => onSearchChange(event.target.value)} /></label>
+      <label className={styles.expenseDashboardSearch}><Search size={16} /><input type="search" aria-label={t("Search expense")} placeholder={t("Search expense…")} value={search} onChange={event => onSearchChange(event.target.value)} /></label>
       <button type="button" className={styles.primaryButton} onClick={onAdd}><Plus size={17} />{t("Add Expense")}</button>
     </div>
-
-    <section className={`${styles.card} ${styles.expenseRegisterPanel}`}>
-      <div className={styles.cardHeading}><div><h2>{t("Expense Register")}</h2></div></div>
-      <div className={styles.expenseRegisterTableWrap}>
-        <table className={styles.expenseRegisterTable}>
-          <thead><tr>{["S.No.", "Expense Name", "Date", "Amount (₹)", "Category", "Bill", "Action"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
-          <tbody>
-            {expenses.map((item, index) => <tr key={item.id}>
-              <td>{index + 1}</td>
-              <td>{t(item.description)}</td>
-              <td>{item.date}</td>
-              <td>{moneyFromPaise(item.amountPaise)}</td>
-              <td>{categoryBadge(item)}</td>
-              <td>{t(item.document)}</td>
-              <td><span className={styles.expenseActionButtons}>
-                {item.canEdit && <button type="button" className={styles.maintenanceDeleteButton} aria-label={t("Edit expense {category}", { category: t(item.category) })} title={t("Edit expense")} onClick={() => onEdit(item)}><Pencil size={14} /></button>}
-                {item.canDelete && <button type="button" className={styles.maintenanceDeleteButton} aria-label={t("Delete expense {category}", { category: t(item.category) })} title={t("Delete expense")} onClick={() => onDelete(item)}><Trash2 size={14} /></button>}
-              </span></td>
-            </tr>)}
-            {!expenses.length && <tr><td className={styles.expenseTableEmpty} colSpan={7}>{loading ? t("Loading saved expenses…") : t("No expense records have been saved for this month.")}</td></tr>}
-            <tr className={styles.expenseTotalRow}><td colSpan={3}>{t("Total Expenses (Selected Month)")}</td><td colSpan={4}>{loading ? "…" : moneyFromPaise(monthlyTotal)}</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
 
     <div className={styles.expenseDashboardBottom}>
       <section className={`${styles.card} ${styles.expenseQuickAdd}`}>
@@ -2278,6 +3032,71 @@ function ExpenseDashboard({
         <div className={styles.expenseSummaryLine}><span>{t("Last Expense Date")}</span><strong>{displayDate(latestExpenseDate)}</strong></div>
       </section>
     </div>
+
+    <section className={`${styles.card} ${styles.expenseCategoryBreakdown}`} aria-labelledby="expense-category-heading">
+      <div className={styles.cardHeading}><div><h2 id="expense-category-heading">{t("Expense by Category")}</h2></div></div>
+      <div className={styles.expenseCategoryChart}>
+        <div className={styles.expenseDonut} style={categoryChartStyle} role="img" aria-label={`${t("Expense by Category")}: ${moneyFromPaise(monthlyTotal)}`}>
+          <div><strong>{loading ? "…" : moneyFromPaise(monthlyTotal)}</strong><span>{t("Total")}</span></div>
+        </div>
+        <ul className={styles.expenseCategoryLegend}>
+          {categories.map(category => {
+            const percentage = monthlyTotal > 0n
+              ? Number((category.amount * 100n + monthlyTotal / 2n) / monthlyTotal)
+              : 0;
+            return <li key={category.label}>
+              <i style={{ backgroundColor: category.color }} />
+              <span>{t(category.label)}</span>
+              <small>{percentage}%</small>
+              <strong>{moneyFromPaise(category.amount)}</strong>
+            </li>;
+          })}
+        </ul>
+      </div>
+    </section>
+
+    <section className={`${styles.card} ${styles.expenseRegisterPanel}`}>
+      <div className={`${styles.cardHeading} ${styles.expenseRegisterHeading}`}>
+        <div><h2>{t("Expense Register")} <small>({new Date(`${month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" })})</small></h2></div>
+      </div>
+      <div className={styles.expenseRegisterTableWrap}>
+        <table className={styles.expenseRegisterTable}>
+          <thead><tr>{["S.No.", "Date", "Expense Name", "Category", "Amount (₹)", "Bill", "Action"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
+          <tbody>
+            {expenses.map((item, index) => <tr key={item.id}>
+              <td>{index + 1}</td>
+              <td className={styles.expenseDateColumn}>{item.date}</td>
+              <td>{t(item.description)}</td>
+              <td>{categoryBadge(item)}</td>
+              <td>{moneyFromPaise(item.amountPaise)}</td>
+              <td className={styles.expenseBillColumn}>{t(item.document)}</td>
+              <td className={styles.expenseActionColumn}><span className={styles.expenseActionButtons}>
+                {item.canEdit && <button type="button" className={styles.maintenanceDeleteButton} aria-label={t("Edit expense {category}", { category: t(item.category) })} title={t("Edit expense")} onClick={() => onEdit(item)}><Pencil size={14} /></button>}
+                {item.canDelete && <button type="button" className={styles.maintenanceDeleteButton} aria-label={t("Delete expense {category}", { category: t(item.category) })} title={t("Delete expense")} onClick={() => onDelete(item)}><Trash2 size={14} /></button>}
+              </span></td>
+            </tr>)}
+            {!expenses.length && <tr><td className={styles.expenseTableEmpty} colSpan={7}>{loading ? t("Loading saved expenses…") : t("No expense records have been saved for this month.")}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div className={styles.expenseMobileRecords}>
+        {expenses.map(item => <article key={item.id} className={styles.expenseMobileRecord}>
+          <div className={styles.expenseMobileRecordHeading}><strong>{t(item.description)}</strong><b>{moneyFromPaise(item.amountPaise)}</b></div>
+          <div className={styles.expenseMobileRecordMeta}>{categoryBadge(item)}<span>{item.date}</span></div>
+          <div className={styles.expenseMobileRecordFooter}><span>{t(item.document)}</span><span className={styles.expenseActionButtons}>
+            {item.canEdit && <button type="button" className={styles.maintenanceDeleteButton} aria-label={t("Edit expense {category}", { category: t(item.category) })} title={t("Edit expense")} onClick={() => onEdit(item)}><Pencil size={14} /></button>}
+            {item.canDelete && <button type="button" className={styles.maintenanceDeleteButton} aria-label={t("Delete expense {category}", { category: t(item.category) })} title={t("Delete expense")} onClick={() => onDelete(item)}><Trash2 size={14} /></button>}
+          </span></div>
+        </article>)}
+        {!expenses.length && <p className={styles.expenseTableEmpty}>{loading ? t("Loading saved expenses…") : t("No expense records have been saved for this month.")}</p>}
+      </div>
+      <div className={styles.expenseRegisterFooter}>
+        <button type="button" onClick={() => { onSearchChange(""); onSectionChange("expenses"); }}>{t("View All Expenses")}<ArrowRight size={17} /></button>
+        <i aria-hidden="true" />
+        <strong>{t("Total")}: {loading ? "…" : moneyFromPaise(registerTotal)}</strong>
+      </div>
+    </section>
+
   </div>;
 }
 

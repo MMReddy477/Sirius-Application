@@ -12,3 +12,18 @@ export function getFlatSeriesDetails(flatNumber: string) {
 export const apartmentFlats = [5, 4, 3, 2, 1].flatMap(floor =>
   [1, 2, 3, 4].map(number => ({ number: `${floor}0${number}`, floor })),
 );
+
+export function missingStandardApartmentFlats(existingFlatNumbers: Iterable<string>) {
+  const existing = new Set(existingFlatNumbers);
+  return apartmentFlats
+    .filter(flat => !existing.has(flat.number))
+    .map(flat => {
+      const details = getFlatSeriesDetails(flat.number);
+      if (!details) throw new Error(`No default area is configured for flat ${flat.number}.`);
+      return {
+        flatNumber: flat.number,
+        floorNumber: flat.floor,
+        areaSqFt: details.defaultAreaSqFt,
+      };
+    });
+}

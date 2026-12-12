@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createAuthenticatedSupabaseBrowserClient } from "@/src/lib/supabase/browser";
+import { getSupabasePublicConfig } from "@/src/lib/supabase/config";
 
 export type MaintenancePayment = {
   id: string;
@@ -143,7 +145,7 @@ async function errorFromResponse(response: Response) {
   };
 }
 
-export function useMaintenanceRegister(month: string, enabled: boolean) {
+export function useMaintenanceRegister(month: string, enabled: boolean, initializeWhenDisabled = false) {
   const [records, setRecords] = useState<MaintenanceFlatRecord[]>([]);
   const [apartmentName, setApartmentName] = useState("");
   const [userId, setUserId] = useState("");
@@ -151,12 +153,21 @@ export function useMaintenanceRegister(month: string, enabled: boolean) {
   const [loading, setLoading] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [error, setError] = useState<RegisterError>(null);
+  const supabaseBrowserClient = useRef<ReturnType<typeof createAuthenticatedSupabaseBrowserClient> | null>(null);
+  const shouldLoad = enabled || initializeWhenDisabled && !initialized;
 
   const refresh = useCallback(async () => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
     setLoading(true);
     setError(null);
     try {
+      if (getSupabasePublicConfig()) {
+        if (!supabaseBrowserClient.current) {
+          supabaseBrowserClient.current = createAuthenticatedSupabaseBrowserClient();
+        }
+        const { error: sessionError } = await supabaseBrowserClient.current.auth.getSession();
+        if (sessionError) console.error("Admin session refresh check failed before loading records.", sessionError.message);
+      }
       const response = await fetch(`/api/admin/maintenance?month=${encodeURIComponent(month)}`, { cache: "no-store" });
       if (!response.ok) throw await errorFromResponse(response);
       const body = await response.json() as RegisterResponse;
@@ -182,7 +193,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean) {
   }, [month]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!shouldLoad) return;
     let refreshTimer: number | undefined;
     const refreshIfVisible = () => {
       if (document.visibilityState !== "visible") return;
@@ -197,7 +208,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean) {
       document.removeEventListener("visibilitychange", refreshIfVisible);
       if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
     };
-  }, [enabled, refresh]);
+  }, [shouldLoad, refresh]);
 
   const savePayment = useCallback(async (payment: PaymentInput) => {
     const form = new FormData();

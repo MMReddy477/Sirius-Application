@@ -381,7 +381,8 @@ test("admin preview uses approved-only empty states and navigates to modules", a
   await expect(page.getByLabel("Reporting period")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Expenses & Bills", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /^Expenses & Bills/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Expenses & Bills", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add Expense", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Add New Expense (with Bill)" })).toBeVisible();
   await expect(page.getByLabel("Tanker supplier")).toBeVisible();
   await page.getByLabel("Expense category").selectOption("Staff Salary");
@@ -440,12 +441,52 @@ test("admin workspace keeps mobile navigation and flat cards usable", async ({ p
   await mockMaintenanceApi(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin");
-  await expect(page.getByRole("navigation", { name: "Mobile admin navigation" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Mobile admin navigation" }).getByRole("button", { name: "Payments" }).click();
+  const mobileNavigation = page.getByRole("navigation", { name: "Mobile admin navigation" });
+  await expect(mobileNavigation).toBeVisible();
+  await expect(mobileNavigation.getByRole("button")).toHaveCount(5);
+  await expect(mobileNavigation.getByRole("button", { name: "Expenses" })).toBeVisible();
+  await mobileNavigation.getByRole("button", { name: "More" }).click();
+  await page.getByRole("navigation", { name: "Admin navigation" }).getByRole("button", { name: "Maintenance" }).click();
   await page.getByRole("button", { name: /Flat 101: Unpaid/ }).click();
   await expect(page.getByRole("dialog").getByLabel("Resident Name")).toHaveValue("Fixture Resident");
   await expect(page.getByRole("dialog").getByLabel("Amount", { exact: true })).toHaveValue("₹2,000");
   await expect(page.getByRole("dialog").getByRole("button", { name: "Save Payment" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("expenses dashboard adapts across desktop, tablet, and mobile layouts", async ({ page }) => {
+  await mockMaintenanceApi(page);
+  await page.route("**/api/admin/expenses", route => route.fulfill({
+    json: {
+      expenses: [
+        { id: "expense-amc", category: "amc", expenseDate: "2026-12-12", amountPaise: "250000", description: "Lift AMC", billAvailable: true, billNumber: "AMC-12", canEdit: true, canDelete: true },
+        { id: "expense-staff", category: "staff_salary", expenseDate: "2026-12-10", amountPaise: "350000", description: "Watchman Salary", billAvailable: false, billNumber: null, canEdit: true, canDelete: true },
+        { id: "expense-water", category: "water_tanker", expenseDate: "2026-12-08", amountPaise: "120000", description: "Water tanker", billAvailable: false, billNumber: null, canEdit: true, canDelete: true },
+        { id: "expense-electricity", category: "electricity", expenseDate: "2026-12-05", amountPaise: "165000", description: "Common area electricity", billAvailable: true, billNumber: "ELEC-12", canEdit: true, canDelete: true },
+        { id: "expense-other", category: "other", expenseDate: "2026-12-03", amountPaise: "80000", description: "Festival decorations", billAvailable: false, billNumber: null, canEdit: true, canDelete: true },
+      ],
+    },
+  }));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/admin?module=expenditure");
+  await expect(page.getByRole("heading", { name: "Expenses & Bills", exact: true })).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Expenses module sections" }).getByRole("tab")).toHaveCount(5);
+  await expect(page.locator("article").filter({ hasText: "Utility Bills" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Expense Register/ })).toBeVisible();
+  await page.getByRole("tab", { name: "Utility Bills" }).click();
+  await expect(page.getByRole("cell", { name: "Water tanker", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Lift AMC", exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: "All Expenses" }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 980, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileNavigation = page.getByRole("navigation", { name: "Mobile admin navigation" });
+  await mobileNavigation.getByRole("button", { name: "Expenses" }).click();
+  await expect(page.locator("article[class*='expenseMobileRecord']")).toHaveCount(5);
+  await expect(page.locator("[class*='expenseCategoryBreakdown']")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -510,46 +551,91 @@ test("admin sidebar contains only the seven primary sections", async ({ page }) 
   await expect(sidebar.getByRole("button", { name: "AMC & Services", exact: true })).toHaveCount(0);
 });
 
-test("Corpus Fund records one full flat-wise contribution separately from maintenance", async ({ page }) => {
+test("Corpus Fund records partial collections and categorized expenses separately from maintenance", async ({ page }) => {
   await mockMaintenanceApi(page);
   let collected = false;
+  let receivedPaise = "0";
   let submittedCollection: Record<string, unknown> | null = null;
+  let savedExpenses: Record<string, unknown>[] = [];
   const contribution = {
     id: "20000000-0000-4000-8000-000000000101",
-    flatId: "00000000-0000-4000-8000-000000000101",
+    flat_id: "00000000-0000-4000-8000-000000000101",
     receivedDate: "2026-12-12",
-    amountPaise: "7200000",
-    paymentMode: "upi",
+    amountPaise: receivedPaise,
+    paymentMode: "bank_transfer",
+    remarks: "First installment",
   };
+  const areasBySeries: Record<string, number> = { "01": 1200, "02": 1440, "03": 1500, "04": 1200 };
+  const flats = () => flatNumbers.map(flatNumber => {
+    const areaSqFt = areasBySeries[flatNumber.slice(-2)];
+    const flatId = `00000000-0000-4000-8000-${flatNumber.padStart(12, "0")}`;
+    return {
+      flatId,
+      flatNumber,
+      floorNumber: Number(flatNumber[0]),
+      areaSqFt,
+      contributionPaise: String(areaSqFt * 5000),
+      collection: collected && flatNumber === "101" ? { amountPaise: receivedPaise } : null,
+    };
+  });
   await page.route("**/api/admin/settings/corpus-fund**", async route => {
-    if (route.request().method() === "POST") {
-      submittedCollection = route.request().postDataJSON() as Record<string, unknown>;
+    const request = route.request();
+    if (request.method() === "POST") {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      if (body.kind === "expense") {
+        const expense = {
+          id: "30000000-0000-4000-8000-000000000101",
+          expenseDate: body.expenseDate,
+          category: body.category,
+          description: body.description,
+          amountPaise: body.amountPaise,
+          paymentMode: body.paymentMode,
+        };
+        savedExpenses = [expense];
+        return route.fulfill({ json: { saved: true, expenseId: expense.id } });
+      }
+      submittedCollection = body;
+      receivedPaise = String(body.amountPaise);
+      contribution.receivedDate = String(body.receivedDate);
+      contribution.paymentMode = String(body.paymentMode);
+      contribution.remarks = typeof body.remarks === "string" ? body.remarks : "";
       collected = true;
-      return route.fulfill({ json: { saved: true, collectionId: contribution.id, amountPaise: contribution.amountPaise } });
+      return route.fulfill({ json: { saved: true, collectionId: contribution.id, amountPaise: receivedPaise } });
+    }
+    if (request.method() === "PATCH") {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      if (body.kind === "collection") {
+        receivedPaise = String(body.amountPaise);
+        contribution.receivedDate = String(body.recordDate);
+        contribution.paymentMode = String(body.paymentMode);
+        contribution.remarks = typeof body.remarks === "string" ? body.remarks : "";
+      } else {
+        savedExpenses = savedExpenses.map(expense => expense.id === body.recordId
+          ? {
+            ...expense,
+            expenseDate: body.recordDate,
+            category: body.category,
+            description: body.description,
+            amountPaise: body.amountPaise,
+            paymentMode: body.paymentMode,
+          }
+          : expense);
+      }
+      return route.fulfill({ json: { updated: true } });
+    }
+    if (request.method() === "DELETE") {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      if (body.kind === "collection") collected = false;
+      else savedExpenses = savedExpenses.filter(expense => expense.id !== body.recordId);
+      return route.fulfill({ json: { deleted: true } });
     }
     return route.fulfill({
       json: {
-        month: new URL(route.request().url()).searchParams.get("month"),
+        month: new URL(request.url()).searchParams.get("month"),
         ratePaisePerSqFt: "5000",
-        flats: [
-          {
-            flatId: contribution.flatId,
-            flatNumber: "101",
-            floorNumber: 1,
-            areaSqFt: 1440,
-            contributionPaise: "7200000",
-            collection: collected ? contribution : null,
-          },
-          {
-            flatId: "00000000-0000-4000-8000-000000000102",
-            flatNumber: "102",
-            floorNumber: 1,
-            areaSqFt: null,
-            contributionPaise: null,
-            collection: null,
-          },
-        ],
-        collections: collected ? [{ ...contribution, flatNumber: "101" }] : [],
+        flats: flats(),
+        collections: collected ? [{ ...contribution, amountPaise: receivedPaise, flatNumber: "101" }] : [],
+        expenses: savedExpenses,
       },
     });
   });
@@ -557,28 +643,166 @@ test("Corpus Fund records one full flat-wise contribution separately from mainte
   await page.getByRole("button", { name: "Corpus Fund", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Corpus Fund", exact: true })).toBeVisible();
   const summary = page.getByLabel("Corpus Fund summary");
+  const flat101 = page.getByRole("button", { name: "Record Corpus Fund collection for flat 101" });
   await expect(summary.locator("article")).toHaveCount(4);
-  await expect(summary.getByText("₹72,000")).toBeVisible();
-  await expect(page.getByText("1,440 sq ft")).toBeVisible();
-  await expect(page.getByText("Total Amount: ₹72,000.00")).toBeVisible();
+  await expect(summary.getByText("₹13,35,000")).toBeVisible();
+  await expect(flat101).toContainText("101 · 2BHK");
+  await expect(flat101).toContainText("1,200 sq ft");
+  await expect(flat101).toContainText("Total Amount: ₹60,000.00");
   await expect(page.getByText("₹50.00 / sq ft").first()).toBeVisible();
   await expect(page.getByText("Set area / rate")).toHaveCount(0);
+  await expect(page.getByText("20 Flats", { exact: true })).toBeVisible();
+  const flatGrid = page.locator("#corpus-flat-grid");
+  for (const floor of [1, 2, 3, 4, 5]) {
+    await expect(flatGrid.getByText(`Floor ${floor}`, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole("button", { name: /401/ })).toBeVisible();
   await expect(page.getByText("Loading Corpus Fund records…")).toHaveCount(0);
   await expect(page.getByLabel("Month", { exact: true })).toBeEnabled();
   await expect(page.getByLabel("Year", { exact: true })).toBeEnabled();
-  await page.getByRole("button", { name: /101/ }).click();
+  await flat101.click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Record full Corpus Fund contribution" })).toBeVisible();
-  await expect(dialog.locator("strong").filter({ hasText: "₹72,000" })).toBeVisible();
-  await expect(dialog.getByLabel("Amount")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Record Full Contribution" }).click();
+  await expect(dialog.getByRole("heading", { name: "Add Corpus Collection / Expense" })).toBeVisible();
+  await expect(dialog.getByLabel("Corpus Amount (₹)")).toHaveValue("₹60,000");
+  await expect(dialog.getByLabel("Payment Received (₹)")).toHaveValue("");
+  await dialog.getByLabel("Payment Received (₹)").fill("30000");
+  await dialog.getByLabel("Remarks (optional)").fill("First installment");
+  await dialog.getByRole("button", { name: "Save & Add Another" }).click();
   await expect(page.getByRole("status").filter({ hasText: "received from flat 101" })).toBeVisible();
-  await expect(page.getByText("Total Amount: ₹72,000.00")).toBeVisible();
+  await expect(dialog.getByLabel("Flat / Unit")).toHaveValue("00000000-0000-4000-8000-000000000102");
+  await expect(flat101).toContainText("Received: ₹30,000.00");
+  await expect(flat101).toContainText("Balance: ₹30,000.00");
   await expect.poll(() => submittedCollection).toMatchObject({
-    flatId: contribution.flatId,
-    paymentMode: "upi",
+    flatId: contribution.flat_id,
+    billingMonth: expect.stringMatching(/^\d{4}-(0[1-9]|1[0-2])$/),
+    receivedDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    paymentMode: "bank_transfer",
+    amountPaise: "3000000",
+    remarks: "First installment",
   });
-  await expect(page.locator("table").getByRole("row").nth(1)).toContainText("101");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  const recentTransactions = page.locator("[class*='corpusPanel']")
+    .filter({ has: page.getByRole("heading", { name: "Recent Corpus Transactions" }) });
+  await expect(recentTransactions.getByRole("row").nth(1)).toContainText("101");
+  await recentTransactions.getByRole("button", { name: "Edit Corpus Fund record 101" }).click();
+  const collectionEditDialog = page.getByRole("dialog");
+  await expect(collectionEditDialog.getByRole("heading", { name: "Edit Corpus Collection" })).toBeVisible();
+  await expect(collectionEditDialog.getByLabel("Payment Received (₹)")).toHaveValue("30000.00");
+  await collectionEditDialog.getByLabel("Payment Received (₹)").fill("25000");
+  await collectionEditDialog.getByRole("button", { name: "Save Changes" }).click();
+  await expect(flat101).toContainText("Received: ₹25,000.00");
+  await recentTransactions.getByRole("button", { name: "Delete Corpus Fund record 101" }).click();
+  const deleteCollectionDialog = page.getByRole("dialog", { name: "Delete Corpus Fund record?" });
+  await deleteCollectionDialog.getByRole("button", { name: "Delete Record" }).click();
+  await expect(recentTransactions.getByText("No Corpus Fund transactions recorded for this month.")).toBeVisible();
+  await flat101.click();
+  const saveCloseDialog = page.getByRole("dialog");
+  await saveCloseDialog.getByLabel("Payment Received (₹)").fill("20000");
+  await saveCloseDialog.getByRole("button", { name: "Save & Close" }).click();
+  await expect(saveCloseDialog).toHaveCount(0);
+  await expect(recentTransactions.getByRole("row").nth(1)).toContainText("101");
+  await recentTransactions.getByRole("button", { name: "Delete Corpus Fund record 101" }).click();
+  const cleanupCollectionDialog = page.getByRole("dialog", { name: "Delete Corpus Fund record?" });
+  await cleanupCollectionDialog.getByRole("button", { name: "Delete Record" }).click();
+  await expect(recentTransactions.getByText("No Corpus Fund transactions recorded for this month.")).toBeVisible();
+  await page.getByRole("button", { name: "Add Corpus Expense" }).click();
+  const expenseDialog = page.getByRole("dialog");
+  await expenseDialog.getByLabel("Expense Category").selectOption("security");
+  await expenseDialog.getByLabel("Description / Work Details").fill("Security gate repair");
+  await expenseDialog.getByLabel("Amount (₹)").fill("100");
+  await expenseDialog.getByRole("button", { name: "Save & Add Another" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Corpus Fund expense recorded." })).toBeVisible();
+  await expect(expenseDialog).toBeVisible();
+  await expenseDialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "View All" }).last().click();
+  await expect(page.getByText("Security gate repair", { exact: true }).first()).toBeVisible();
+  const expensesByCategory = page.locator("[class*='corpusPanel']")
+    .filter({ has: page.getByRole("heading", { name: "Corpus Expense Summary" }) });
+  await expect(expensesByCategory.getByText("Security", { exact: true }).first()).toBeVisible();
+  await expect(expensesByCategory.getByText("₹100.00", { exact: true }).first()).toBeVisible();
+  await recentTransactions.getByRole("button", { name: "Edit Corpus Fund record Security gate repair" }).click();
+  const expenseEditDialog = page.getByRole("dialog");
+  await expect(expenseEditDialog.getByRole("heading", { name: "Edit Corpus Expense" })).toBeVisible();
+  await expenseEditDialog.getByLabel("Description / Work Details").fill("Updated security gate repair");
+  await expenseEditDialog.getByRole("button", { name: "Save Changes" }).click();
+  await expect(recentTransactions.getByText("Updated security gate repair", { exact: true })).toBeVisible();
+  await recentTransactions.getByRole("button", { name: "Delete Corpus Fund record Updated security gate repair" }).click();
+  const deleteExpenseDialog = page.getByRole("dialog", { name: "Delete Corpus Fund record?" });
+  await deleteExpenseDialog.getByRole("button", { name: "Delete Record" }).click();
+  await expect(recentTransactions.getByText("No Corpus Fund transactions recorded for this month.")).toBeVisible();
+  await expect(page).toHaveURL(/module=corpus/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Corpus Fund", exact: true })).toBeVisible();
+});
+
+test("Corpus Fund flat click guides Admin to settings when the rate is not configured", async ({ page }) => {
+  await mockMaintenanceApi(page);
+  const areasBySeries: Record<string, number> = { "01": 1200, "02": 1440, "03": 1500, "04": 1200 };
+  await page.route("**/api/admin/settings/corpus-fund**", route => route.fulfill({
+    json: {
+      month: "2026-12",
+      ratePaisePerSqFt: "0",
+      flats: flatNumbers.map(flatNumber => ({
+        flatId: `00000000-0000-4000-8000-${flatNumber.padStart(12, "0")}`,
+        flatNumber,
+        floorNumber: Number(flatNumber[0]),
+        areaSqFt: areasBySeries[flatNumber.slice(-2)],
+        contributionPaise: "0",
+        collection: null,
+      })),
+      collections: [],
+      expenses: [],
+    },
+  }));
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Corpus Fund", exact: true }).click();
+  const flat101 = page.getByRole("button", { name: "Record Corpus Fund collection for flat 101" });
+  await flat101.click();
+  await expect(page.getByRole("status").filter({
+    hasText: "Set a positive Corpus Fund rate and confirm flat areas in Settings before adding a collection.",
+  })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Settings" })).toBeVisible();
+});
+
+test("Corpus Fund keeps the entry open and explains the required migration when save fails", async ({ page }) => {
+  await mockMaintenanceApi(page);
+  const areasBySeries: Record<string, number> = { "01": 1200, "02": 1440, "03": 1500, "04": 1200 };
+  await page.route("**/api/admin/settings/corpus-fund**", route => {
+    if (route.request().method() === "POST") {
+      return route.fulfill({
+        status: 503,
+        json: {
+          error: {
+            code: "corpus_fund_migration_missing",
+            message: "Apply supabase/migrations/20261212170000_corpus_fund_installments_and_categories.sql to this Supabase project, then retry.",
+          },
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        month: "2026-12",
+        ratePaisePerSqFt: "5000",
+        flats: flatNumbers.map(flatNumber => ({
+          flatId: `00000000-0000-4000-8000-${flatNumber.padStart(12, "0")}`,
+          flatNumber,
+          floorNumber: Number(flatNumber[0]),
+          areaSqFt: areasBySeries[flatNumber.slice(-2)],
+          contributionPaise: String(areasBySeries[flatNumber.slice(-2)] * 5000),
+          collection: null,
+        })),
+        collections: [],
+        expenses: [],
+      },
+    });
+  });
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Corpus Fund", exact: true }).click();
+  await page.getByRole("button", { name: "Record Corpus Fund collection for flat 101" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Payment Received (₹)").fill("30000");
+  await dialog.getByRole("button", { name: "Save & Close" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("20261212170000_corpus_fund_installments_and_categories.sql");
 });
 
 test("Settings explains a missing migration and can retry loading", async ({ page }) => {
@@ -725,6 +949,7 @@ test("Corpus Fund flat area edits follow the apartment's bedroom-series layout",
         ratePaisePerSqFt: "0",
         flats: flats.map(flat => ({ ...flat, contributionPaise: "0", collection: null })),
         collections: [],
+        expenses: [],
       },
     });
   });

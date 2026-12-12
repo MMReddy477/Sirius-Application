@@ -16,10 +16,40 @@ const history = [7, 8, 9, 10, 11, 12].map((month, index) => ({
   total_income_paise: [4000000, 3600000, 3800000, 4000000, 3800000, 4100000][index],
   total_expenditure_paise: [3000000, 2600000, 2900000, 3300000, 3000000, 2850000][index],
 }));
+const corpusFund = {
+  ratePaisePerSqFt: "5000",
+  flats: Array.from({ length: 20 }, (_, index) => {
+    const floorNumber = Math.floor(index / 4) + 1;
+    const seriesNumber = index % 4;
+    const areaSqFt = [1200, 1440, 1500, 1200][seriesNumber];
+    return {
+      flatNumber: `${floorNumber}0${seriesNumber + 1}`,
+      floorNumber,
+      areaSqFt,
+      contributionPaise: String(areaSqFt * 5000),
+    };
+  }),
+};
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-07T12:00:00+05:30") });
   await page.route("**/api/public/financial*", route => route.fulfill({ json: { snapshot, history } }));
+  await page.route("**/api/public/corpus-fund", route => route.fulfill({ json: corpusFund }));
+});
+
+test("public Corpus Fund details hydrate consistently and show all flats, areas, and amounts", async ({ page }) => {
+  const hydrationErrors: string[] = [];
+  page.on("console", message => {
+    if (/hydration/i.test(message.text())) hydrationErrors.push(message.text());
+  });
+  await page.goto("/");
+
+  const corpusSection = page.locator("#financial-transparency [aria-labelledby='public-corpus-heading']");
+  await expect(corpusSection.locator("article")).toHaveCount(20);
+  for (let floor = 1; floor <= 5; floor++) await expect(corpusSection).toContainText(`Floor ${floor}`);
+  await expect(corpusSection).toContainText("1,200 sq ft");
+  await expect(corpusSection).toContainText("Total Amount: ₹60,000.00");
+  expect(hydrationErrors).toEqual([]);
 });
 
 test("live dashboard retains financial values and switches all dashboard information to Telugu", async ({ page }) => {
@@ -55,6 +85,43 @@ test("live dashboard retains financial values and switches all dashboard informa
   const request = page.waitForRequest("**/api/public/financial?month=11&year=2026");
   await page.getByRole("combobox", { name: "Reporting month" }).selectOption("11");
   await request;
+});
+
+test("Public Page quick reports open, navigate, share, and download as expected", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+  });
+  await page.route("**/api/public/expenditure?period=2026-12", route => route.fulfill({
+    json: { period: "2026-12", rows: [{ billing_month: "2026-12-01", category: "water_tankers", amount_paise: "900000" }] },
+  }));
+  await page.goto("/");
+  await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    window.print = () => window.sessionStorage.setItem("quick-report-print-called", "yes");
+  });
+
+  await page.getByRole("button", { name: "Monthly Statement", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.sessionStorage.getItem("quick-report-print-called"))).toBe("yes");
+
+  await page.getByRole("button", { name: "Annual Accounts", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("December 2026");
+  await page.getByRole("button", { name: "Close information" }).click();
+
+  await page.getByRole("button", { name: "Expenditure Details", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("water tankers");
+  await page.getByRole("button", { name: "Close information" }).click();
+
+  await page.getByRole("button", { name: "Past Months", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Reporting month" })).toBeFocused();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download Reports (PDF)", exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("sirius-financial-statement-2026-12.pdf");
+  expect(await download.path()).not.toBeNull();
+
+  await page.getByRole("button", { name: "Share Statement", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("/financial/2026-12");
 });
 
 test("live summaries show no publication or committee-verification gate", async ({ page }) => {
