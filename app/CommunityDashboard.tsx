@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeIndianRupee, Bell, Building2, CalendarDays, ChartColumnIncreasing, ChartPie, Check, ChevronDown, Clock3, FileDown, FileText, HandCoins, Handshake, HeartHandshake, History as HistoryIcon, House, Layers, Menu, Megaphone, PartyPopper, Phone, ReceiptText, Share2, ShieldCheck, TrendingUp, Users, UserRound, Wallet, X } from "lucide-react";
+import { BadgeIndianRupee, Bell, Building2, CalendarDays, ChartColumnIncreasing, ChartPie, Check, ChevronDown, Clock3, FileDown, FileText, HandCoins, Handshake, HeartHandshake, History as HistoryIcon, House, Layers, Menu, Megaphone, PartyPopper, Phone, ReceiptText, Share2, ShieldCheck, Users, UserRound, Wallet, X } from "lucide-react";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { availableBalancePaise, FinancialSummary, formatInr, paise } from "@/src/lib/finance/public-transparency";
 import { currentReportingMonth, formatBillingMonth, previousBillingMonth } from "@/src/lib/finance/reporting-period";
@@ -241,9 +241,6 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
       snapshot.total_expenditure_paise,
     )
     : undefined;
-  const pendingFlatCount = snapshot
-    ? snapshot.unpaid_flats + snapshot.partially_paid_flats
-    : null;
   const categories = Object.entries(snapshot?.expenditure_categories ?? {});
   const categoryTotal = categories.reduce((sum, [, amount]) => sum + paise(amount), 0n);
   let accumulated = 0;
@@ -252,10 +249,6 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
     accumulated += categoryTotal > 0n ? Number(paise(amount) * 10000n / categoryTotal) / 100 : 0;
     return `${chartColors[index % chartColors.length]} ${start}% ${accumulated}%`;
   });
-  const historyCutoff = snapshot?.billing_month ?? (selectedYear && selectedMonth ? `${selectedYear}-${selectedMonth}-01` : undefined);
-  const recentHistory = history.filter(row => !historyCutoff || row.billing_month <= historyCutoff).slice(-6);
-  const chartMax = recentHistory.reduce((max, row) => Math.max(max, Number(paise(row.total_income_paise)), Number(paise(row.total_expenditure_paise))), 0);
-  const chartCeiling = Math.max(1000000, Math.ceil(chartMax / 1000000) * 1000000);
   const reportUrl = snapshot ? `/financial/${snapshot.billing_month.slice(0, 7)}` : null;
   const showReport = () => reportUrl ? window.location.assign(reportUrl) : setInfo("No financial records are available for this period yet.");
   const showExpenditureDetails = () => {
@@ -407,7 +400,7 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
 
     <main className={styles.dashboard} id="home" aria-busy={loading}>
       <div className={styles.building} role="img" aria-label={t("Photograph of My Abode The Sirius residential building")}>
-        <svg className={styles.buildingArtwork} viewBox="0 80 426 330" preserveAspectRatio="none" aria-hidden="true">
+        <svg className={styles.buildingArtwork} viewBox="0 80 426 330" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <image href="/my-abode-sirius-community.png" width="1365" height="768" x="0" y="0"/>
         </svg>
       </div>
@@ -444,33 +437,6 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
             ].map(({ label, amount, Icon, tone }) => <article key={label} className={`${styles.metric} ${styles[tone]}`}><Icon/><div><span>{label}</span><strong>{value(amount)}</strong></div></article>)}
           </div>
         </div>
-        <section className={styles.publicCorpus} aria-labelledby="public-corpus-heading">
-          <div className={styles.publicCorpusHeading}>
-            <div><Building2 aria-hidden="true"/><h3 id="public-corpus-heading">{t("Corpus Fund by Flat")}</h3></div>
-            {publicCorpus && <p>{t("Rate per sq ft")}: <strong>{formatInr(publicCorpus.ratePaisePerSqFt)} / {t("sq ft")}</strong> · {publicCorpus.flats.length} {t("Flats")}</p>}
-          </div>
-          {publicCorpusFailed
-            ? <p className={styles.publicCorpusMessage} role="status">{t("Public Corpus Fund details are temporarily unavailable.")}</p>
-            : !publicCorpus
-              ? <p className={styles.publicCorpusMessage} role="status">{t("Loading Corpus Fund details…")}</p>
-              : !publicCorpus.flats.length
-                ? <p className={styles.publicCorpusMessage}>{t("No public flat-wise Corpus Fund details are available.")}</p>
-                : <div className={styles.publicCorpusFloors}>
-                  {[5, 4, 3, 2, 1].map(floor => {
-                    const floorFlats = publicCorpus.flats.filter(flat => flat.floorNumber === floor);
-                    return <section className={styles.publicCorpusFloor} key={floor}>
-                      <h4>{t("Floor")} {floor}<small>{floorFlats.length} {t("Flats")}</small></h4>
-                      <div>{floorFlats.map(flat => <article key={flat.flatNumber}>
-                        <b>{flat.flatNumber}</b>
-                        <span>{flat.areaSqFt === null ? t("Area not set") : `${flat.areaSqFt.toLocaleString("en-IN")} ${t("sq ft")}`}</span>
-                        <strong>{flat.contributionPaise === null
-                          ? t("Area not set")
-                          : `${t("Total Amount")}: ${formatInr(flat.contributionPaise)}`}</strong>
-                      </article>)}</div>
-                    </section>;
-                  })}
-                </div>}
-        </section>
         <p className={styles.liveNote}>{t("Saved totals update live. Flat-wise Corpus Fund areas and amounts are public; resident and payment details are not.")}</p>
         {failed && <p className={styles.error} role="status">{t("Live financial data is temporarily unavailable. Please try again later.")}</p>}
       </section>
@@ -486,26 +452,12 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
         <p className={styles.collectionTarget}>{t("Target")}: {value(snapshot?.net_collectible_maintenance_paise)}</p>
       </section>
 
-      <section className={`${styles.card} ${styles.pendingMaintenance}`}>
-        <h2><Clock3/>{t("Pending Maintenance")}</h2>
-        <p><span>{pendingFlatCount ?? "—"} {t("Flats Pending")}</span><strong>{t("Amount")}: {value(snapshot?.pending_maintenance_paise)}</strong></p>
-      </section>
-
       <section className={`${styles.card} ${styles.expenses}`} id="expenses">
         <h2><ChartPie/><span className={styles.expenseDesktopTitle}>{t("Expenditure Breakdown")}</span><span className={styles.expenseMobileTitle}>{t("Where Our Money Goes")}</span>{snapshot ? ` (${money(snapshot.total_expenditure_paise)})` : ""}</h2>
         <div className={styles.expenseBody}>
           <div className={styles.donut} style={{ background: donut.length && categoryTotal > 0n ? `conic-gradient(${donut.join(",")})` : "#e4ebef" }} role="img" aria-label={categories.length ? t("Expenditure by category") : t("No expenditure recorded")}><div><span>{t("Expenses")}</span><strong>{value(snapshot?.total_expenditure_paise)}</strong></div></div>
           <div className={styles.categoryList}>{categories.length ? categories.map(([category, amount], index) => <div key={category}><i style={{ background: chartColors[index % chartColors.length] }}/><span>{categoryLabel(category)}</span><strong>{money(amount)}</strong><small>({categoryTotal > 0n ? (Number((paise(amount) * 10000n + categoryTotal / 2n) / categoryTotal) / 100).toFixed(2) : "0.00"}%)</small></div>) : <p>{t("No expenditure has been recorded for this period.")}</p>}</div>
         </div>
-      </section>
-
-      <section className={`${styles.card} ${styles.history}`} aria-label={t("Income versus expenditure")}>
-        <h2><TrendingUp/><span>{t("Income vs Expenditure")} <small>{t("(Last 6 Months)")}</small></span></h2>
-        <div className={styles.legend}><span><i/>{t("Income")}</span><span><i/>{t("Expenditure")}</span></div>
-        {recentHistory.length ? <div className={styles.chart}>
-          <div className={styles.axis}>{[5, 4, 3, 2, 1, 0].map(tick => <span key={tick}>{Math.round(chartCeiling / 100 / 1000 * tick / 5)}{tick ? "k" : ""}</span>)}</div>
-          <div className={styles.plot}>{recentHistory.map(row => <div className={styles.barGroup} key={row.billing_month}><div><i title={`${t("Income")}: ${money(row.total_income_paise)}`} style={{ height: `${Number(paise(row.total_income_paise)) / chartCeiling * 100}%` }}/><b title={`${t("Expenditure")}: ${money(row.total_expenditure_paise)}`} style={{ height: `${Number(paise(row.total_expenditure_paise)) / chartCeiling * 100}%` }}/></div><span>{new Date(`${row.billing_month}T00:00:00`).toLocaleDateString(locale, { month: "short" })}</span></div>)}</div>
-        </div> : <div className={styles.emptyChart}>{t("No financial activity is available for this period.")}</div>}
       </section>
 
       <section className={styles.reportSection} id="reports" aria-label={t("Community reports")}>
@@ -526,6 +478,34 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
         <h2><Megaphone/>{t("Community Updates")}<button onClick={() => setInfo(t("No official notices have been published yet."))}>{t("View All")} <span aria-hidden>→</span></button></h2>
         <p className={styles.emptyUpdates}>{t("No official notices have been published yet.")}</p>
       </aside>
+
+      <section className={`${styles.card} ${styles.publicCorpus}`} aria-labelledby="public-corpus-heading">
+        <div className={styles.publicCorpusHeading}>
+          <div><Building2 aria-hidden="true"/><h2 id="public-corpus-heading">{t("Corpus Fund by Flat")}</h2></div>
+          {publicCorpus && <p>{t("Rate per sq ft")}: <strong>{formatInr(publicCorpus.ratePaisePerSqFt)} / {t("sq ft")}</strong> · {publicCorpus.flats.length} {t("Flats")}</p>}
+        </div>
+        {publicCorpusFailed
+          ? <p className={styles.publicCorpusMessage} role="status">{t("Public Corpus Fund details are temporarily unavailable.")}</p>
+          : !publicCorpus
+            ? <p className={styles.publicCorpusMessage} role="status">{t("Loading Corpus Fund details…")}</p>
+            : !publicCorpus.flats.length
+              ? <p className={styles.publicCorpusMessage}>{t("No public flat-wise Corpus Fund details are available.")}</p>
+              : <div className={styles.publicCorpusFloors}>
+                {[5, 4, 3, 2, 1].map(floor => {
+                  const floorFlats = publicCorpus.flats.filter(flat => flat.floorNumber === floor);
+                  return <section className={styles.publicCorpusFloor} key={floor}>
+                    <h3>{t("Floor")} {floor}<small>{floorFlats.length} {t("Flats")}</small></h3>
+                    <div>{floorFlats.map(flat => <article key={flat.flatNumber}>
+                      <b>{flat.flatNumber}</b>
+                      <span>{flat.areaSqFt === null ? t("Area not set") : `${flat.areaSqFt.toLocaleString("en-IN")} ${t("sq ft")}`}</span>
+                      <strong>{flat.contributionPaise === null
+                        ? t("Area not set")
+                        : `${t("Total Amount")}: ${formatInr(flat.contributionPaise)}`}</strong>
+                    </article>)}</div>
+                  </section>;
+                })}
+              </div>}
+      </section>
     </main>
 
     <button className={styles.mobileLogin} onClick={onLogin}><UserRound/>{t("Admin Login")}</button>

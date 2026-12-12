@@ -44,7 +44,7 @@ test("public Corpus Fund details hydrate consistently and show all flats, areas,
   });
   await page.goto("/");
 
-  const corpusSection = page.locator("#financial-transparency [aria-labelledby='public-corpus-heading']");
+  const corpusSection = page.locator("[aria-labelledby='public-corpus-heading']");
   await expect(corpusSection.locator("article")).toHaveCount(20);
   for (let floor = 1; floor <= 5; floor++) await expect(corpusSection).toContainText(`Floor ${floor}`);
   await expect(corpusSection).toContainText("1,200 sq ft");
@@ -65,7 +65,7 @@ test("live dashboard retains financial values and switches all dashboard informa
   await expect(page.getByRole("heading", { name: "ఆర్థిక పారదర్శకత" })).toBeVisible();
   await expect(page.locator("#financial-transparency").getByText("ప్రత్యక్షం", { exact: true })).toBeVisible();
   await expect(page.getByText("నీటి ట్యాంకర్లు", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "నిర్వహణ బకాయిలు" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "నిర్వహణ బకాయిలు" })).toHaveCount(0);
   await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "te");
   await page.getByRole("button", { name: "ప్రకటనలు", exact: true }).click();
@@ -204,8 +204,9 @@ test("mobile dashboard keeps the same five finance cards in a clear vertical lay
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const building = page.getByRole("img", { name: "Photograph of My Abode The Sirius residential building" });
-  const mobileImage = await building.evaluate(element => getComputedStyle(element).backgroundImage);
-  expect(mobileImage).toContain("my-abode-sirius-community.png");
+  await expect(building.locator("svg")).toBeVisible();
+  await expect(building.locator("svg image")).toHaveAttribute("href", "/my-abode-sirius-community.png");
+  expect(await building.evaluate(element => getComputedStyle(element).backgroundImage)).toBe("none");
 
   const metrics = page.locator("#financial-transparency [class*='metrics']");
   const cards = metrics.locator("article");
@@ -214,7 +215,42 @@ test("mobile dashboard keeps the same five finance cards in a clear vertical lay
   expect(positions.every((top, index) => index === 0 || top > positions[index - 1])).toBe(true);
   await expect(page.getByRole("heading", { name: "Our Home. Our Community." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Reports", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Pending Maintenance" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pending Maintenance" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Income vs Expenditure" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Financial Transparency" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Financial Overview" })).toBeVisible();
+  const quickReports = page.locator("#reports button");
+  await expect(quickReports).toHaveCount(6);
+  for (const label of ["Monthly Statement", "Annual Accounts", "Expenditure Details", "Past Months", "Download Reports (PDF)", "Share Statement"]) {
+    await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
+  }
+});
+
+test("Corpus Fund is the final dashboard section across screen sizes", async ({ page }) => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 720, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+
+    const corpusSection = page.locator("[aria-labelledby='public-corpus-heading']");
+    const financeTitle = page.locator("#finance-heading > span");
+    await expect(corpusSection).toBeVisible();
+    await expect(corpusSection.locator("article")).toHaveCount(20);
+    await expect(page.getByRole("heading", { name: "Pending Maintenance" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Income vs Expenditure" })).toHaveCount(0);
+    if (viewport.width <= 650) {
+      await expect(financeTitle.nth(0)).toBeHidden();
+      await expect(financeTitle.nth(1)).toBeVisible();
+    } else {
+      await expect(financeTitle.nth(0)).toBeVisible();
+      await expect(financeTitle.nth(1)).toBeHidden();
+    }
+    const sectionPositions = await page.evaluate(() => ({
+      updatesBottom: document.querySelector("#updates")?.getBoundingClientRect().bottom ?? 0,
+      corpusTop: document.querySelector("[aria-labelledby='public-corpus-heading']")?.getBoundingClientRect().top ?? 0,
+    }));
+    expect(sectionPositions.corpusTop).toBeGreaterThanOrEqual(sectionPositions.updatesBottom);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
 });
 
 test("the building image keeps its natural proportion and preserves all community facts", async ({ page }) => {
