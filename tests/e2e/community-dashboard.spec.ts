@@ -61,7 +61,8 @@ test("live dashboard retains financial values and switches all dashboard informa
   await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "90");
   await page.screenshot({ path: "test-results/dashboard-published-desktop.png", fullPage: true });
   await page.getByRole("button", { name: "తెలుగు", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "మన ఇల్లు. మన సమాజం." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "మై అబోడ్ ది సిరియస్‌కు స్వాగతం" })).toBeVisible();
+  await expect(page.getByText("మన 20 ఫ్లాట్ల సమాజం కోసం పారదర్శకమైన మరియు స్మార్ట్ అపార్ట్‌మెంట్ నిర్వహణ వ్యవస్థ.", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "ఆర్థిక పారదర్శకత" })).toBeVisible();
   await expect(page.locator("#financial-transparency").getByText("ప్రత్యక్షం", { exact: true })).toBeVisible();
   await expect(page.getByText("నీటి ట్యాంకర్లు", { exact: true })).toBeVisible();
@@ -78,9 +79,9 @@ test("live dashboard retains financial values and switches all dashboard informa
   await expect(page.getByRole("heading", { name: "నిర్వాహకుల లాగిన్" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "ఇమెయిల్ చిరునామా" })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "మన ఇల్లు. మన సమాజం." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "మై అబోడ్ ది సిరియస్‌కు స్వాగతం" })).toBeVisible();
   await page.getByRole("button", { name: "English", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Our Home. Our Community." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to MY ABODE THE SIRIUS" })).toBeVisible();
   await page.getByRole("button", { name: "Past Months", exact: true }).click();
   const request = page.waitForRequest("**/api/public/financial?month=11&year=2026");
   await page.getByRole("combobox", { name: "Reporting month" }).selectOption("11");
@@ -213,7 +214,8 @@ test("mobile dashboard keeps the same five finance cards in a clear vertical lay
   await expect(cards).toHaveCount(5);
   const positions = await cards.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
   expect(positions.every((top, index) => index === 0 || top > positions[index - 1])).toBe(true);
-  await expect(page.getByRole("heading", { name: "Our Home. Our Community." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to MY ABODE THE SIRIUS" })).toBeVisible();
+  await expect(page.getByText("A Transparent & Smart Apartment Management System for our 20 Flats Community.", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Reports", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pending Maintenance" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Income vs Expenditure" })).toHaveCount(0);
@@ -267,7 +269,7 @@ test("the building image keeps its natural proportion and preserves all communit
     const facts = await page.locator("[class*='facts']").boundingBox();
     if (!overview || !facts) throw new Error(`Community facts are missing at ${viewport.width}px.`);
     expect(facts.width, `community facts width at ${viewport.width}px`).toBeLessThan(overview.width * 0.9);
-    for (const fact of ["20 Flats", "5 Floors", "4 Flats / Floor", "One Community"]) {
+    for (const fact of ["20 Flats", "5 Floors", "4 Flats per Floor", "One Community"]) {
       await expect(page.getByText(fact, { exact: true })).toBeVisible();
     }
     await expect(page.locator("#financial-transparency").getByText("Live", { exact: true })).toBeVisible();
@@ -403,7 +405,7 @@ test("month selection stays in sync and the dashboard remains scrollable without
   await expect(page.getByText("Sample data — design preview", { exact: true })).toHaveCount(0);
   await expect(page.getByText("4 Blocks", { exact: true })).toHaveCount(0);
   await expect(page.getByText("5 Floors", { exact: true })).toBeVisible();
-  await expect(page.getByText("4 Flats / Floor", { exact: true })).toBeVisible();
+  await expect(page.getByText("4 Flats per Floor", { exact: true })).toBeVisible();
   for (const language of ["English", "తెలుగు"]) {
     await page.getByRole("button", { name: language, exact: true }).click();
     for (const viewport of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 1514, height: 706 }, { width: 1892, height: 882 }, { width: 1920, height: 1080 }]) {

@@ -406,12 +406,12 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
       </div>
 
       <section className={styles.overview} aria-labelledby="community-heading">
-        <div className={styles.communityIntro}><h1 id="community-heading">{t("Our Home. Our Community.")}</h1>
-          <p>{t("A transparent, well-managed and caring residential community.")}</p>
+        <div className={styles.communityIntro}><h1 id="community-heading">{t("Welcome to MY ABODE THE SIRIUS")}</h1>
+          <p>{t("A Transparent & Smart Apartment Management System for our 20 Flats Community.")}</p>
           <div className={styles.facts}>
             <div><Building2/><strong>{t("20 Flats")}</strong></div>
             <div><Layers/><strong>{t("5 Floors")}</strong></div>
-            <div><House/><strong>{t("4 Flats / Floor")}</strong></div>
+            <div><House/><strong>{t("4 Flats per Floor")}</strong></div>
             <div><Users/><strong>{t("One Community")}</strong></div>
           </div>
         </div>
