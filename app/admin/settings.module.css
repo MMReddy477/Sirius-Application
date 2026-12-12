@@ -151,6 +151,7 @@
 .corpusAreaRow > span { display: grid; min-width: 0; gap: 2px; }
 .corpusAreaRow b,.corpusAreaRow small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .corpusAreaRow b { color: var(--admin-text); font-size: 9px; }
+.corpusAreaRow b.corpusSeriesBadge { width: fit-content; max-width: 100%; padding: 3px 6px; color: #155e49; background: #e4f4ed; border: 1px solid #b8dfce; border-radius: 999px; font-size: 9px; font-weight: 700; }
 .corpusAreaRow small { color: var(--admin-muted); font-size: 8px; }
 .corpusAreaRow > input { width: 100%; min-width: 0; height: 29px; padding: 0 6px; color: #192a24; background: var(--admin-surface); border: 1px solid #cfd9d4; border-radius: 5px; font: 10px Arial, sans-serif; }
 .corpusAreaRow > small { grid-column: 1/-1; }

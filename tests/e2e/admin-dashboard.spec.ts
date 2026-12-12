@@ -728,10 +728,18 @@ test("Corpus Fund flat area edits follow the apartment's bedroom-series layout",
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("tab", { name: "Flats & Maintenance" }).click();
   await expect(page.getByText("3BHK · Series 02").first()).toBeVisible();
-  await expect(page.getByLabel("Flat 502 area in square feet")).toHaveValue("1440");
-  await page.getByLabel("Flat 502 area in square feet").fill("1555");
-  await expect(page.getByLabel("Flat 402 area in square feet")).toHaveValue("1555");
-  await expect(page.getByLabel("Flat 501 area in square feet")).toHaveValue("1200");
+  for (const seriesLabel of [
+    "2BHK · Series 01 area in square feet",
+    "3BHK · Series 02 area in square feet",
+    "3BHK · Series 03 area in square feet",
+    "2BHK · Series 04 area in square feet",
+  ]) {
+    await expect(page.getByLabel(seriesLabel)).toHaveCount(1);
+  }
+  await expect(page.getByLabel("3BHK · Series 02 area in square feet")).toHaveValue("1440");
+  await page.getByLabel("3BHK · Series 02 area in square feet").fill("1555");
+  await expect(page.getByLabel("3BHK · Series 02 area in square feet")).toHaveValue("1555");
+  await expect(page.getByLabel("2BHK · Series 01 area in square feet")).toHaveValue("1200");
   await page.getByRole("button", { name: "Save Corpus Fund Settings" }).click();
   await expect(page.getByRole("status")).toContainText("Corpus Fund rate and flat areas saved");
   await expect.poll(() => savedAreas.length).toBe(20);

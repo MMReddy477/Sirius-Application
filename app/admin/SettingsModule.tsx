@@ -524,11 +524,16 @@ export default function SettingsModule() {
 
   function renderCorpusSettingsCard() {
     const ratePaisePerSqFt = paiseFromRupees(corpusDraft.ratePerSqFt);
+    const corpusAreaRows = corpusDraft.flats.filter((flat, index, flats) => {
+      if (!getFlatSeriesDetails(flat.flatNumber)) return true;
+      const series = flat.flatNumber.slice(-2);
+      return flats.findIndex(candidate => candidate.flatNumber.slice(-2) === series) === index;
+    });
     const canSave = connected && !loading && !corpusLoading && !corpusLoadError && !savingCorpus && corpusDraft.flats.length > 0
       && savedCorpusDraftJson !== JSON.stringify(corpusDraft);
     return <article className={`${styles.card} ${styles.corpusSettingsCard}`}>
       <CardHeader icon={Wallet} gold>{t("Corpus Fund Settings")}</CardHeader>
-      <p className={styles.helperText}>{t("Set a Corpus Fund rate per square foot and configure each flat's area. Contributions are calculated as rate × area.")}</p>
+      <p className={styles.helperText}>{t("Set a Corpus Fund rate per square foot and configure the area for each flat series. Each series area applies across all floors; contributions are calculated as rate × area.")}</p>
       {corpusLoadError && <p className={styles.errorNotice} role="alert">{corpusLoadError} <button type="button" onClick={() => void loadCorpusSettings()}>{t("Retry")}</button></p>}
       {corpusLoading && <p className={styles.helperText} role="status">{t("Loading Corpus Fund configuration…")}</p>}
       <label className={styles.stackedField}><span>{t("Corpus contribution rate (₹ per sq ft)")}</span><input
@@ -543,19 +548,23 @@ export default function SettingsModule() {
         disabled={!connected || corpusLoading || Boolean(corpusLoadError)}
       /></label>
       <div className={styles.corpusAreaList}>
-        {corpusDraft.flats.map(flat => {
+        {corpusAreaRows.map(flat => {
           const seriesDetails = getFlatSeriesDetails(flat.flatNumber);
           return <label className={styles.corpusAreaRow} key={flat.flatId}>
-          <span><b>{t("Flat")} {flat.flatNumber}</b><small>{seriesDetails
+          <span><b className={seriesDetails ? styles.corpusSeriesBadge : undefined}>{seriesDetails
             ? t("{bedroomCount}BHK · Series {series}", { bedroomCount: seriesDetails.bedroomCount, series: flat.flatNumber.slice(-2) })
-            : t("Floor {floorNumber}", { floorNumber: flat.floorNumber })}</small></span>
+            : `${t("Flat")} ${flat.flatNumber}`}</b><small>{seriesDetails
+              ? t("All floors")
+              : t("Floor {floorNumber}", { floorNumber: flat.floorNumber })}</small></span>
           <input
             type="number"
             min="1"
             max="100000"
             step="1"
             inputMode="numeric"
-            aria-label={t("Flat {flatNumber} area in square feet", { flatNumber: flat.flatNumber })}
+            aria-label={seriesDetails
+              ? t("{bedroomCount}BHK · Series {series} area in square feet", { bedroomCount: seriesDetails.bedroomCount, series: flat.flatNumber.slice(-2) })
+              : t("Flat {flatNumber} area in square feet", { flatNumber: flat.flatNumber })}
             placeholder={t("Area (sq ft)")}
             value={flat.areaSqFt}
             onChange={event => {
