@@ -150,7 +150,7 @@ async function mockMaintenanceApi(page: Page) {
         row.outstandingPaise = "0";
         return route.fulfill({ json: { deletedPayments: 0, deletedBills: 1 } });
       }
-      if (body.action === "clear_unverified" && body.confirmText === "CLEAR UNVERIFIED MAINTENANCE") {
+      if (body.action === "clear_unverified" && body.confirmText === "CLEAR SUBMITTED MAINTENANCE") {
         let deletedPayments = 0;
         let deletedBills = 0;
         rows.forEach(row => {
@@ -298,7 +298,10 @@ test("admin financial cards use selected months and calculate the available bala
       history: [],
     },
   }));
+  await page.route("**/api/admin/expenses", route => route.fulfill({ json: { expenses: [] } }));
   await page.goto("/admin");
+  await page.getByLabel("Reporting year", { exact: true }).selectOption("2026");
+  await page.getByLabel("Reporting month", { exact: true }).selectOption("12");
   const cards = page.locator("article[class*='summaryCard']");
   await expect(cards).toHaveCount(5);
   await expect(cards.nth(0)).toContainText("November 2026 Balance");
@@ -317,7 +320,7 @@ test("admin financial cards use selected months and calculate the available bala
   await expect(cards.nth(3)).toHaveClass(/summaryExpenses/);
   await expect(cards.nth(4)).toHaveClass(/summaryOverall/);
 
-  const reportingMonth = page.getByLabel("Reporting month");
+  const reportingMonth = page.getByLabel("Reporting month", { exact: true });
   const januaryRequest = page.waitForRequest("**/api/public/financial?month=01&year=2026");
   await reportingMonth.selectOption("1");
   await januaryRequest;
@@ -357,19 +360,27 @@ test("admin preview uses approved-only empty states and navigates to modules", a
     status: 503,
     json: { error: { code: "maintenance_unavailable", message: "Maintenance records are unavailable." } },
   }));
+  await page.route("**/api/admin/expenses", route => route.fulfill({ json: { expenses: [] } }));
   await page.goto("/admin");
-  await expect(page.getByRole("heading", { name: "MY ABODE THE SIRIUS" })).toBeVisible();
-  const reportingMonth = page.getByLabel("Reporting month");
-  const reportingYear = page.getByLabel("Reporting year");
-  await expect(reportingMonth.locator("option")).toHaveCount(12);
-  await expect(reportingYear.locator("option").first()).toHaveAttribute("value", "2023");
+  await expect(page.getByRole("heading", { name: "Dashboard Select Month" })).toBeVisible();
+  const financialCards = page.locator("section[aria-label='Financial summary'] article");
+  await expect(financialCards).toHaveCount(5);
+  for (const card of await financialCards.all()) await expect(card).toContainText("—");
+  await expect(page.getByRole("heading", { name: "Quick Actions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Important Reminders" })).toBeVisible();
+  const reportingMonth = page.getByLabel("Reporting month", { exact: true });
+  const reportingYear = page.getByLabel("Reporting year", { exact: true });
+  await expect(reportingMonth.locator("option")).toHaveCount(13);
+  await expect(reportingMonth.locator("option").first()).toHaveAttribute("value", "");
+  await expect(reportingYear.locator("option").first()).toHaveAttribute("value", "");
+  await expect(reportingYear.locator("option").nth(1)).toHaveAttribute("value", "2023");
   await expect(reportingYear.locator("option").last()).toHaveAttribute("value", String(new Date().getFullYear()));
   await reportingYear.selectOption("2023");
   await reportingMonth.selectOption("2");
   await expect(reportingMonth).toHaveValue("2");
   await expect(page.getByLabel("Reporting period")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Expenses", exact: true }).click();
+  await page.getByRole("button", { name: "Expenses & Bills", exact: true }).click();
   await expect(page.getByRole("heading", { name: /^Expenses & Bills/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Add New Expense (with Bill)" })).toBeVisible();
   await expect(page.getByLabel("Tanker supplier")).toBeVisible();
@@ -439,21 +450,25 @@ test("admin workspace keeps mobile navigation and flat cards usable", async ({ p
 });
 
 test("admin dashboard and expense form fit an intermediate tablet viewport", async ({ page }) => {
+  await mockMaintenanceApi(page);
   await page.setViewportSize({ width: 980, height: 900 });
   await page.goto("/admin");
-  await expect(page.getByRole("heading", { name: "MY ABODE THE SIRIUS" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard Select Month" })).toBeVisible();
   const firstMetric = await page.locator("section[aria-label='Financial summary'] article").first().boundingBox();
   expect(firstMetric).not.toBeNull();
   for (const card of await page.locator("section[aria-label='Financial summary'] article").all()) {
     expect((await card.boundingBox())?.y).toBe(firstMetric?.y);
   }
   const floorPanel = await page.getByRole("heading", { name: /Flat-wise Maintenance Status/ }).locator("xpath=ancestor::section[1]").boundingBox();
-  const summaryPanel = await page.getByRole("heading", { name: "Monthly Financial Summary" }).locator("xpath=ancestor::section[1]").boundingBox();
+  const summaryPanel = await page.getByRole("heading", { name: "Quick Actions" }).locator("xpath=ancestor::section[1]").boundingBox();
   expect(floorPanel).not.toBeNull();
   expect(summaryPanel).not.toBeNull();
   expect(summaryPanel?.y).toBe(floorPanel?.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole("button", { name: "Expenses", exact: true }).click();
+  await page.getByRole("button", { name: "Expenses & Bills", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Expenses & Bills", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Expense Register" })).toBeVisible();
+  await page.getByRole("button", { name: "Add Expense" }).click();
   await expect(page.getByRole("heading", { name: "Add New Expense (with Bill)" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -462,27 +477,24 @@ test("admin workspace switches to Telugu", async ({ page }) => {
   await mockMaintenanceApi(page);
   await page.goto("/admin");
   await page.getByRole("button", { name: "Switch language" }).click();
-  await expect(page.getByRole("heading", { name: "డాష్‌బోర్డ్ – నెలవారీ ఖాతాలు" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "డాష్‌బోర్డ్ నెలను ఎంచుకోండి" })).toBeVisible();
   await expect(page.getByText("నమూనా గణాంకాలు · డిజైన్ ప్రివ్యూ")).toHaveCount(0);
   await page.getByRole("button", { name: "నిర్వహణ", exact: true }).last().click();
   await expect(page.getByRole("heading", { name: "నెలవారీ నిర్వహణ రుసుము రిజిస్టర్" })).toBeVisible();
   await expect(page.getByRole("button", { name: "చెల్లింపును నమోదు చేయండి" })).toBeVisible();
 });
 
-test("admin sidebar matches the six primary reference sections", async ({ page }) => {
+test("admin sidebar contains only the seven primary sections", async ({ page }) => {
+  await mockMaintenanceApi(page);
   await page.goto("/admin");
   const brandName = page.locator('a[aria-label="My Abode The Sirius home"] > span:last-child');
   await expect(brandName.locator("b")).toBeVisible();
   await expect(brandName.locator("small")).toBeVisible();
-  expect(await brandName.evaluate(element => {
-    const firstLineTop = element.querySelector("b")?.getBoundingClientRect().top;
-    const secondLineTop = element.querySelector("small")?.getBoundingClientRect().top;
-    return firstLineTop !== undefined && secondLineTop !== undefined && Math.abs(firstLineTop - secondLineTop) < 1;
-  })).toBe(true);
   const sections = [
     "Dashboard",
     "Maintenance",
-    "Expenses",
+    "Corpus Fund",
+    "Expenses & Bills",
     "Water Tankers",
     "Reports",
     "Settings",
@@ -490,9 +502,78 @@ test("admin sidebar matches the six primary reference sections", async ({ page }
   for (const section of sections) {
     await expect(page.getByRole("button", { name: section, exact: true }).first()).toBeVisible();
   }
+  const sidebar = page.getByRole("navigation", { name: "Admin navigation" });
+  await expect(sidebar.getByRole("button")).toHaveCount(7);
   await expect(page.getByRole("button", { name: "Dashboard", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("button", { name: "More modules", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "AMC / Services", exact: true })).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "Staff Payments", exact: true })).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "AMC & Services", exact: true })).toHaveCount(0);
+});
+
+test("Corpus Fund records one full flat-wise contribution separately from maintenance", async ({ page }) => {
+  await mockMaintenanceApi(page);
+  let collected = false;
+  let submittedCollection: Record<string, unknown> | null = null;
+  const contribution = {
+    id: "20000000-0000-4000-8000-000000000101",
+    flatId: "00000000-0000-4000-8000-000000000101",
+    receivedDate: "2026-12-12",
+    amountPaise: "7200000",
+    paymentMode: "upi",
+  };
+  await page.route("**/api/admin/settings/corpus-fund**", async route => {
+    if (route.request().method() === "POST") {
+      submittedCollection = route.request().postDataJSON() as Record<string, unknown>;
+      collected = true;
+      return route.fulfill({ json: { saved: true, collectionId: contribution.id, amountPaise: contribution.amountPaise } });
+    }
+    return route.fulfill({
+      json: {
+        month: new URL(route.request().url()).searchParams.get("month"),
+        ratePaisePerSqFt: "5000",
+        flats: [
+          {
+            flatId: contribution.flatId,
+            flatNumber: "101",
+            floorNumber: 1,
+            areaSqFt: 1440,
+            contributionPaise: "7200000",
+            collection: collected ? contribution : null,
+          },
+          {
+            flatId: "00000000-0000-4000-8000-000000000102",
+            flatNumber: "102",
+            floorNumber: 1,
+            areaSqFt: null,
+            contributionPaise: null,
+            collection: null,
+          },
+        ],
+        collections: collected ? [{ ...contribution, flatNumber: "101" }] : [],
+      },
+    });
+  });
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Corpus Fund", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Corpus Fund", exact: true })).toBeVisible();
+  const summary = page.getByLabel("Corpus Fund summary");
+  await expect(summary.locator("article")).toHaveCount(4);
+  await expect(summary.getByText("₹72,000")).toBeVisible();
+  await expect(page.getByText("Loading Corpus Fund records…")).toHaveCount(0);
+  await expect(page.getByLabel("Month", { exact: true })).toBeEnabled();
+  await expect(page.getByLabel("Year", { exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: /101/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Record full Corpus Fund contribution" })).toBeVisible();
+  await expect(dialog.locator("strong").filter({ hasText: "₹72,000" })).toBeVisible();
+  await expect(dialog.getByLabel("Amount")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Record Full Contribution" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "received from flat 101" })).toBeVisible();
+  await expect.poll(() => submittedCollection).toMatchObject({
+    flatId: contribution.flatId,
+    paymentMode: "upi",
+  });
+  await expect(page.locator("table").getByRole("row").nth(1)).toContainText("101");
 });
 
 test("Settings explains a missing migration and can retry loading", async ({ page }) => {
@@ -514,13 +595,150 @@ test("Settings explains a missing migration and can retry loading", async ({ pag
     });
   });
   await page.goto("/admin");
+  await page.getByLabel("Reporting year", { exact: true }).selectOption("2026");
+  await page.getByLabel("Reporting month", { exact: true }).selectOption("12");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const alert = page.getByRole("region", { name: "Settings" }).getByRole("alert");
   await expect(alert).toContainText("20261208140000_persistent_apartment_settings.sql");
   await expect(alert).toContainText("Displayed values are reference defaults and have not been saved.");
   await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("");
   await page.getByRole("button", { name: "Retry" }).click();
-  await expect.poll(() => settingsLoads).toBe(2);
+  await expect.poll(() => settingsLoads).toBe(6);
+});
+
+test("Corpus Fund schema failures do not block Settings or replace saved values on transient refresh errors", async ({ page }) => {
+  await mockMaintenanceApi(page);
+  let settingsLoads = 0;
+  await page.route("**/api/admin/settings/backups", route => route.fulfill({
+    json: { walgEnabled: false, pitrEnabled: false, latestBackup: null },
+  }));
+  await page.route("**/api/admin/settings/corpus-fund**", route => route.fulfill({
+    status: 503,
+    json: { error: { code: "corpus_fund_lookup_failed", message: "Apply supabase/migrations/20261212130000_corpus_fund_per_square_foot.sql to this Supabase project, then retry." } },
+  }));
+  await page.route("**/api/admin/settings", async route => {
+    settingsLoads += 1;
+    if (settingsLoads === 1) {
+      return route.fulfill({
+        json: {
+          settings: {
+            name: "MY ABODE THE SIRIUS",
+            location: "Bandlaguda Jagir, Hyderabad",
+            monthlyRatePaise: "200000",
+            effectiveFrom: "2026-12",
+            autoCreateMonthlyBills: true,
+            financialYearStart: "2026-04-01",
+            notificationPreferences: {
+              maintenanceDue: true,
+              expenseApproval: false,
+              amcRenewal: true,
+              monthlyAccount: true,
+              generalNotices: true,
+            },
+            whatsappRemindersEnabled: false,
+            whatsappReminderDays: 3,
+            whatsappIncludePendingFlats: true,
+          },
+          users: [],
+          userDirectoryMessage: null,
+          currentUserId: "admin-1",
+          currentUserRole: "admin",
+        },
+      });
+    }
+    return route.fulfill({
+      status: 503,
+      json: { error: { code: "temporary_failure", message: "Settings refresh temporarily unavailable." } },
+    });
+  });
+
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("2000.00");
+  await page.getByRole("tab", { name: "Flats & Maintenance" }).click();
+  await expect(page.getByText(/20261212130000_corpus_fund_per_square_foot\.sql/)).toBeVisible();
+  await expect(page.getByText("Displayed values are reference defaults and have not been saved.")).toHaveCount(0);
+
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect.poll(() => settingsLoads).toBeGreaterThanOrEqual(4);
+  await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("2000.00");
+  await expect(page.getByText("Previously loaded values remain available.")).toBeVisible();
+});
+
+test("Corpus Fund flat area edits follow the apartment's bedroom-series layout", async ({ page }) => {
+  await mockMaintenanceApi(page);
+  const areasBySeries: Record<string, number> = { "01": 1200, "02": 1440, "03": 1500, "04": 1200 };
+  const flats = Array.from({ length: 5 }, (_, floorIndex) => [1, 2, 3, 4].map(series => {
+    const floor = 5 - floorIndex;
+    const flatNumber = `${floor}0${series}`;
+    return {
+      flatId: `00000000-0000-4000-8000-${flatNumber.padStart(12, "0")}`,
+      flatNumber,
+      floorNumber: floor,
+      areaSqFt: areasBySeries[String(series).padStart(2, "0")],
+    };
+  })).flat();
+  let savedAreas: { flatId: string; areaSqFt: number | null }[] = [];
+  await page.route("**/api/admin/settings/backups", route => route.fulfill({
+    json: { walgEnabled: false, pitrEnabled: false, latestBackup: null },
+  }));
+  await page.route("**/api/admin/settings", route => route.fulfill({
+    json: {
+      settings: {
+        name: "MY ABODE THE SIRIUS",
+        location: "Bandlaguda Jagir, Hyderabad",
+        monthlyRatePaise: "200000",
+        effectiveFrom: "2026-12",
+        autoCreateMonthlyBills: true,
+        financialYearStart: "2026-04-01",
+        notificationPreferences: {
+          maintenanceDue: true,
+          expenseApproval: false,
+          amcRenewal: true,
+          monthlyAccount: true,
+          generalNotices: true,
+        },
+        whatsappRemindersEnabled: false,
+        whatsappReminderDays: 3,
+        whatsappIncludePendingFlats: true,
+      },
+      users: [],
+      userDirectoryMessage: null,
+      currentUserId: "admin-1",
+      currentUserRole: "admin",
+    },
+  }));
+  await page.route("**/api/admin/settings/corpus-fund**", async route => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { flatAreas: typeof savedAreas };
+      savedAreas = body.flatAreas;
+      return route.fulfill({ json: { saved: true } });
+    }
+    return route.fulfill({
+      json: {
+        month: "2026-12",
+        ratePaisePerSqFt: "0",
+        flats: flats.map(flat => ({ ...flat, contributionPaise: "0", collection: null })),
+        collections: [],
+      },
+    });
+  });
+
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Flats & Maintenance" }).click();
+  await expect(page.getByText("3BHK · Series 02").first()).toBeVisible();
+  await expect(page.getByLabel("Flat 502 area in square feet")).toHaveValue("1440");
+  await page.getByLabel("Flat 502 area in square feet").fill("1555");
+  await expect(page.getByLabel("Flat 402 area in square feet")).toHaveValue("1555");
+  await expect(page.getByLabel("Flat 501 area in square feet")).toHaveValue("1200");
+  await page.getByRole("button", { name: "Save Corpus Fund Settings" }).click();
+  await expect(page.getByRole("status")).toContainText("Corpus Fund rate and flat areas saved");
+  await expect.poll(() => savedAreas.length).toBe(20);
+  const updatedSeries = savedAreas
+    .filter(area => flats.find(flat => flat.flatId === area.flatId)?.flatNumber.endsWith("02"))
+    .map(area => area.areaSqFt);
+  expect(updatedSeries).toEqual([1555, 1555, 1555, 1555, 1555]);
 });
 
 test("saved maintenance rate syncs to both pages and payment saves mark the amount received", async ({ page }) => {
@@ -536,7 +754,6 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
     financialYearStart: "2026-04-01",
     notificationPreferences: {
       maintenanceDue: true,
-      expenseApproval: true,
       amcRenewal: true,
       monthlyAccount: true,
       generalNotices: true,
@@ -544,7 +761,6 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
     whatsappRemindersEnabled: false,
     whatsappReminderDays: 3,
     whatsappIncludePendingFlats: true,
-    approvalWorkflowEnabled: true,
   });
   let holdNextSettingsRead = false;
   let notifyHeldSettingsReadStarted: (() => void) | undefined;
@@ -597,7 +813,7 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
   await expect(page.getByRole("status").filter({ hasText: "Settings saved to the shared apartment database." })).toBeVisible();
 
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sirius Residency" })).toBeVisible();
+  await expect(page.locator("p").filter({ hasText: "Monthly Maintenance:" })).toContainText("₹4,000.00");
   await expect(page.getByText("₹4,000.00", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Flat 503:/ }).click();
   let dialog = page.getByRole("dialog");
@@ -629,7 +845,7 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
   await expect(dialog.getByLabel("Payment Date")).toHaveValue("");
   await expect(dialog.getByLabel("Transaction / Reference No. (optional)")).toHaveValue("");
   await expect(dialog.getByLabel("Remarks (optional)")).toHaveValue("");
-  await expect(dialog.getByRole("status").filter({ hasText: "Payment saved and verified" })).toBeVisible();
+  await expect(dialog.getByRole("status").filter({ hasText: "Payment recorded." })).toBeVisible();
   await expect(dialog.getByText("Payment history")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Close" }).click();
 
@@ -659,7 +875,7 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
   await dialog.getByLabel("Payment Date").fill("2026-12-10");
   await expect(dialog.getByRole("button", { name: "Save Payment" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Save Payment" }).click();
-  await expect(dialog.getByRole("status").filter({ hasText: "Payment saved and verified" })).toBeVisible();
+  await expect(dialog.getByRole("status").filter({ hasText: "Payment recorded." })).toBeVisible();
 
   await dialog.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -689,62 +905,148 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
   await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("5000.00");
 });
 
-test("expense entry persists private attachments and supports draft and review submission", async ({ page }) => {
+test("expense entry posts directly and preserves private attachments", async ({ page }) => {
   const submissions: string[] = [];
+  let saved = false;
+  let savedExpenseDate = "2026-12-10";
   await page.route("**/api/admin/expenses", async route => {
     if (route.request().method() === "GET") {
-      await route.fulfill({ status: 200, json: { expenses: [] } });
+      await route.fulfill({
+        status: 200,
+        json: {
+          expenses: saved ? [{
+            id: "c2d81770-40f3-4f2e-b3df-c2ed474fc292",
+            category: "water_tanker",
+            expenseDate: savedExpenseDate,
+            amountPaise: "900000",
+            description: "Monthly water delivery",
+            billAvailable: true,
+            billNumber: null,
+            tankerQuantity: "10000.00",
+            tankerCount: 2,
+            tankerSupplier: "Test Water Supplier",
+            tankerRatePaise: "450000",
+            canEdit: true,
+            canDelete: true,
+          }] : [],
+        },
+      });
       return;
     }
     submissions.push(route.request().postDataBuffer()?.toString("utf8") ?? "");
+    saved = true;
     await route.fulfill({ status: 201, json: { expenseId: `expense-${submissions.length}` } });
   });
   await mockMaintenanceApi(page);
   await page.goto("/admin");
-  await page.getByRole("button", { name: "Expenses", exact: true }).click();
+  await page.getByRole("button", { name: "Expenses & Bills", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Expense Register" })).toBeVisible();
+  await page.getByRole("button", { name: "Add Expense" }).click();
   await expect(page.getByRole("heading", { name: "Add New Expense (with Bill)" })).toBeVisible();
+  const todayInApartmentTimezone = await page.evaluate(() => {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const part = (type: string) => parts.find(item => item.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  });
+  const expenseDateField = page.getByLabel("Expense date");
+  await expect(expenseDateField).toHaveValue(todayInApartmentTimezone);
+  savedExpenseDate = todayInApartmentTimezone;
+  await expect(expenseDateField).not.toHaveAttribute("min");
+  await expect(expenseDateField).not.toHaveAttribute("max");
+  await expenseDateField.fill("2030-01-01");
+  await expect(expenseDateField).toHaveValue("2030-01-01");
   await expect(page.getByRole("heading", { name: "Expense Details" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Vendor / Payment Details" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Category-Specific Details" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payment Details" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Water Tanker" })).toBeChecked();
+  await expect(page.getByLabel("Expense category")).toHaveValue("Water Tanker");
+  const categoryGrid = page.locator('[class*="expenseCategoryGrid"]');
+  const paymentOptions = page.locator('[class*="expensePaymentOptions"]');
+  const expenseForm = page.locator('form[class*="expenseForm"]').first();
+  const paymentModeGroup = page.getByRole("group", { name: "Payment mode *" });
+  await expect(categoryGrid.locator("label")).toHaveCount(6);
+  await expect(paymentModeGroup.getByRole("radio", { name: "UPI" })).toBeChecked();
+  await expect(paymentModeGroup.getByRole("radio", { name: "Bank transfer" })).toBeVisible();
+  await expect(paymentModeGroup.getByRole("radio", { name: "Cash" })).toBeVisible();
+  for (const [width, columns] of [[1366, 6], [768, 4], [390, 2]]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => categoryGrid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(columns);
+    await expect.poll(() => expenseForm.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(1);
+    await expect.poll(() => paymentOptions.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(3);
+    await expect.poll(() => paymentOptions.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 1366, height: 900 });
+  const accountReferenceField = page.locator('input[name="accountReference"]');
+  await expect(accountReferenceField).toHaveValue("bank");
+  await paymentModeGroup.getByRole("radio", { name: "Cash" }).check();
+  await expect(accountReferenceField).toHaveValue("cash");
+  await paymentModeGroup.getByRole("radio", { name: "UPI" }).check();
+  await expect(accountReferenceField).toHaveValue("bank");
+  await expect(page.getByText("Cash or bank account")).toHaveCount(0);
   await expect(page.getByLabel("Tanker supplier")).toBeVisible();
-  await page.getByLabel("Expense date").fill("2026-12-10");
-  await page.getByLabel("Expense amount (₹)").fill("9000");
+  await expenseDateField.fill(todayInApartmentTimezone);
+  const ratePerTanker = page.getByLabel("Rate per tanker (₹)");
+  await expect(ratePerTanker).not.toHaveAttribute("readonly");
+  await expect(ratePerTanker).not.toHaveAttribute("required");
+  const totalAmount = page.getByLabel("Total Amount (₹)");
+  await expect(totalAmount).not.toHaveAttribute("readonly");
+  await totalAmount.fill("1000");
+  await expect(totalAmount).toHaveValue("1000");
+  await ratePerTanker.fill("4500");
+  await expect(totalAmount).toHaveValue("4500");
   await page.getByLabel("Number of tankers").fill("2");
-  await expect(page.getByLabel("Rate per tanker (₹)")).toHaveValue("₹4,500");
+  await expect(ratePerTanker).toHaveValue("4500");
+  await expect(totalAmount).toHaveValue("9000");
   await page.getByLabel("Tanker supplier").fill("Test Water Supplier");
   await page.getByLabel("Quantity (litres)").fill("10000");
-  await page.getByLabel("Expense description").fill("Monthly water delivery");
+  await expect(page.getByLabel("Expense description")).toHaveCount(0);
+  await expect(page.getByLabel("Transaction / Reference No.")).toHaveCount(0);
+  await expect(page.getByLabel("Payment proof")).toHaveCount(0);
+  await expect(page.getByLabel("Bill / Invoice number")).toHaveCount(0);
   await page.getByLabel("Upload Bill / Invoice").setInputFiles({
     name: "water-bill.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 test bill"),
   });
-  await page.getByLabel("Request public visibility after approval").check();
-  await page.getByRole("button", { name: "Save as Draft" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Expense draft saved." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save Expense" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /approval/i })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save Expense" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Expense saved to records." })).toBeVisible();
   expect(submissions).toHaveLength(1);
   expect(submissions[0]).toContain("Test Water Supplier");
-  expect(submissions[0]).toContain("approvalStatus");
-  await page.getByLabel("Expense date").fill("2026-12-10");
-  await page.getByLabel("Expense amount (₹)").fill("9000");
-  await page.getByLabel("Tanker supplier").fill("Test Water Supplier");
-  await page.getByLabel("Quantity (litres)").fill("10000");
-  await page.getByLabel("Expense description").fill("Monthly water delivery");
-  await page.getByLabel("Upload Bill / Invoice").setInputFiles({
-    name: "water-bill.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4 test bill"),
-  });
-  await page.getByRole("button", { name: "Submit for Approval" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "submitted for committee review" })).toBeVisible();
-  expect(submissions).toHaveLength(2);
+  expect(submissions[0]).toMatch(/name="paymentMode"\s+upi/);
+  expect(submissions[0]).toMatch(/name="accountReference"\s+bank/);
+  expect(submissions[0]).not.toContain("approvalStatus");
+  await expect(page.getByRole("heading", { name: "Expense Register" })).toBeVisible();
+  await expect(page.getByText("Monthly water delivery")).toBeVisible();
+  await page.getByRole("button", { name: "Water Tankers", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Water Tanker Deliveries", exact: true })).toBeVisible();
+  const tankerTable = page.getByRole("table");
+  await expect(tankerTable.getByRole("cell", { name: "Test Water Supplier" })).toBeVisible();
+  await expect(tankerTable.getByRole("cell", { name: "10,000 L" })).toBeVisible();
+  await expect(tankerTable.getByRole("cell", { name: "₹4,500" })).toBeVisible();
+  await expect(tankerTable.getByRole("cell", { name: "₹9,000" })).toBeVisible();
+  await page.getByRole("button", { name: "Expenses & Bills", exact: true }).click();
+  await expect(page.getByText("Monthly water delivery")).toBeVisible();
+  await page.getByRole("button", { name: "Add Expense" }).click();
+  await expect(page.getByLabel("Expense date")).toHaveValue(todayInApartmentTimezone);
   await page.getByLabel("Expense category").selectOption("Staff Salary");
   await expect(page.getByLabel("Tanker supplier")).toHaveCount(0);
-  await expect(page.getByLabel("Salary month")).toBeVisible();
+  const staffMemberField = page.getByLabel("Staff member / recipient");
+  await expect(staffMemberField).toBeVisible();
+  await expect(staffMemberField.locator("..").locator("svg")).toBeVisible();
+  const salaryMonthField = page.getByLabel("Salary month");
+  await expect(salaryMonthField).toHaveValue(todayInApartmentTimezone.slice(0, 7));
+  await expect(salaryMonthField.locator("..").locator("svg")).toBeVisible();
 });
 
-test("saved draft expenses show a delete icon and refresh after deletion", async ({ page }) => {
+test("saved expenses can be edited and deleted from the register", async ({ page }) => {
   let deleted = false;
+  let edited = false;
   await page.route("**/api/admin/expenses", async route => {
     if (route.request().method() === "GET") {
       await route.fulfill({
@@ -755,14 +1057,19 @@ test("saved draft expenses show a delete icon and refresh after deletion", async
             category: "repairs",
             expenseDate: "2026-12-10",
             amountPaise: "12345",
-            description: "Repair entry",
+            description: edited ? "Updated repair entry" : "Repair entry",
             billAvailable: false,
             billNumber: null,
-            approvalStatus: "draft",
+            canEdit: true,
             canDelete: true,
           }],
         },
       });
+      return;
+    }
+    if (route.request().method() === "PATCH") {
+      edited = true;
+      await route.fulfill({ status: 200, json: { updated: true } });
       return;
     }
     if (route.request().method() === "DELETE") {
@@ -775,13 +1082,19 @@ test("saved draft expenses show a delete icon and refresh after deletion", async
 
   await mockMaintenanceApi(page);
   await page.goto("/admin");
-  await page.getByRole("button", { name: "Expenses", exact: true }).click();
+  await page.getByRole("button", { name: "Expenses & Bills", exact: true }).click();
+  await page.getByRole("button", { name: "Edit expense Repairs" }).click();
+  const editForm = page.locator('form[aria-labelledby="expense-edit-title"]');
+  await editForm.getByLabel("Expense description").fill("Updated repair entry");
+  await editForm.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Expense updated." })).toBeVisible();
+  await expect(page.getByText("Updated repair entry")).toBeVisible();
   const deleteButton = page.getByRole("button", { name: "Delete expense Repairs" });
   await expect(deleteButton).toBeVisible();
   await deleteButton.click();
   const confirmation = page.getByRole("alertdialog", { name: "Delete expense?" });
   await confirmation.getByRole("button", { name: "Delete expense" }).click();
-  await expect(page.getByText("No expense records have been saved.")).toBeVisible();
+  await expect(page.getByText("No expense records have been saved for this month.")).toBeVisible();
 });
 
 test("expense save errors prompt for admin sign-in instead of silently doing nothing", async ({ page }) => {
@@ -791,29 +1104,33 @@ test("expense save errors prompt for admin sign-in instead of silently doing not
   }));
   await mockMaintenanceApi(page);
   await page.goto("/admin");
-  await page.getByRole("button", { name: "Expenses", exact: true }).click();
-  await page.getByLabel("Expense amount (₹)").fill("9000");
+  await page.getByRole("button", { name: "Expenses & Bills", exact: true }).click();
+  await page.getByRole("button", { name: "Add Expense" }).click();
+  await page.getByLabel("Expense date").fill("2026-12-10");
+  await page.getByLabel("Rate per tanker (₹)").fill("4500");
+  await page.getByLabel("Number of tankers").fill("2");
   await page.getByLabel("Tanker supplier").fill("Test Water Supplier");
   await page.getByLabel("Quantity (litres)").fill("10000");
-  await page.getByLabel("Expense description").fill("Monthly water delivery");
   await page.getByLabel("Upload Bill / Invoice").setInputFiles({
     name: "water-bill.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4 test bill"),
   });
-  await page.getByRole("button", { name: "Submit for Approval" }).click();
+  await page.getByRole("button", { name: "Save Expense" }).click();
   await expect(page.getByRole("heading", { name: "Admin sign in required" })).toBeVisible();
   await expect(page.getByLabel("Email address")).toBeVisible();
-  await expect(page.getByLabel("Expense amount (₹)")).toHaveValue("9000");
+  await expect(page.getByLabel("Total Amount (₹)")).toHaveValue("9000");
 });
 
 test("maintenance register shows all flats and queries the selected month", async ({ page }) => {
   const api = await mockMaintenanceApi(page);
   await page.goto("/admin");
+  await page.getByLabel("Reporting year", { exact: true }).selectOption("2026");
+  await page.getByLabel("Reporting month", { exact: true }).selectOption("12");
   await expect(page.getByRole("button", { name: /Flat 501: Fully paid/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Flat 502: Partial/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Flat 503: Unpaid/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Flat 504: No billing data/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Flat 504: Not Billed/ })).toBeVisible();
   await page.getByRole("button", { name: "Maintenance", exact: true }).last().click();
   await expect(page.getByRole("heading", { name: "Monthly Maintenance Register" })).toBeVisible();
   await expect(page.getByLabel("Month", { exact: true })).toBeVisible();
@@ -858,8 +1175,9 @@ test("maintenance delete actions cover pending payments and unpaid bills across 
   await page.goto("/admin");
   await page.getByRole("button", { name: "Maintenance", exact: true }).last().click();
 
-  await page.getByRole("button", { name: /Review Pending Payments/ }).click();
+  await page.getByRole("button", { name: /Flat 101:.*Submitted/ }).click();
   const paymentDialog = page.getByRole("dialog");
+  await paymentDialog.getByRole("button", { name: "View payment history" }).click();
   await expect(paymentDialog.getByRole("button", { name: "Delete pending payment" })).toBeVisible();
   await paymentDialog.getByRole("button", { name: "Delete pending payment" }).click();
   await expect(paymentDialog.getByText("No payments recorded for this month.")).toBeVisible();
@@ -870,9 +1188,9 @@ test("maintenance delete actions cover pending payments and unpaid bills across 
   await unpaidBillDelete.click();
   await expect(page.getByRole("button", { name: /Flat 503: Not billed/ })).toBeVisible();
 
-  await page.getByRole("button", { name: /Clear unverified payments and unpaid bills/ }).click();
-  const cleanupDialog = page.getByRole("alertdialog", { name: "Clear unverified maintenance data?" });
-  await cleanupDialog.getByLabel("Type CLEAR UNVERIFIED MAINTENANCE to confirm.").fill("CLEAR UNVERIFIED MAINTENANCE");
+  await page.getByRole("button", { name: /Clear submitted payments and unpaid bills/ }).click();
+  const cleanupDialog = page.getByRole("alertdialog", { name: "Clear submitted maintenance data?" });
+  await cleanupDialog.getByLabel("Type CLEAR SUBMITTED MAINTENANCE to confirm.").fill("CLEAR SUBMITTED MAINTENANCE");
   await cleanupDialog.getByRole("button", { name: "Clear records" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Cleanup complete" })).toContainText("Automatic billing was paused");
   await expect(page.getByRole("button", { name: /Flat 101: Not billed/ })).toBeVisible();
@@ -944,9 +1262,11 @@ test("one admin records maintenance payments and they are credited immediately",
   await dialog.getByRole("button", { name: "Save Payment" }).click();
   expect(api.getSubmittedReceivedTime()).toMatch(/^\d{2}:\d{2}$/);
   expect(api.getSubmittedReceivedAt()).toMatch(/^2026-12-1[12]T\d{2}:\d{2}:00\.000Z$/);
-  await expect(dialog.getByRole("status").filter({ hasText: "Payment saved and verified" })).toBeVisible();
+  await expect(dialog.getByRole("status").filter({ hasText: "Payment recorded." })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: /^101/ }).getByRole("img", { name: "Received" })).toBeVisible();
-  await expect(dialog.getByText("Payment history")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "View payment history" })).toBeVisible();
+  await dialog.getByRole("button", { name: "View payment history" }).click();
+  await expect(dialog.getByRole("table").getByRole("row").nth(1)).toContainText("Received");
   await dialog.getByRole("button", { name: "Close" }).click();
   const paymentRow = page.getByRole("row").filter({ hasText: "101" });
   await expect(paymentRow.locator("td").nth(3)).toHaveText("₹1,200");
@@ -961,7 +1281,7 @@ test("one admin records maintenance payments and they are credited immediately",
   expect(download.suggestedFilename()).toBe(`${api.receiptNumber}.pdf`);
 });
 
-test("one admin can verify a legacy pending maintenance payment", async ({ page }) => {
+test("legacy pending maintenance submissions have no approval action", async ({ page }) => {
   const api = await mockMaintenanceApi(page);
   const flat101 = api.rows.find(row => row.flat === "101");
   if (!flat101) throw new Error("Maintenance fixture flat 101 was not created.");
@@ -977,13 +1297,11 @@ test("one admin can verify a legacy pending maintenance payment", async ({ page 
   }];
   await page.goto("/admin");
   await page.getByRole("button", { name: "Maintenance", exact: true }).last().click();
-  await page.getByRole("button", { name: /Review Pending Payments/ }).click();
+  await page.getByRole("button", { name: /Flat 101:.*Submitted/ }).click();
   const dialog = page.getByRole("dialog");
-  const verifyButton = dialog.getByRole("button", { name: "Verify payment" });
-  await expect(verifyButton).toBeEnabled();
-  await verifyButton.click();
-  await expect(dialog.getByRole("table").getByRole("row").nth(1)).toContainText("Received");
-  await expect(page.getByRole("row").filter({ hasText: /^101/ }).getByRole("img", { name: "Received" })).toBeVisible();
+  await dialog.getByRole("button", { name: "View payment history" }).click();
+  await expect(dialog.getByRole("table").getByRole("row").nth(1)).toContainText("Submitted");
+  await expect(dialog.getByRole("button", { name: /Verify payment|Approve payment/i })).toHaveCount(0);
 });
 
 test("maintenance register defaults to this month and bill generation does not duplicate bills", async ({ page }) => {
@@ -997,9 +1315,8 @@ test("maintenance register defaults to this month and bill generation does not d
   const [currentYear, currentMonth] = currentPeriod.split("-");
   await expect(page.getByLabel("Year", { exact: true })).toHaveValue(currentYear);
   await expect(page.getByLabel("Month", { exact: true })).toHaveValue(String(Number(currentMonth)));
-  await expect(page.getByRole("status").filter({ hasText: "Monthly bills generated: 1." })).toBeVisible();
   await page.getByRole("button", { name: "Generate Monthly Bills" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Monthly bills generated: 0." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Monthly bills generated: 1." })).toBeVisible();
   await page.getByRole("button", { name: "Generate Monthly Bills" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Monthly bills generated: 0." })).toBeVisible();
   await expect(page.getByRole("button", { name: /Flat 102: Unpaid/ })).toBeVisible();
@@ -1052,6 +1369,8 @@ test("Reports centralizes Excel downloads and exports the authorized maintenance
 test("saved maintenance payment markers match between Dashboard and Maintenance for all 20 flats", async ({ page }) => {
   await mockMaintenanceApi(page);
   await page.goto("/admin");
+  await page.getByLabel("Reporting year", { exact: true }).selectOption("2026");
+  await page.getByLabel("Reporting month", { exact: true }).selectOption("12");
   const dashboardTiles = page.locator('[class*="flatCard"]');
   await expect(dashboardTiles).toHaveCount(20);
   const dashboardStatuses = await dashboardTiles.evaluateAll(tiles =>
@@ -1089,74 +1408,55 @@ test("dashboard and reports do not expose randomized preview records", async ({ 
   await expect(page.getByText("RANDOMIZED DEMO DATA")).toHaveCount(0);
 });
 
-test("notification and profile controls open actionable menus", async ({ page }) => {
-  const rows = createMaintenanceRows();
-  const flat = rows.find(row => row.flat === "101");
-  if (!flat) throw new Error("Maintenance fixture flat 101 was not created.");
-  flat.pendingPayments = [{
-    id: "pending-payment-1",
-    amountPaise: "100000",
-    receivedAt: "2026-12-10T05:00:00.000Z",
-    paymentMode: "upi",
-    receiptNumber: "SIR-202612-PENDING",
-    createdBy: "admin-2",
-    transactionReference: "test-reference",
-    remarks: null,
-  }];
-  await page.route("**/api/admin/maintenance**", async route => {
-    const month = new URL(route.request().url()).searchParams.get("month") ?? "2026-12";
-    rows.forEach(row => { row.billingMonth = month; });
-    await route.fulfill({
-      json: { month, apartmentName: "MY ABODE THE SIRIUS", userId: "admin-1", monthlyMaintenancePaise: "200000", flats: rows },
-    });
-  });
+test("profile controls open actionable menus without approval actions", async ({ page }) => {
+  await mockMaintenanceApi(page);
   await page.goto("/admin");
-  await page.getByRole("button", { name: "Notifications" }).click();
-  const notificationDialog = page.getByRole("dialog", { name: "Notifications" });
-  await expect(notificationDialog).toContainText("Flat 101");
-  await expect(notificationDialog).toContainText("₹1,000");
-  const notificationBox = await notificationDialog.boundingBox();
-  const profileButtonBox = await page.getByRole("button", { name: "Admin" }).boundingBox();
-  const notificationTextBox = await notificationDialog.getByRole("listitem").first().locator("span").boundingBox();
-  const reviewButtonBox = await notificationDialog.getByRole("button", { name: "Review" }).boundingBox();
-  if (!notificationBox || !profileButtonBox || !notificationTextBox || !reviewButtonBox) {
-    throw new Error("Notification menu layout could not be measured.");
-  }
-  expect(notificationBox.y).toBeGreaterThan(profileButtonBox.y + profileButtonBox.height);
-  expect(notificationTextBox.x + notificationTextBox.width).toBeLessThanOrEqual(reviewButtonBox.x);
-  await notificationDialog.getByRole("button", { name: "Review" }).click();
-  const maintenanceDialog = page.getByRole("dialog", { name: /Flat 101.*Maintenance Payment/ });
-  await expect(maintenanceDialog.getByText("Payment history")).toBeVisible();
-  await expect(maintenanceDialog.getByRole("button", { name: "Verify payment" })).toBeVisible();
-  await maintenanceDialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: /approval|verify payment/i })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Admin" }).click();
   const profileMenu = page.getByRole("menu", { name: "Admin account" });
   await expect(profileMenu.getByRole("menuitem", { name: "Settings" })).toBeVisible();
   await expect(profileMenu.getByRole("menuitem", { name: "Sign out" })).toBeEnabled();
   await profileMenu.getByRole("menuitem", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Settings" })).toBeVisible();
 });
 
 test("staff and AMC tabs show empty records and leave entry values blank", async ({ page }) => {
+  await mockMaintenanceApi(page);
   await page.goto("/admin");
-  await page.getByRole("button", { name: "Staff Payments", exact: true }).last().click();
+  await page.getByRole("button", { name: "Expenses & Bills", exact: true }).click();
+  await page.getByRole("tab", { name: "Staff Payments" }).click();
   await page.getByRole("button", { name: "Record staff payment" }).click();
+  await expect(page.getByRole("heading", { name: "Staff Details" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payment Details" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bill / Acknowledgement" })).toBeVisible();
   await page.getByLabel("Payment type").selectOption("Dasara Mamulu");
   await expect(page.getByLabel("Amount (₹)")).toHaveValue("");
   await expect(page.getByLabel("Applicable festival")).toHaveValue("");
   await expect(page.getByLabel("Payment date")).toHaveValue("");
-  await expect(page.getByText("No staff payment records have been saved.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "No staff payment records have been saved.", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "AMC / Services", exact: true }).last().click();
+  await page.getByRole("tab", { name: "AMC & Services" }).click();
   await page.getByRole("button", { name: "Add AMC Payment" }).click();
+  await expect(page.getByRole("heading", { name: "Contract Details" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payment Details" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bill / Invoice" })).toBeVisible();
   await expect(page.getByLabel("Link contract")).toHaveValue("");
   await expect(page.getByLabel("Amount paid (₹)")).toHaveValue("");
   await expect(page.getByLabel("Payment date")).toHaveValue("");
-  await expect(page.getByText("No service contracts have been saved.")).toBeVisible();
+  await expect(page.getByText("No service contracts have been saved.", { exact: true })).toBeVisible();
+});
+
+test("dashboard Pay Watchman action opens the Staff Payments tab", async ({ page }) => {
+  await mockMaintenanceApi(page);
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Pay Watchman", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Staff Payments" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Record staff payment" })).toBeVisible();
 });
 
 test("document register starts empty and mobile layout fits the viewport", async ({ page }) => {
+  await mockMaintenanceApi(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin");
   await page.getByRole("button", { name: "More", exact: true }).click();

@@ -2,17 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  ArrowRight, Bell, Building2, CalendarDays, ChartNoAxesCombined, Check, CheckCircle2, ChevronDown,
-  Cloud, Coins, Database, FileText, Globe, HardDrive, Info, MapPin, MessageCircle,
-  MoreVertical, Plus, RefreshCw, Settings, ShieldCheck, Users,
+  Bell, Building2, CalendarDays, ChartNoAxesCombined, Check, CheckCircle2, ChevronDown,
+  Cloud, Coins, Database, Globe, HardDrive, Info, MapPin, MessageCircle,
+  MoreVertical, Plus, RefreshCw, Settings, Users, Wallet,
 } from "lucide-react";
 import { useLanguage } from "@/src/lib/language";
+import { getFlatSeriesDetails } from "@/src/lib/apartment/flat-layout";
 import styles from "./settings.module.css";
 
 type SettingsTab = "General" | "Flats & Maintenance" | "Users & Access" | "Notifications" | "Backup & Data" | "Public Page";
 type NotificationPreferences = {
   maintenanceDue: boolean;
-  expenseApproval: boolean;
   amcRenewal: boolean;
   monthlyAccount: boolean;
   generalNotices: boolean;
@@ -28,7 +28,6 @@ type SettingsDraft = {
   whatsappRemindersEnabled: boolean;
   whatsappReminderDays: number;
   whatsappIncludePendingFlats: boolean;
-  approvalWorkflowEnabled: boolean;
 };
 type UserRecord = { id: string; email: string | null; role: string; active: boolean };
 type BackupStatus = {
@@ -36,12 +35,20 @@ type BackupStatus = {
   pitrEnabled: boolean;
   latestBackup: { insertedAt: string; isPhysical: boolean; status: string } | null;
 };
+type CorpusFundDraft = {
+  ratePerSqFt: string;
+  flats: { flatId: string; flatNumber: string; floorNumber: number; areaSqFt: string }[];
+};
 type SettingsResponse = {
   settings: Omit<SettingsDraft, "monthlyRate"> & { monthlyRatePaise: string };
   users: UserRecord[];
   userDirectoryMessage: string | null;
   currentUserId: string;
   currentUserRole: "super_admin" | "admin";
+};
+type CorpusFundSettingsResponse = {
+  ratePaisePerSqFt: string;
+  flats: { flatId: string; flatNumber: string; floorNumber: number; areaSqFt: number | null }[];
 };
 type ApiError = { error?: { message?: string } };
 
@@ -56,7 +63,6 @@ const tabs: { label: SettingsTab; icon: typeof Settings }[] = [
 
 const defaultPreferences: NotificationPreferences = {
   maintenanceDue: true,
-  expenseApproval: true,
   amcRenewal: true,
   monthlyAccount: true,
   generalNotices: true,
@@ -83,6 +89,14 @@ function paiseFromRupees(value: string) {
   return (BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"))).toString();
 }
 
+function corpusContributionLabel(rateRupees: string, areaSqFt: string) {
+  const ratePaise = paiseFromRupees(rateRupees);
+  if (ratePaise === null || !/^[1-9]\d*$/.test(areaSqFt)) return "—";
+  const amountPaise = BigInt(ratePaise) * BigInt(areaSqFt);
+  if (amountPaise > 9223372036854775807n) return "—";
+  return `₹${rupeesFromPaise(amountPaise.toString())}`;
+}
+
 function defaultDraft(): SettingsDraft {
   return {
     name: "MY ABODE THE SIRIUS",
@@ -95,7 +109,6 @@ function defaultDraft(): SettingsDraft {
     whatsappRemindersEnabled: false,
     whatsappReminderDays: 3,
     whatsappIncludePendingFlats: true,
-    approvalWorkflowEnabled: true,
   };
 }
 
@@ -141,7 +154,16 @@ export default function SettingsModule() {
   const [draft, setDraft] = useState<SettingsDraft>(defaultDraft);
   const draftRef = useRef(draft);
   const settingsRequestId = useRef(0);
+  const hasLoadedSettingsRef = useRef(false);
   const [savedDraftJson, setSavedDraftJson] = useState<string | null>(null);
+  const [corpusDraft, setCorpusDraft] = useState<CorpusFundDraft>({ ratePerSqFt: "0.00", flats: [] });
+  const corpusDraftRef = useRef(corpusDraft);
+  const savedCorpusDraftJsonRef = useRef<string | null>(null);
+  const [savedCorpusDraftJson, setSavedCorpusDraftJson] = useState<string | null>(null);
+  const [savingCorpus, setSavingCorpus] = useState(false);
+  const [corpusNotice, setCorpusNotice] = useState("");
+  const [corpusLoadError, setCorpusLoadError] = useState("");
+  const [corpusLoading, setCorpusLoading] = useState(false);
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [currentUserId, setCurrentUserId] = useState("");
   const [currentUserRole, setCurrentUserRole] = useState<"super_admin" | "admin">("admin");
@@ -168,13 +190,37 @@ export default function SettingsModule() {
     });
   }, []);
 
+  const updateCorpusDraft = useCallback((update: (current: CorpusFundDraft) => CorpusFundDraft) => {
+    setCorpusDraft(current => {
+      const updatedDraft = update(current);
+      corpusDraftRef.current = updatedDraft;
+      return updatedDraft;
+    });
+  }, []);
+
   const loadSettings = useCallback(async (expectedDraftJson?: string, showLoading = true) => {
     const requestId = ++settingsRequestId.current;
     if (showLoading) setLoading(true);
     setLoadError("");
     try {
-      const response = await fetch("/api/admin/settings", { cache: "no-store" });
-      if (!response.ok) throw new Error(await messageFrom(response));
+      let response: Response | null = null;
+      let lastError: Error | null = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const candidate = await fetch("/api/admin/settings", { cache: "no-store" });
+          if (candidate.ok) {
+            response = candidate;
+            break;
+          }
+          lastError = new Error(await messageFrom(candidate));
+          if (candidate.status < 500 || attempt === 2) throw lastError;
+        } catch (error) {
+          if (error === lastError || attempt === 2) throw error;
+          lastError = error instanceof Error ? error : new Error("Settings could not be loaded.");
+        }
+        await new Promise(resolve => window.setTimeout(resolve, 250 * (attempt + 1)));
+      }
+      if (!response) throw lastError ?? new Error("Settings could not be loaded.");
       const payload = await response.json() as SettingsResponse;
       const loadedDraft = {
         ...payload.settings,
@@ -192,17 +238,58 @@ export default function SettingsModule() {
       setCurrentUserId(payload.currentUserId);
       setCurrentUserRole(payload.currentUserRole);
       setConnected(true);
+      hasLoadedSettingsRef.current = true;
       return payload.settings.monthlyRatePaise;
     } catch (error) {
       if (requestId !== settingsRequestId.current
         || (expectedDraftJson !== undefined && JSON.stringify(draftRef.current) !== expectedDraftJson)) {
         return null;
       }
-      setConnected(false);
-      setLoadError(error instanceof Error ? error.message : "Settings could not be loaded.");
+      const message = error instanceof Error ? error.message : "Settings could not be loaded.";
+      if (hasLoadedSettingsRef.current) {
+        setNotice(`Settings could not be refreshed. Previously loaded values remain available. ${message}`);
+      } else {
+        setConnected(false);
+        setLoadError(message);
+      }
       return null;
     } finally {
       if (showLoading && requestId === settingsRequestId.current) setLoading(false);
+    }
+  }, []);
+
+  const loadCorpusSettings = useCallback(async () => {
+    setCorpusLoading(true);
+    setCorpusLoadError("");
+    try {
+      const month = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
+      const response = await fetch(`/api/admin/settings/corpus-fund?month=${encodeURIComponent(month)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(await messageFrom(response));
+      const payload = await response.json() as CorpusFundSettingsResponse;
+      if (!/^(0|[1-9]\d*)$/.test(payload.ratePaisePerSqFt) || !Array.isArray(payload.flats)) {
+        throw new Error("The Corpus Fund settings service returned invalid data.");
+      }
+      const loadedCorpusDraft: CorpusFundDraft = {
+        ratePerSqFt: rupeesFromPaise(payload.ratePaisePerSqFt),
+        flats: payload.flats.map(flat => ({
+          flatId: flat.flatId,
+          flatNumber: flat.flatNumber,
+          floorNumber: flat.floorNumber,
+          areaSqFt: flat.areaSqFt === null ? "" : String(flat.areaSqFt),
+        })),
+      };
+      const currentCorpusDraftJson = JSON.stringify(corpusDraftRef.current);
+      if (savedCorpusDraftJsonRef.current === null || currentCorpusDraftJson === savedCorpusDraftJsonRef.current) {
+        const loadedCorpusDraftJson = JSON.stringify(loadedCorpusDraft);
+        corpusDraftRef.current = loadedCorpusDraft;
+        setCorpusDraft(loadedCorpusDraft);
+        savedCorpusDraftJsonRef.current = loadedCorpusDraftJson;
+        setSavedCorpusDraftJson(loadedCorpusDraftJson);
+      }
+    } catch (error) {
+      setCorpusLoadError(error instanceof Error ? error.message : "Corpus Fund settings could not be loaded.");
+    } finally {
+      setCorpusLoading(false);
     }
   }, []);
 
@@ -225,6 +312,12 @@ export default function SettingsModule() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadBackups, loadSettings]);
+
+  useEffect(() => {
+    if (!connected) return;
+    const timer = window.setTimeout(() => void loadCorpusSettings(), 0);
+    return () => window.clearTimeout(timer);
+  }, [connected, loadCorpusSettings]);
 
   useEffect(() => {
     if (!connected || saving || savedDraftJson === null || JSON.stringify(draft) !== savedDraftJson) return;
@@ -275,6 +368,50 @@ export default function SettingsModule() {
       setSaving(false);
     }
   }, [connected, draft, loadSettings, saving]);
+
+  const saveCorpusSettings = useCallback(async () => {
+    if (!connected || savingCorpus || !corpusDraft.flats.length) return;
+    const ratePaisePerSqFt = paiseFromRupees(corpusDraft.ratePerSqFt);
+    if (ratePaisePerSqFt === null || BigInt(ratePaisePerSqFt) > 9223372036854775807n) {
+      setCorpusNotice("Enter a valid Corpus Fund rate using up to two decimal places.");
+      return;
+    }
+    const flatAreas: { flatId: string; areaSqFt: number | null }[] = [];
+    for (const flat of corpusDraft.flats) {
+      if (!flat.areaSqFt) {
+        flatAreas.push({ flatId: flat.flatId, areaSqFt: null });
+        continue;
+      }
+      if (!/^[1-9]\d*$/.test(flat.areaSqFt) || Number(flat.areaSqFt) > 100000) {
+        setCorpusNotice(`Enter a whole-number area between 1 and 100,000 sq ft for flat ${flat.flatNumber}, or leave it blank.`);
+        return;
+      }
+      if (BigInt(ratePaisePerSqFt) * BigInt(flat.areaSqFt) > 9223372036854775807n) {
+        setCorpusNotice(`The calculated contribution for flat ${flat.flatNumber} exceeds the supported amount.`);
+        return;
+      }
+      flatAreas.push({ flatId: flat.flatId, areaSqFt: Number(flat.areaSqFt) });
+    }
+
+    setSavingCorpus(true);
+    setCorpusNotice("");
+    try {
+      const response = await fetch("/api/admin/settings/corpus-fund", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ratePaisePerSqFt, flatAreas }),
+      });
+      if (!response.ok) throw new Error(await messageFrom(response));
+      const persistedJson = JSON.stringify(corpusDraft);
+      savedCorpusDraftJsonRef.current = persistedJson;
+      setSavedCorpusDraftJson(persistedJson);
+      setCorpusNotice("Corpus Fund rate and flat areas saved to the shared apartment settings.");
+    } catch (error) {
+      setCorpusNotice(error instanceof Error ? error.message : "Corpus Fund settings could not be saved.");
+    } finally {
+      setSavingCorpus(false);
+    }
+  }, [connected, corpusDraft, savingCorpus]);
 
   const inviteUser = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -385,6 +522,63 @@ export default function SettingsModule() {
     </article>;
   }
 
+  function renderCorpusSettingsCard() {
+    const ratePaisePerSqFt = paiseFromRupees(corpusDraft.ratePerSqFt);
+    const canSave = connected && !loading && !corpusLoading && !corpusLoadError && !savingCorpus && corpusDraft.flats.length > 0
+      && savedCorpusDraftJson !== JSON.stringify(corpusDraft);
+    return <article className={`${styles.card} ${styles.corpusSettingsCard}`}>
+      <CardHeader icon={Wallet} gold>{t("Corpus Fund Settings")}</CardHeader>
+      <p className={styles.helperText}>{t("Set a Corpus Fund rate per square foot and configure each flat's area. Contributions are calculated as rate × area.")}</p>
+      {corpusLoadError && <p className={styles.errorNotice} role="alert">{corpusLoadError} <button type="button" onClick={() => void loadCorpusSettings()}>{t("Retry")}</button></p>}
+      {corpusLoading && <p className={styles.helperText} role="status">{t("Loading Corpus Fund configuration…")}</p>}
+      <label className={styles.stackedField}><span>{t("Corpus contribution rate (₹ per sq ft)")}</span><input
+        type="number"
+        min="0"
+        step="0.01"
+        value={corpusDraft.ratePerSqFt}
+        onChange={event => {
+          const value = event.target.value;
+          updateCorpusDraft(current => ({ ...current, ratePerSqFt: value }));
+        }}
+        disabled={!connected || corpusLoading || Boolean(corpusLoadError)}
+      /></label>
+      <div className={styles.corpusAreaList}>
+        {corpusDraft.flats.map(flat => {
+          const seriesDetails = getFlatSeriesDetails(flat.flatNumber);
+          return <label className={styles.corpusAreaRow} key={flat.flatId}>
+          <span><b>{t("Flat")} {flat.flatNumber}</b><small>{seriesDetails
+            ? t("{bedroomCount}BHK · Series {series}", { bedroomCount: seriesDetails.bedroomCount, series: flat.flatNumber.slice(-2) })
+            : t("Floor {floorNumber}", { floorNumber: flat.floorNumber })}</small></span>
+          <input
+            type="number"
+            min="1"
+            max="100000"
+            step="1"
+            inputMode="numeric"
+            aria-label={t("Flat {flatNumber} area in square feet", { flatNumber: flat.flatNumber })}
+            placeholder={t("Area (sq ft)")}
+            value={flat.areaSqFt}
+            onChange={event => {
+              const value = event.target.value;
+              updateCorpusDraft(current => ({
+                ...current,
+                flats: current.flats.map(item => item.flatNumber.slice(-2) === flat.flatNumber.slice(-2)
+                  ? { ...item, areaSqFt: value }
+                  : item),
+              }));
+            }}
+            disabled={!connected || corpusLoading || Boolean(corpusLoadError)}
+          />
+          <small>{t("Contribution")}: {ratePaisePerSqFt === null ? "—" : corpusContributionLabel(corpusDraft.ratePerSqFt, flat.areaSqFt)}</small>
+        </label>;
+        })}
+        {!corpusDraft.flats.length && <p className={styles.helperText}>{t("No active flats were returned by the apartment settings service.")}</p>}
+      </div>
+      {corpusNotice && <p className={corpusNotice.includes("could not") || corpusNotice.includes("Enter") || corpusNotice.includes("exceeds") ? styles.errorNotice : styles.successNotice} role="status">{corpusNotice}</p>}
+      <div className={styles.cardSave}><SaveButton onClick={() => void saveCorpusSettings()} disabled={!canSave}>{savingCorpus ? t("Saving…") : t("Save Corpus Fund Settings")}</SaveButton></div>
+    </article>;
+  }
+
   function renderFinancialYearCard() {
     return <article className={`${styles.card} ${styles.financialYearCard}`}>
       <CardHeader icon={CalendarDays} gold>{t("Financial Year")}</CardHeader>
@@ -448,7 +642,6 @@ export default function SettingsModule() {
   function renderNotificationsCard() {
     const entries: [keyof NotificationPreferences, string, typeof Bell][] = [
       ["maintenanceDue", "Maintenance due reminders", Coins],
-      ["expenseApproval", "Expense approval alerts", FileText],
       ["amcRenewal", "AMC renewal reminders", Settings],
       ["monthlyAccount", "Monthly account published", ChartNoAxesCombined],
       ["generalNotices", "General notices & updates", Bell],
@@ -508,30 +701,20 @@ export default function SettingsModule() {
     </article>;
   }
 
-  function renderApprovalCard() {
-    return <article className={`${styles.card} ${styles.approvalCard}`}>
-      <div className={styles.cardHeaderRow}>
-        <CardHeader icon={ShieldCheck} gold>{t("Public Information – Approval Workflow")}</CardHeader>
-        <div className={styles.approvalToggle}><span>{t("Enable approval workflow")}</span><Toggle label={t("Enable approval workflow")} checked={draft.approvalWorkflowEnabled} onChange={approvalWorkflowEnabled => updateDraft({ approvalWorkflowEnabled })} disabled={!connected} /></div>
-      </div>
-      <div className={styles.workflow}>
-        <div><b>1</b><span><strong>{t("Add / Update")}</strong><small>{t("Accounts, expenses, bills")}</small></span></div>
-        <ArrowRight size={17} />
-        <div><b>2</b><span><strong>{t("Committee Approval")}</strong><small>{t("Review & approve")}</small></span></div>
-        <ArrowRight size={17} />
-        <div><b>3</b><span><strong>{t("Publish to Public Page")}</strong><small>{t("Transparent & safe view")}</small></span></div>
-      </div>
-      <p className={styles.helperText}>{t("Database authorization still requires an independent reviewer for public financial publication, even if this display preference is disabled.")}</p>
+  function renderPublicPageCard() {
+    return <article className={`${styles.card} ${styles.publicPageCard}`}>
+      <CardHeader icon={Globe} gold>{t("Public Page")}</CardHeader>
+      <p className={styles.helperText}>{t("Authorized Admins publish public financial updates immediately when they save.")}</p>
     </article>;
   }
 
   const tabContent = () => {
     const focused = `${styles.settingsGrid} ${styles.settingsGridFocused}`;
-    if (activeTab === "Flats & Maintenance") return <div className={focused}>{renderFlatCard()}{renderMaintenanceCard()}</div>;
+    if (activeTab === "Flats & Maintenance") return <div className={focused}>{renderFlatCard()}{renderMaintenanceCard()}{renderCorpusSettingsCard()}</div>;
     if (activeTab === "Users & Access") return <div className={focused}>{renderUsersCard()}</div>;
     if (activeTab === "Notifications") return <div className={focused}>{renderNotificationsCard()}{renderWhatsAppCard()}</div>;
     if (activeTab === "Backup & Data") return <div className={`${focused} ${styles.settingsGridBackup}`}>{renderBackupCard()}{renderMaintenanceCard()}</div>;
-    if (activeTab === "Public Page") return <div className={focused}>{renderApprovalCard()}</div>;
+    if (activeTab === "Public Page") return <div className={focused}>{renderPublicPageCard()}</div>;
     return <div className={styles.settingsGrid}>
       {renderApartmentCard()}
       {renderFlatCard()}
@@ -541,7 +724,7 @@ export default function SettingsModule() {
       {renderNotificationsCard()}
       {renderWhatsAppCard()}
       {renderBackupCard()}
-      {renderApprovalCard()}
+      {renderPublicPageCard()}
     </div>;
   };
 

@@ -222,7 +222,7 @@
 .flatSearch input { width: 100%; min-width: 0; padding: 0; color: var(--admin-text); background: transparent; border: 0; outline: 0; font-size: 10px; }
 .quickActionsPanel { padding: 14px; }
 .quickActionHeadingIcon { color: #dca000; }
-.quickActionGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 13px; }
+.quickActionGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-top: 13px; }
 .quickAction { display: flex; min-width: 0; min-height: 98px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 6px; border: 1px solid transparent; border-radius: 11px; box-shadow: 0 2px 4px #183d3217; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
 .quickAction:hover { transform: translateY(-2px); box-shadow: 0 4px 10px #183d3224; }
 .quickAction span { max-width: 120px; color: #14211e; font-size: 11px; font-weight: 700; line-height: 1.25; text-align: center; }
@@ -267,6 +267,22 @@
 .expenseTable th:nth-child(4),.expenseTable td:nth-child(4) { width: 20%; }
 .expenseTable td:nth-child(3) { overflow-wrap: anywhere; white-space: normal; font-weight: 700; text-align: right; }
 .expenseTable td:nth-child(4) { text-align: right; font-weight: 750; }
+.recentExpenseTable { width: 100%; border-collapse: collapse; font-size: 10px; }
+.recentExpenseTable th { padding: 8px 6px; color: var(--admin-muted); border-bottom: 1px solid var(--admin-line); font-size: 9px; text-align: left; }
+.recentExpenseTable td { padding: 9px 6px; color: var(--admin-text); border-bottom: 1px solid var(--admin-line); line-height: 1.4; }
+.recentExpenseTable td:nth-child(2) { max-width: 130px; overflow-wrap: anywhere; }
+.recentExpenseTable td:nth-child(4) { font-weight: 750; white-space: nowrap; }
+.recentExpenseTable td:last-child { color: var(--admin-teal); white-space: nowrap; }
+.expenseError { margin: 18px 5px; color: #b42318; font-size: 11px; text-align: center; }
+.reminderList { display: grid; gap: 8px; margin: 13px 0 0; padding: 0; list-style: none; }
+.reminderList li { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid transparent; border-radius: 7px; }
+.reminderList li > span { display: grid; min-width: 0; gap: 4px; }
+.reminderList li strong { color: var(--admin-text); font-size: 10px; }
+.reminderList li small { color: var(--admin-muted); font-size: 9px; }
+.reminderList li button { display: inline-flex; min-height: 30px; flex: 0 0 auto; align-items: center; gap: 4px; padding: 0 7px; color: var(--admin-teal); background: transparent; border: 0; font-size: 9px; font-weight: 750; cursor: pointer; }
+.reminderWarning { background: #fff9e9; border-color: #f2e7ca !important; }
+.reminderDanger { background: #fff0f2; border-color: #f5dadd !important; }
+.reminderInfo { background: #eaf7ff; border-color: #d1eafa !important; }
 .documentButton { min-height: 25px; padding: 0 10px; color: #1451bd; background: #eaf2ff; border: 0; border-radius: 14px; font-size: 10px; font-weight: 700; cursor: pointer; }
 .transactionTypeMaintenance,
 .transactionTypeExpense { display: inline-flex; min-height: 24px; align-items: center; padding: 0 9px; border-radius: 12px; font-size: 9px; font-weight: 800; }
@@ -300,8 +316,16 @@
 .flatNumber { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .flatNumber strong { color: inherit; font-family: Arial, sans-serif; font-size: 13px; font-weight: 750; }
 .flatNumber svg { stroke-width: 3; }
+.flatCard:disabled { cursor: default; }
+.flatCard:disabled:hover { transform: none; box-shadow: none; }
 .emptySearch { grid-column: 1/-1; margin: 8px 0; color: var(--admin-muted); font-size: 11px; }
 .occupancyNote { margin: 12px 0 0; padding-top: 10px; color: var(--admin-muted); border-top: 1px solid var(--admin-line); font-size: 9px; line-height: 1.5; }
+.maintenanceTotals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--admin-line); }
+.maintenanceTotals > div { display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 9px; background: var(--admin-bg); border-radius: 7px; }
+.maintenanceTotals span { color: var(--admin-muted); font-size: 9px; line-height: 1.35; }
+.maintenanceTotals strong { overflow: hidden; color: var(--admin-green); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.maintenanceTotals .positiveAmount { color: #147523; }
+.maintenanceTotals .negativeAmount { color: #c5171c; }
 .chartEmpty { display: flex; min-height: 150px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; padding: 16px; color: var(--admin-muted); background: var(--admin-bg); border: 1px dashed var(--admin-line); border-radius: 7px; text-align: center; }
 .chartEmpty svg { color: var(--admin-teal); opacity: .7; }
 .chartEmpty p { max-width: 210px; margin: 0; font-size: 10px; line-height: 1.5; }
@@ -446,7 +470,7 @@
   .dashboardPanelTitle h2 { font-size: 14px; }
   .dashboardPanelHeading { align-items: flex-start; }
   .flatSearch { width: 92px; }
-  .quickActionGrid { gap: 7px; margin-top: 10px; }
+  .quickActionGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
   .quickAction { min-height: 82px; gap: 6px; padding: 8px 4px; }
   .quickAction svg { width: 23px; height: 23px; }
   .quickAction span { font-size: 10px; }

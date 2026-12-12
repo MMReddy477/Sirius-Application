@@ -324,7 +324,7 @@ function makeAccountsWorkbook(
     });
   } else {
     mergeCells(accounts, expenditureHeaderRow + 1, 1, expenditureHeaderRow + 1, 4);
-    accounts.getCell(expenditureHeaderRow + 1, 1).value = "No approved expenditure categories are available; sample entries were not exported.";
+    accounts.getCell(expenditureHeaderRow + 1, 1).value = "No expenditure categories are available; sample entries were not exported.";
   }
   const expenditureTotalRow = accounts.addRow([
     "Total Expenditure",
@@ -573,7 +573,7 @@ export default function AdminReports({
 
       {maintenanceError?.status === 401 && <p className={styles.error} role="alert">{t("Sign in to download protected maintenance reports.")}</p>}
       {maintenanceError && maintenanceError.status !== 401 && <p className={styles.error} role="alert">{t("Maintenance records are unavailable. A blank template can still be downloaded; it is not evidence that no payments exist.")}</p>}
-      {financialError && <p className={styles.error} role="alert">{t("Approved financial statements could not be loaded.")}</p>}
+      {financialError && <p className={styles.error} role="alert">{t("Published financial statements could not be loaded.")}</p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
 
       <section className={styles.downloadCard}>
@@ -600,11 +600,11 @@ export default function AdminReports({
         <p className={styles.downloadNote}>
           {previewOnly ? t("This download is a randomized demo workbook marked PREVIEW; it is not accounting data.")
             : maintenanceLoading ? t("Loading maintenance records…")
-            : financialLoading ? t("Loading approved statements…")
+            : financialLoading ? t("Loading published statements…")
               : maintenanceError ? t("Maintenance data is unavailable. The blank template does not indicate that payments are absent.")
                 : templateOnly ? t("No maintenance records were returned. Download the 20-flat blank template to fill in.")
-                  : financialError ? t("Approved financial statements could not be loaded.")
-                    : t("Only authorized maintenance records and approved financial statements are included. Sample data is never exported.")}
+                  : financialError ? t("Published financial statements could not be loaded.")
+                    : t("Only authorized maintenance records and published financial statements are included. Sample data is never exported.")}
         </p>
       </section>
 

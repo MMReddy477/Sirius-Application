@@ -12,7 +12,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 export async function GET(request: NextRequest) {
   const paymentId = request.nextUrl.searchParams.get("paymentId") ?? "";
   if (!uuidPattern.test(paymentId)) {
-    return NextResponse.json({ error: { code: "invalid_payment", message: "Select a valid verified payment." } }, { status: 400, headers: privateHeaders });
+    return NextResponse.json({ error: { code: "invalid_payment", message: "Select a valid recorded payment." } }, { status: 400, headers: privateHeaders });
   }
 
   try {
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: { code: "payment_lookup_failed", message: "The payment could not be checked." } }, { status: 503, headers: privateHeaders });
     }
     if (!payment || payment.status !== "verified") {
-      return NextResponse.json({ error: { code: "payment_not_verified", message: "Receipts are available only after payment verification." } }, { status: 409, headers: privateHeaders });
+      return NextResponse.json({ error: { code: "payment_not_recorded", message: "Receipts are available only for recorded payments." } }, { status: 409, headers: privateHeaders });
     }
 
     const { data: flat, error: flatError } = await supabase
@@ -90,8 +90,8 @@ export async function GET(request: NextRequest) {
       ? "UPI / Bank Transfer"
       : payment.payment_mode.replace("_", " ");
     page.drawText(`Payment mode: ${paymentModeLabel}`, { x: left, y: 550, size: 12, font });
-    page.drawText("Payment verified", { x: left, y: 515, size: 12, font: boldFont });
-    page.drawText("This receipt confirms the verified payment shown above.", { x: left, y: 470, size: 10, font });
+    page.drawText("Payment recorded", { x: left, y: 515, size: 12, font: boldFont });
+    page.drawText("This receipt confirms the payment shown above.", { x: left, y: 470, size: 10, font });
 
     const bytes = await pdf.save();
     const buffer = new ArrayBuffer(bytes.byteLength);
@@ -110,6 +110,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: { code: "supabase_not_configured", message: error.message } }, { status: 503, headers: privateHeaders });
     }
     console.error("Maintenance receipt generation failed.", error);
-    return NextResponse.json({ error: { code: "receipt_generation_failed", message: "The verified payment receipt could not be generated." } }, { status: 500, headers: privateHeaders });
+    return NextResponse.json({ error: { code: "receipt_generation_failed", message: "The payment receipt could not be generated." } }, { status: 500, headers: privateHeaders });
   }
 }

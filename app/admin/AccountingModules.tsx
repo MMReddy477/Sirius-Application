@@ -2,18 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  ArrowLeft, ArrowRight, Bell, Building2, CalendarDays, Check, CheckCircle2,
-  ChevronRight, FileCheck2, FileText, Hourglass, Info, Layers, Plus,
-  MessageCircle, ReceiptText, ShieldCheck, Trash2, Upload, Users, Wallet, X,
+  ArrowDownLeft, ArrowLeft, ArrowRight, Banknote, Bell, Building2, CalendarDays, Check, CheckCircle2, Coins,
+  ChevronRight, CreditCard, Database, Droplet, FileCheck2, FileText, Gift, Hammer, Hourglass, Info, Layers,
+  Landmark, MoreHorizontal, Plus, Pencil, ReceiptText, Search, ShieldCheck, Smartphone, Sparkles, Trash2,
+  Truck, Upload, Users, Wallet, Wrench, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { useLanguage } from "@/src/lib/language";
-import { apartmentFlats } from "@/src/lib/apartment/flat-layout";
+import { apartmentFlats, getFlatSeriesDetails } from "@/src/lib/apartment/flat-layout";
 import { calculateMaintenanceTotals } from "@/src/lib/finance/maintenance";
 import {
   deleteExpense,
   ExpenseRequestError,
   getExpenses,
   saveExpense,
+  updateExpense,
   type ExpenseApiRecord,
 } from "@/src/lib/finance/expense-client";
 import type {
@@ -25,25 +27,61 @@ import type {
 import { createAuthenticatedSupabaseBrowserClient } from "@/src/lib/supabase/browser";
 import styles from "./accounting-modules.module.css";
 
-export type AccountingModuleKey = "maintenance" | "staff" | "assets" | "expenditure" | "public" | "documents";
+export type AccountingModuleKey = "maintenance" | "staff" | "assets" | "expenditure" | "water" | "public" | "documents" | "corpus";
 export type MaintenanceRecord = MaintenanceFlatRecord;
 
 type StaffPaymentRecord = { type: string; amount: number; status: string; date: string; acknowledged: boolean };
 type AmcItem = { name: string; nextDue: string; amount: number; status: string; frequency: string };
+type CorpusFundCollection = {
+  id: string;
+  flatNumber: string;
+  receivedDate: string;
+  amountPaise: string;
+  paymentMode: string;
+};
+type CorpusFundFlat = {
+  flatId: string;
+  flatNumber: string;
+  floorNumber: number;
+  areaSqFt: number | null;
+  contributionPaise: string | null;
+  collection: Omit<CorpusFundCollection, "flatNumber"> | null;
+};
+type CorpusFundResponse = {
+  month: string;
+  ratePaisePerSqFt: string;
+  flats: CorpusFundFlat[];
+  collections: CorpusFundCollection[];
+};
 type ExpenseItem = {
   id: string;
+  categoryCode: string;
   category: string;
   date: string;
   dateIso: string;
   description: string;
   amountPaise: bigint;
   document: string;
+  canEdit: boolean;
   canDelete: boolean;
 };
 
 const staffPayments: StaffPaymentRecord[] = [];
 const amcItems: AmcItem[] = [];
 const expenseItems: ExpenseItem[] = [];
+const expenseCategoryChoices: { value: string; label: string; icon: LucideIcon; tone: string }[] = [
+  { value: "Water Tanker", label: "Water Tanker", icon: Truck, tone: "Water" },
+  { value: "Staff Salary", label: "Salary (Watchman / Staff)", icon: Users, tone: "Staff" },
+  { value: "Electricity", label: "Electricity", icon: Zap, tone: "Electricity" },
+  { value: "AMC Payment", label: "AMC / Service", icon: Wrench, tone: "Amc" },
+  { value: "Repairs", label: "Repair & Maintenance", icon: Hammer, tone: "Repairs" },
+  { value: "Other", label: "Other Expense", icon: MoreHorizontal, tone: "Other" },
+];
+const expensePaymentChoices: { value: string; label: string; icon: LucideIcon }[] = [
+  { value: "upi", label: "UPI", icon: Smartphone },
+  { value: "bank_transfer", label: "Bank transfer", icon: Landmark },
+  { value: "cash", label: "Cash", icon: Banknote },
+];
 const maintenanceMonthNames = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -78,14 +116,134 @@ function expenseItemFromApi(expense: ExpenseApiRecord): ExpenseItem {
   };
   return {
     id: expense.id,
+    categoryCode: expense.category,
     category: categoryLabel[expense.category] ?? expense.category,
     dateIso: expense.expenseDate,
     date: new Date(`${expense.expenseDate}T00:00:00`).toLocaleDateString("en-GB"),
     description: expense.description,
     amountPaise: BigInt(expense.amountPaise),
     document: expense.billAvailable ? expense.billNumber || "Bill available" : "Internal voucher",
+    canEdit: expense.canEdit,
     canDelete: expense.canDelete,
   };
+}
+
+function waterTankerDateLabel(expenseDate: string) {
+  return new Date(`${expenseDate}T00:00:00.000Z`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function waterTankerLitresLabel(quantity: string | null | undefined) {
+  const litres = Number(quantity);
+  return Number.isFinite(litres) && litres > 0
+    ? `${litres.toLocaleString("en-IN", { maximumFractionDigits: 2 })} L`
+    : "—";
+}
+
+function WaterTankerModule({ onAddExpense }: { onAddExpense: () => void }) {
+  const { t } = useLanguage();
+  const [rows, setRows] = useState<ExpenseApiRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [month, setMonth] = useState(() => currentLocalDate().slice(0, 7));
+
+  useEffect(() => {
+    let active = true;
+    void getExpenses()
+      .then(expenses => {
+        if (active) setRows(expenses.filter(expense => expense.category === "water_tanker"));
+      })
+      .catch(caught => {
+        if (active) setError(caught instanceof Error ? caught.message : "Saved expenses could not be loaded.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const monthlyRows = rows.filter(row => row.expenseDate.slice(0, 7) === month);
+  const totalTankers = monthlyRows.reduce((total, row) => total + (row.tankerCount ?? 0), 0);
+  const totalLitres = monthlyRows.reduce((total, row) => {
+    const litres = Number(row.tankerQuantity);
+    return Number.isFinite(litres) && litres > 0 ? total + litres : total;
+  }, 0);
+  const totalAmount = monthlyRows.reduce((total, row) => total + BigInt(row.amountPaise), 0n);
+  const summary = [
+    { label: "Number of tankers", value: totalTankers.toLocaleString("en-IN"), icon: Truck },
+    { label: "Quantity (litres)", value: waterTankerLitresLabel(String(totalLitres)), icon: Droplet },
+    { label: "Total Amount (₹)", value: moneyFromPaise(totalAmount), icon: Wallet },
+  ];
+
+  return (
+    <div className={styles.waterTankerWorkspace}>
+      <header className={styles.waterTankerHeader}>
+        <div className={styles.waterTankerIdentity}>
+          <span><Truck size={23} aria-hidden="true" /></span>
+          <div>
+            <p className={styles.eyebrow}>{t("WATER TANKER REGISTER")}</p>
+            <h2>{t("Water Tanker Deliveries")}</h2>
+            <p>{t("Track water tanker deliveries, litres and payments")}</p>
+          </div>
+        </div>
+        <button type="button" className={styles.waterTankerAddButton} onClick={onAddExpense}>
+          <Plus size={16} aria-hidden="true" />{t("Add Water Tanker")}
+        </button>
+      </header>
+      <div className={styles.waterTankerToolbar}>
+        <label><CalendarDays size={16} aria-hidden="true" /><span>{t("Select Month")}</span>
+          <input type="month" aria-label={t("Select Month")} value={month} onChange={event => setMonth(event.target.value)} />
+        </label>
+      </div>
+      {loading && <p className={styles.waterTankerMessage} role="status">{t("Loading saved expenses…")}</p>}
+      {error && <p className={styles.waterTankerError} role="alert">{error}</p>}
+      {!loading && !error && <>
+        <section className={styles.waterTankerSummary} aria-label={t("Water Tanker summary")}>
+          {summary.map(({ label, value, icon: Icon }) => (
+            <article className={styles.waterTankerSummaryCard} key={label}>
+              <Icon size={20} aria-hidden="true" />
+              <span>{t(label)}</span>
+              <strong>{value}</strong>
+            </article>
+          ))}
+        </section>
+        {monthlyRows.length ? <>
+          <div className={styles.waterTankerTableWrap}>
+            <table className={styles.waterTankerTable}>
+              <thead><tr>{["Expense date", "Paid to / Vendor", "Number of tankers", "Quantity (litres)", "Rate per tanker (₹)", "Total Amount (₹)"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
+              <tbody>{monthlyRows.map(row => (
+                <tr key={row.id}>
+                  <td>{waterTankerDateLabel(row.expenseDate)}</td>
+                  <td>{row.tankerSupplier || "—"}</td>
+                  <td>{row.tankerCount?.toLocaleString("en-IN") ?? "—"}</td>
+                  <td>{waterTankerLitresLabel(row.tankerQuantity)}</td>
+                  <td>{row.tankerRatePaise ? moneyFromPaise(BigInt(row.tankerRatePaise)) : "—"}</td>
+                  <td><strong>{moneyFromPaise(BigInt(row.amountPaise))}</strong></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <div className={styles.waterTankerMobileRecords}>
+            {monthlyRows.map(row => (
+              <article className={styles.waterTankerRecordCard} key={row.id}>
+                <div><time dateTime={row.expenseDate}>{waterTankerDateLabel(row.expenseDate)}</time><strong>{moneyFromPaise(BigInt(row.amountPaise))}</strong></div>
+                <p>{row.tankerSupplier || "—"}</p>
+                <dl>
+                  <div><dt>{t("Number of tankers")}</dt><dd>{row.tankerCount?.toLocaleString("en-IN") ?? "—"}</dd></div>
+                  <div><dt>{t("Quantity (litres)")}</dt><dd>{waterTankerLitresLabel(row.tankerQuantity)}</dd></div>
+                  <div><dt>{t("Rate per tanker (₹)")}</dt><dd>{row.tankerRatePaise ? moneyFromPaise(BigInt(row.tankerRatePaise)) : "—"}</dd></div>
+                </dl>
+              </article>
+            ))}
+          </div>
+        </> : <p className={styles.waterTankerMessage} role="status">{t("No water tanker expenses recorded for this month.")}</p>}
+      </>}
+    </div>
+  );
 }
 
 export default function AccountingModules({
@@ -93,6 +251,7 @@ export default function AccountingModules({
   initialAction,
   previewSeed,
   onBack,
+  onOpenWaterTankerExpense,
   maintenanceRecords,
   apartmentName,
   maintenanceBillingMonth,
@@ -103,7 +262,6 @@ export default function AccountingModules({
   onSaveMaintenancePayment,
   onUpdateMaintenanceFlatDetails,
   onGenerateMaintenanceBills,
-  onVerifyMaintenancePayment,
   onGenerateMaintenanceReceipt,
   onDeleteUnverifiedPayment,
   onDeleteUnpaidBill,
@@ -114,6 +272,7 @@ export default function AccountingModules({
   initialAction: string | null;
   previewSeed: number | null;
   onBack: () => void;
+  onOpenWaterTankerExpense: () => void;
   maintenanceRecords: MaintenanceRecord[];
   apartmentName: string;
   maintenanceBillingMonth: string;
@@ -124,7 +283,6 @@ export default function AccountingModules({
   onSaveMaintenancePayment: (payment: PaymentInput) => Promise<void>;
   onUpdateMaintenanceFlatDetails: (details: FlatDetailsInput) => Promise<void>;
   onGenerateMaintenanceBills: (automatic?: boolean) => Promise<number>;
-  onVerifyMaintenancePayment: (paymentId: string) => Promise<void>;
   onGenerateMaintenanceReceipt: (paymentId: string) => Promise<void>;
   onDeleteUnverifiedPayment: (paymentId: string) => Promise<MaintenanceRemovalResult>;
   onDeleteUnpaidBill: (flatNumber: string, billingMonth: string) => Promise<MaintenanceRemovalResult>;
@@ -137,10 +295,10 @@ export default function AccountingModules({
       {module !== "expenditure" && module !== "maintenance" && <button className={styles.backButton} onClick={onBack}>
         <ArrowLeft size={16} />{t("Back to dashboard")}
       </button>}
-      {previewSeed !== null ? <div className={styles.previewBanner} role="status">
+      {module === "corpus" ? null : previewSeed !== null ? <div className={styles.previewBanner} role="status">
         <Info size={17} />
-        <span>{t("Randomized preview data is temporary and cannot be saved or verified; Excel downloads are clearly marked as preview-only.")}</span>
-      </div> : module !== "maintenance" && module !== "expenditure" && <div className={styles.previewBanner} role="status">
+        <span>{t("Randomized preview data is temporary and cannot be saved; Excel downloads are clearly marked as preview-only.")}</span>
+      </div> : module !== "maintenance" && module !== "expenditure" && module !== "water" && <div className={styles.previewBanner} role="status">
         <Info size={17} />
         <span>{t("Illustrative design preview. Entries and selected attachments are not saved or uploaded.")}</span>
       </div>}
@@ -157,7 +315,6 @@ export default function AccountingModules({
         onSave={onSaveMaintenancePayment}
         onUpdateFlatDetails={onUpdateMaintenanceFlatDetails}
         onGenerateBills={onGenerateMaintenanceBills}
-        onVerifyPayment={onVerifyMaintenancePayment}
         onGenerateReceipt={onGenerateMaintenanceReceipt}
         onDeletePendingPayment={onDeleteUnverifiedPayment}
         onDeleteUnpaidBill={onDeleteUnpaidBill}
@@ -166,9 +323,11 @@ export default function AccountingModules({
       />}
       {module === "staff" && <StaffModule initialAction={initialAction} payments={staffPayments} />}
       {module === "assets" && <AmcModule initialAction={initialAction} items={amcItems} />}
-      {module === "expenditure" && <ExpenseModule onCancel={onBack} amcItems={amcItems} expenseItems={expenseItems} previewOnly={previewSeed !== null} />}
+      {module === "expenditure" && <ExpenseWorkspace initialAction={initialAction} amcItems={amcItems} expenseItems={expenseItems} previewOnly={previewSeed !== null} />}
+      {module === "water" && <WaterTankerModule onAddExpense={onOpenWaterTankerExpense} />}
       {module === "public" && <PublicExpenseModule expenseItems={expenseItems} />}
       {module === "documents" && <DocumentModule expenseItems={expenseItems} />}
+      {module === "corpus" && <CorpusFundModule />}
     </section>
   );
 }
@@ -219,6 +378,213 @@ function SampleMetrics({ items }: { items: { label: string; value: string; note?
   );
 }
 
+function CorpusFundModule() {
+  const { t } = useLanguage();
+  const [selectedPeriod, setSelectedPeriod] = useState(currentLocalDate().slice(0, 7));
+  const [periodYear, periodMonth] = selectedPeriod.split("-");
+  const [data, setData] = useState<CorpusFundResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [selectedFlat, setSelectedFlat] = useState<CorpusFundFlat | null>(null);
+  const [receivedDate, setReceivedDate] = useState(currentLocalDate);
+  const [paymentMode, setPaymentMode] = useState("upi");
+  const [savingCollection, setSavingCollection] = useState(false);
+  const floors = [5, 4, 3, 2, 1];
+  const months = maintenanceMonthNames;
+  const { flats = [], collections = [], ratePaisePerSqFt = "0" } = data ?? {};
+  const totalToCollect = flats.reduce((total, flat) => total + (flat.contributionPaise ? BigInt(flat.contributionPaise) : 0n), 0n);
+  const amountReceived = collections.reduce((total, collection) => total + BigInt(collection.amountPaise), 0n);
+  const configuredFlats = flats.filter(flat => flat.contributionPaise !== null && BigInt(flat.contributionPaise) > 0n);
+  const pendingFlats = configuredFlats.filter(flat => !flat.collection);
+  const receivedCount = configuredFlats.length - pendingFlats.length;
+  const progress = configuredFlats.length ? Math.round(receivedCount / configuredFlats.length * 100) : 0;
+  const metrics = [
+    { label: "Total to Collect", value: moneyFromPaise(totalToCollect), icon: Layers, color: styles.corpusSummaryBlue, note: "Calculated from flat area × rate" },
+    { label: "Amount Received", value: moneyFromPaise(amountReceived), icon: CheckCircle2, color: styles.corpusSummaryGreen, note: "Collections this month" },
+    { label: "Corpus Expenses", value: moneyFromPaise(0n), icon: Wallet, color: styles.corpusSummaryRed, note: "No corpus expense records" },
+    { label: "Available Corpus Balance", value: moneyFromPaise(amountReceived), icon: ArrowDownLeft, color: styles.corpusSummaryBalance, note: "Collections less recorded corpus expenses" },
+  ];
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError("");
+      void fetch(`/api/admin/settings/corpus-fund?month=${encodeURIComponent(selectedPeriod)}`, { cache: "no-store" })
+        .then(async response => {
+          let payload: CorpusFundResponse & { error?: { message?: string } };
+          try {
+            payload = await response.json() as CorpusFundResponse & { error?: { message?: string } };
+          } catch {
+            throw new Error("The Corpus Fund service returned an invalid response.");
+          }
+          if (!response.ok) throw new Error(payload.error?.message ?? "Corpus Fund records could not be loaded.");
+          if (!Array.isArray(payload.flats) || !Array.isArray(payload.collections)
+            || !/^(0|[1-9]\d*)$/.test(payload.ratePaisePerSqFt)) {
+            throw new Error("The Corpus Fund service returned malformed records.");
+          }
+          if (active) setData(payload);
+        })
+        .catch(caught => {
+          if (active) setError(caught instanceof Error ? caught.message : "Corpus Fund records could not be loaded.");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [refreshKey, selectedPeriod]);
+
+  const saveFullContribution = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedFlat || savingCollection || !selectedFlat.contributionPaise) return;
+    setSavingCollection(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/settings/corpus-fund", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          flatId: selectedFlat.flatId,
+          billingMonth: selectedPeriod,
+          receivedDate,
+          paymentMode,
+        }),
+      });
+      let payload: { saved?: boolean; amountPaise?: string; error?: { message?: string } };
+      try {
+        payload = await response.json() as typeof payload;
+      } catch {
+        throw new Error(t("The Corpus Fund service returned an invalid response."));
+      }
+      if (!response.ok) throw new Error(payload.error?.message ?? t("The contribution could not be recorded."));
+      if (payload.saved !== true || !payload.amountPaise || !/^[1-9]\d*$/.test(payload.amountPaise)) {
+        throw new Error(t("The Corpus Fund service did not confirm the full contribution."));
+      }
+      setNotice(`${moneyFromPaise(BigInt(payload.amountPaise))} ${t("received from flat")} ${selectedFlat.flatNumber}.`);
+      setSelectedFlat(null);
+      setRefreshKey(current => current + 1);
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : t("The contribution could not be recorded."));
+    } finally {
+      setSavingCollection(false);
+    }
+  };
+
+  return (
+    <div className={styles.corpusDashboard}>
+      <header className={styles.corpusHeader}>
+        <div><span className={styles.corpusHeaderIcon}><ShieldCheck size={26} /></span><div>
+          <h1>{t("Corpus Fund")}</h1>
+          <p>{t("Track Corpus Fund contributions separately from maintenance.")}</p>
+        </div></div>
+        <div className={styles.corpusPeriod}>
+          <label><span className={styles.srOnly}>{t("Month")}</span><select aria-label={t("Month")} value={periodMonth} onChange={event => setSelectedPeriod(`${periodYear}-${event.target.value}`)}>
+            {months.map((month, index) => <option value={String(index + 1).padStart(2, "0")} key={month}>{t(month)}</option>)}
+          </select></label>
+          <label><span className={styles.srOnly}>{t("Year")}</span><select aria-label={t("Year")} value={periodYear} onChange={event => setSelectedPeriod(`${event.target.value}-${periodMonth}`)}>
+            {Array.from({ length: Math.max(1, new Date().getFullYear() - 2022) }, (_, index) => 2023 + index).map(year => <option key={year}>{year}</option>)}
+          </select></label>
+        </div>
+      </header>
+
+      {notice && <p className={notice.includes("could not") || notice.includes("did not confirm") ? styles.corpusDataNote : styles.inlineNotice} role="status">{notice}</p>}
+      <div className={styles.corpusSummaryGrid} aria-label={t("Corpus Fund summary")}>
+        {metrics.map(({ label, value, icon: Icon, color, note }) => (
+          <article className={`${styles.corpusSummaryCard} ${color}`} key={label}>
+            <Icon size={30} aria-hidden="true" />
+            <div><span>{t(label)}</span><strong>{loading ? "…" : error ? "—" : value}</strong><small>{t(note)}</small></div>
+          </article>
+        ))}
+      </div>
+
+      <div className={styles.corpusMainGrid}>
+        <section className={styles.corpusPanel}>
+          <div className={styles.corpusPanelHeading}><Building2 size={22} /><div>
+            <h2>{t("Flat-wise Corpus Collection")}</h2>
+            <p>{t("Configured contribution rate")}: {moneyFromPaise(BigInt(ratePaisePerSqFt))} / {t("sq ft")} · {flats.length} {t("Flats")}</p>
+          </div></div>
+          <div className={styles.corpusLegend}>
+            <span><i className={styles.corpusLegendReceived} />{t("Received")} ({loading ? "…" : receivedCount})</span>
+            <span><i className={styles.corpusLegendPending} />{t("Pending")} ({loading ? "…" : pendingFlats.length})</span>
+            <span><i className={styles.corpusLegendUnknown} />{t("Area / rate required")}</span>
+          </div>
+          {loading && <p className={styles.corpusEmptyState} role="status">{t("Loading Corpus Fund records…")}</p>}
+          {error && <div className={styles.corpusErrorState} role="alert"><span>{error}</span><button type="button" onClick={() => setRefreshKey(current => current + 1)}>{t("Retry")}</button></div>}
+          {!loading && !error && <div className={styles.corpusFloorGrid}>
+            {floors.map(floor => <div className={styles.corpusFloorRow} key={floor}>
+              <span>{t("Floor")} {floor}</span>
+              <div>{flats.filter(flat => flat.floorNumber === floor).map(flat => {
+                const hasContribution = flat.contributionPaise !== null && BigInt(flat.contributionPaise) > 0n;
+                const statusClass = flat.collection ? styles.corpusFlatReceived : hasContribution ? styles.corpusFlatPending : styles.corpusFlatUnknown;
+                const seriesDetails = getFlatSeriesDetails(flat.flatNumber);
+                const tileContent = <><b>{flat.flatNumber} {seriesDetails ? `· ${seriesDetails.bedroomCount}BHK` : ""}</b><small>{flat.areaSqFt ? `${flat.areaSqFt.toLocaleString("en-IN")} ${t("sq ft")}` : t("Area not set")}</small><small>{flat.collection ? t("Received") : hasContribution ? moneyFromPaise(BigInt(flat.contributionPaise!)) : t("Set area / rate")}</small></>;
+                return hasContribution && !flat.collection
+                  ? <button type="button" className={`${styles.corpusFlatButton} ${statusClass}`} key={flat.flatId} onClick={() => { setSelectedFlat(flat); setReceivedDate(currentLocalDate()); setPaymentMode("upi"); }}>{tileContent}</button>
+                  : <span className={`${styles.corpusFlatButton} ${statusClass}`} key={flat.flatId}>{tileContent}</span>;
+              })}</div>
+            </div>)}
+            {!flats.length && <p className={styles.corpusEmptyState}>{t("No active flats are configured.")}</p>}
+          </div>}
+        </section>
+
+        <aside className={styles.corpusActionsPanel}>
+          <div className={styles.corpusProgress}>
+            <div><strong>{t("Collection Progress")}</strong><span>{loading ? "…" : `${receivedCount} / ${configuredFlats.length}`} {t("Flats")}</span></div>
+            <div className={styles.corpusProgressTrack}><span style={{ width: `${loading ? 0 : progress}%` }} /></div>
+            <small>{t("Select a pending flat to record its full calculated contribution.")}</small>
+          </div>
+          <div className={styles.corpusDetails}>
+            <div><Database size={19} /><span>{t("Rate per sq ft")}<strong>{moneyFromPaise(BigInt(ratePaisePerSqFt))}</strong></span></div>
+            <div><Users size={19} /><span>{t("Pending Flats")}<strong>{loading ? "…" : pendingFlats.length}</strong></span></div>
+          </div>
+          <p className={styles.corpusDataNote} role="status">{t("Contributions are stored separately and do not change maintenance bills or payments.")}</p>
+        </aside>
+      </div>
+
+      <div className={styles.corpusLowerGrid}>
+        <section className={styles.corpusPanel}>
+          <div className={styles.corpusPanelHeading}><FileText size={21} /><h2>{t("Corpus Expenses")}</h2></div>
+          <div className={styles.corpusEmptyState}>{t("Corpus expense tracking is not configured.")}</div>
+          <div className={styles.corpusTotal}><strong>{t("Total Corpus Expenses")}</strong><b>{moneyFromPaise(0n)}</b></div>
+        </section>
+        <section className={styles.corpusPanel}>
+          <div className={styles.corpusPanelHeading}><CalendarDays size={21} /><h2>{t("Collection History")}</h2></div>
+          {loading ? <p className={styles.corpusEmptyState}>{t("Loading collection history…")}</p> : error ? <p className={styles.corpusEmptyState}>{t("Collection history is unavailable.")}</p> : <div className={styles.corpusTableWrap}><table className={styles.corpusTable}>
+            <thead><tr>{["S.No.", "Flat No.", "Received Date", "Amount", "Mode"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
+            <tbody>{collections.map((collection, index) => <tr key={collection.id}>
+              <td>{index + 1}</td><td>{collection.flatNumber}</td><td>{waterTankerDateLabel(collection.receivedDate)}</td>
+              <td>{moneyFromPaise(BigInt(collection.amountPaise))}</td><td>{t(paymentModeLabel(collection.paymentMode))}</td>
+            </tr>)}
+              {!collections.length && <tr><td colSpan={5}>{t("No Corpus Fund collections have been recorded for this month.")}</td></tr>}
+            </tbody>
+          </table></div>}
+        </section>
+      </div>
+      {selectedFlat && <div className={styles.dialogBackdrop} role="presentation" onMouseDown={() => setSelectedFlat(null)}>
+        <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="corpus-collection-title" onMouseDown={event => event.stopPropagation()}>
+          <button type="button" className={styles.dialogClose} onClick={() => setSelectedFlat(null)} aria-label={t("Close")}>×</button>
+          <span className={styles.expenseIcon}><Coins size={20} /></span>
+          <h2 id="corpus-collection-title">{t("Record full Corpus Fund contribution")}</h2>
+          <p>{t("Flat")} {selectedFlat.flatNumber} · {selectedFlat.areaSqFt?.toLocaleString("en-IN")} {t("sq ft")}</p>
+          <strong className={styles.corpusDueAmount}>{moneyFromPaise(BigInt(selectedFlat.contributionPaise ?? "0"))}</strong>
+          <form className={styles.corpusCollectionForm} onSubmit={event => void saveFullContribution(event)}>
+            <label><span>{t("Received Date")}</span><input type="date" value={receivedDate} onChange={event => setReceivedDate(event.target.value)} required /></label>
+            <label><span>{t("Payment Method")}</span><select value={paymentMode} onChange={event => setPaymentMode(event.target.value)}>
+              <option value="upi">{t("UPI")}</option><option value="bank_transfer">{t("Bank transfer")}</option><option value="cash">{t("Cash")}</option>
+            </select></label>
+            <p>{t("Only the full calculated amount can be recorded. Partial contributions are not accepted.")}</p>
+            <div><button type="button" className={styles.secondaryButton} onClick={() => setSelectedFlat(null)} disabled={savingCollection}>{t("Cancel")}</button>
+              <button type="submit" className={styles.primaryButton} disabled={savingCollection}>{savingCollection ? t("Saving…") : t("Record Full Contribution")}</button></div>
+          </form>
+        </section>
+      </div>}
+    </div>
+  );
+}
+
 function MaintenanceModule({
   initialAction,
   previewOnly,
@@ -232,7 +598,6 @@ function MaintenanceModule({
   onSave,
   onUpdateFlatDetails,
   onGenerateBills,
-  onVerifyPayment,
   onGenerateReceipt,
   onDeletePendingPayment,
   onDeleteUnpaidBill,
@@ -251,7 +616,6 @@ function MaintenanceModule({
   onSave: (payment: PaymentInput) => Promise<void>;
   onUpdateFlatDetails: (details: FlatDetailsInput) => Promise<void>;
   onGenerateBills: (automatic?: boolean) => Promise<number>;
-  onVerifyPayment: (paymentId: string) => Promise<void>;
   onGenerateReceipt: (paymentId: string) => Promise<void>;
   onDeletePendingPayment: (paymentId: string) => Promise<MaintenanceRemovalResult>;
   onDeleteUnpaidBill: (flatNumber: string, billingMonth: string) => Promise<MaintenanceRemovalResult>;
@@ -286,7 +650,6 @@ function MaintenanceModule({
   }, { paid: 0, partial: 0, unpaid: 0, not_billed: 0 });
   counts.not_billed += Math.max(0, apartmentFlats.length - records.length);
   const canWrite = !previewOnly && !loading && !error && records.some(record => record.flatId);
-  const pendingRecords = records.filter(record => record.pendingPayments.length > 0);
   const latestVerifiedPayment = records
     .flatMap(record => record.verifiedPayments)
     .sort((left, right) => right.receivedAt.localeCompare(left.receivedAt))[0];
@@ -366,10 +729,10 @@ function MaintenanceModule({
   const receivedFlatCount = counts.paid + counts.partial;
   const pendingFlatCount = counts.unpaid + counts.partial;
 
-  function showPaymentDialog(flat = pendingRecords[0]?.flat ?? displayFlats[0]?.number ?? "101", reviewPayments = false) {
+  function showPaymentDialog(flat = displayFlats[0]?.number ?? "101") {
     setNotice("");
     setSelectedFlat(flat);
-    setShowPaymentHistory(reviewPayments);
+    setShowPaymentHistory(false);
   }
 
   function viewPreviousMonth() {
@@ -391,7 +754,7 @@ function MaintenanceModule({
   }
 
   async function deleteUnpaidBill(row: MaintenanceRecord) {
-    if (!window.confirm(t("Delete the unpaid maintenance bill for flat {flat} in {month}? Verified payments cannot be deleted.", {
+    if (!window.confirm(t("Delete the unpaid maintenance bill for flat {flat} in {month}? Recorded payments cannot be deleted.", {
       flat: row.flat,
       month: row.billingMonth,
     }))) return;
@@ -413,14 +776,14 @@ function MaintenanceModule({
   }
 
   async function confirmMaintenanceCleanup() {
-    if (cleanupConfirmation !== "CLEAR UNVERIFIED MAINTENANCE" || clearingMaintenance) return;
+    if (cleanupConfirmation !== "CLEAR SUBMITTED MAINTENANCE" || clearingMaintenance) return;
     setClearingMaintenance(true);
     setCleanupError("");
     try {
       const result = await onClearUnverifiedMaintenance(cleanupConfirmation);
       const warnings = [result.storageCleanupWarning, result.refreshWarning].filter(Boolean).join(" ");
       setNotice([
-        t("Cleanup complete: {payments} unverified payments and {bills} unpaid bills removed. Verified receipts, flat names, and maintenance rates were preserved.", {
+        t("Cleanup complete: {payments} submitted payments and {bills} unpaid bills removed. Recorded receipts, flat names, and maintenance rates were preserved.", {
           payments: result.deletedPayments,
           bills: result.deletedBills,
         }),
@@ -525,11 +888,11 @@ function MaintenanceModule({
                     : record.status === "partial" ? "Partial"
                       : record.status === "unpaid" ? "Unpaid" : "Not billed";
                   const received = record.receivedPaise > 0n;
-                  const awaitingVerification = !received && record.pendingPayments.length > 0;
-                  const receiptLabel = received ? "Received" : awaitingVerification ? "Pending verification" : "Yet to receive";
+                  const hasPendingSubmission = !received && record.pendingPayments.length > 0;
+                  const receiptLabel = received ? "Received" : hasPendingSubmission ? "Submitted" : "Yet to receive";
                   const statusClass = record.status === "paid" ? styles.maintenanceFlatPaid
                     : record.status === "partial" ? styles.maintenanceFlatPartial
-                      : awaitingVerification ? styles.maintenanceFlatPartial
+                      : hasPendingSubmission ? styles.maintenanceFlatPartial
                         : record.status === "unpaid" ? styles.maintenanceFlatUnpaid : styles.maintenanceFlatNotBilled;
                   return <button
                     className={`${styles.maintenanceFlat} ${statusClass}`}
@@ -539,7 +902,7 @@ function MaintenanceModule({
                     title={t(receiptLabel)}
                   >
                     <strong>{flat.number}</strong>
-                    {received ? <Check size={17} /> : awaitingVerification ? <Hourglass size={15} /> : <X size={17} />}
+                    {received ? <Check size={17} /> : hasPendingSubmission ? <Hourglass size={15} /> : <X size={17} />}
                   </button>;
                 })}
               </div>
@@ -564,8 +927,8 @@ function MaintenanceModule({
               const row = getFlatRecord(flat.number, flat.floor);
               const receivedDateTime = receivedDateTimeLabels(row.receivedDate);
               const received = row.receivedPaise > 0n;
-              const awaitingVerification = !received && row.pendingPayments.length > 0;
-              const receiptLabel = received ? "Received" : awaitingVerification ? "Pending verification" : "Yet to receive";
+              const hasPendingSubmission = !received && row.pendingPayments.length > 0;
+              const receiptLabel = received ? "Received" : hasPendingSubmission ? "Submitted" : "Yet to receive";
               const canDeleteBill = !previewOnly && row.billed && row.paidToDatePaise === 0n && row.pendingPayments.length === 0;
               return <tr key={row.flat}>
                 <td><button type="button" className={styles.maintenanceTableFlat} onClick={() => { setSelectedFlat(row.flat); setShowPaymentHistory(false); }} aria-label={`${t("Flat")} ${row.flat} · ${t("Maintenance details")}`}><strong>{row.flat}</strong></button></td>
@@ -580,7 +943,7 @@ function MaintenanceModule({
                   role="img"
                   aria-label={t(receiptLabel)}
                   title={t(receiptLabel)}
-                >{received ? <Check size={14} aria-hidden="true" /> : awaitingVerification ? <Hourglass size={13} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}</span></td>
+                >{received ? <Check size={14} aria-hidden="true" /> : hasPendingSubmission ? <Hourglass size={13} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}</span></td>
                 <td>{canDeleteBill && <button
                   type="button"
                   className={styles.maintenanceDeleteButton}
@@ -597,7 +960,7 @@ function MaintenanceModule({
           {displayFlats.map(flat => {
             const row = getFlatRecord(flat.number, flat.floor);
             const received = row.receivedPaise > 0n;
-            const awaitingVerification = !received && row.pendingPayments.length > 0;
+            const hasPendingSubmission = !received && row.pendingPayments.length > 0;
             const canDeleteBill = !previewOnly && row.billed && row.paidToDatePaise === 0n && row.pendingPayments.length === 0;
             return <div className={styles.maintenanceMobileRecord} key={row.flat}>
               <button className={styles.maintenanceMobileRow} onClick={() => { setSelectedFlat(row.flat); setShowPaymentHistory(false); }}>
@@ -606,8 +969,8 @@ function MaintenanceModule({
                 <span
                   className={`${styles.maintenanceStatus} ${row.status === "paid" ? styles.maintenanceStatusPaid : row.status === "partial" ? styles.maintenanceStatusPartial : row.status === "unpaid" ? styles.maintenanceStatusUnpaid : styles.maintenanceStatusNotBilled}`}
                   role="img"
-                  aria-label={t(received ? "Received" : awaitingVerification ? "Pending verification" : "Yet to receive")}
-                >{received ? <Check size={14} aria-hidden="true" /> : awaitingVerification ? <Hourglass size={13} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}</span>
+                  aria-label={t(received ? "Received" : hasPendingSubmission ? "Submitted" : "Yet to receive")}
+                >{received ? <Check size={14} aria-hidden="true" /> : hasPendingSubmission ? <Hourglass size={13} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}</span>
               </button>
               {canDeleteBill && <button
                 type="button"
@@ -629,9 +992,6 @@ function MaintenanceModule({
           <button type="button" onClick={() => showPaymentDialog()} disabled={previewOnly || loading || Boolean(error)}>
             <Plus size={19} /><span>{t("Record Maintenance Payment")}</span>
           </button>
-          <button type="button" onClick={() => showPaymentDialog(pendingRecords[0]?.flat, true)} disabled={pendingRecords.length === 0}>
-            <MessageCircle size={19} /><span>{t("Review Pending Payments")}<small>({pendingRecords.length} {t("flats need follow-up")})</small></span>
-          </button>
           <button type="button" onClick={downloadLatestReceipt} disabled={!latestVerifiedPayment || loading}>
             <FileText size={19} /><span>{t("Download Receipts")}</span>
           </button>
@@ -639,7 +999,7 @@ function MaintenanceModule({
             <CalendarDays size={19} /><span>{t("View Previous Months")}</span>
           </button>
           <button type="button" className={styles.maintenanceDestructiveAction} onClick={requestMaintenanceCleanup} disabled={previewOnly || loading || Boolean(error)}>
-            <Trash2 size={19} /><span>{t("Clear unverified payments and unpaid bills")}<small>{t("All months · verified receipts stay")}</small></span>
+            <Trash2 size={19} /><span>{t("Clear submitted payments and unpaid bills")}<small>{t("All months · recorded receipts stay")}</small></span>
           </button>
         </div>
       </section>
@@ -653,10 +1013,10 @@ function MaintenanceModule({
           aria-labelledby="maintenance-cleanup-title"
           aria-describedby="maintenance-cleanup-description"
         >
-          <h2 id="maintenance-cleanup-title">{t("Clear unverified maintenance data?")}</h2>
-          <p id="maintenance-cleanup-description">{t("This removes every unverified payment and unpaid maintenance bill across all months. Verified receipts, flat names, and maintenance rates are preserved.")}</p>
+          <h2 id="maintenance-cleanup-title">{t("Clear submitted maintenance data?")}</h2>
+          <p id="maintenance-cleanup-description">{t("This removes submitted payments and unpaid maintenance bills across all months. Recorded receipts, flat names, and maintenance rates are preserved.")}</p>
           <label className={styles.field}>
-            <span>{t("Type CLEAR UNVERIFIED MAINTENANCE to confirm.")}</span>
+            <span>{t("Type CLEAR SUBMITTED MAINTENANCE to confirm.")}</span>
             <input
               autoComplete="off"
               autoCapitalize="characters"
@@ -679,7 +1039,7 @@ function MaintenanceModule({
             <button
               type="button"
               className={styles.primaryButton}
-              disabled={clearingMaintenance || cleanupConfirmation !== "CLEAR UNVERIFIED MAINTENANCE"}
+              disabled={clearingMaintenance || cleanupConfirmation !== "CLEAR SUBMITTED MAINTENANCE"}
               onClick={() => void confirmMaintenanceCleanup()}
             >{clearingMaintenance ? t("Clearing…") : t("Clear records")}</button>
           </div>
@@ -691,6 +1051,7 @@ function MaintenanceModule({
         apartmentName={apartmentName}
         billingMonth={billingMonth}
         showPaymentHistory={showPaymentHistory}
+        onTogglePaymentHistory={() => setShowPaymentHistory(value => !value)}
         records={records}
         previewOnly={previewOnly}
         loading={loading}
@@ -698,7 +1059,6 @@ function MaintenanceModule({
         onUpdateFlatDetails={onUpdateFlatDetails}
         onRefresh={onRefresh}
         authRequired={error?.status === 401}
-        onVerifyPayment={onVerifyPayment}
         onGenerateReceipt={onGenerateReceipt}
         onDeletePendingPayment={onDeletePendingPayment}
         onClose={() => { setSelectedFlat(null); setShowPaymentHistory(false); }}
@@ -739,6 +1099,7 @@ export function FlatMaintenanceDialog({
   apartmentName,
   billingMonth,
   showPaymentHistory = false,
+  onTogglePaymentHistory,
   records,
   previewOnly,
   loading,
@@ -746,7 +1107,6 @@ export function FlatMaintenanceDialog({
   onUpdateFlatDetails,
   onRefresh,
   authRequired,
-  onVerifyPayment,
   onGenerateReceipt,
   onDeletePendingPayment,
   onClose,
@@ -755,6 +1115,7 @@ export function FlatMaintenanceDialog({
   apartmentName: string;
   billingMonth: string;
   showPaymentHistory?: boolean;
+  onTogglePaymentHistory: () => void;
   records: MaintenanceRecord[];
   previewOnly: boolean;
   loading: boolean;
@@ -762,7 +1123,6 @@ export function FlatMaintenanceDialog({
   onUpdateFlatDetails: (details: FlatDetailsInput) => Promise<void>;
   onRefresh: () => Promise<void>;
   authRequired: boolean;
-  onVerifyPayment: (paymentId: string) => Promise<void>;
   onGenerateReceipt: (paymentId: string) => Promise<void>;
   onDeletePendingPayment: (paymentId: string) => Promise<MaintenanceRemovalResult>;
   onClose: () => void;
@@ -791,10 +1151,6 @@ export function FlatMaintenanceDialog({
   const flatDetailsDraft = flatDetailsDrafts[draftKey] ?? {
     residentName: record?.resident ?? "",
   };
-  const pendingVerificationPaise = record?.pendingPayments.reduce(
-    (total, payment) => total + payment.amountPaise,
-    0n,
-  ) ?? 0n;
   const monthlyRatePaise = record?.monthlyRatePaise ?? record?.expectedPaise ?? null;
   const outstandingPaise = record?.billed
     ? record.outstandingPaise
@@ -814,10 +1170,8 @@ export function FlatMaintenanceDialog({
     ? receivedAmountPaise
     : 0n;
   const expectedPaise = monthlyRatePaise;
-  const displayedReceivedPaise = (record?.receivedPaise ?? 0n)
-    + pendingVerificationPaise
-    + enteredPaymentPaise;
-  const amountMovedFromPendingPaise = pendingVerificationPaise + enteredPaymentPaise;
+  const displayedReceivedPaise = (record?.receivedPaise ?? 0n) + enteredPaymentPaise;
+  const amountMovedFromPendingPaise = enteredPaymentPaise;
   const displayedPendingPaise = outstandingPaise > amountMovedFromPendingPaise
     ? outstandingPaise - amountMovedFromPendingPaise
     : 0n;
@@ -835,7 +1189,7 @@ export function FlatMaintenanceDialog({
 
   async function saveFlatDetails(): Promise<boolean> {
     if (previewOnly) {
-      setNotice(t("Randomized preview data is temporary and cannot be saved or verified; Excel downloads are clearly marked as preview-only."));
+      setNotice(t("Randomized preview data is temporary and cannot be saved; Excel downloads are clearly marked as preview-only."));
       return false;
     }
     if (!flatDetailsDraft.residentName.trim() || flatDetailsDraft.residentName.trim().length > 120) {
@@ -889,7 +1243,7 @@ export function FlatMaintenanceDialog({
     event.preventDefault();
     if (savingPayment || savingFlatDetails) return;
     if (previewOnly) {
-      setNotice(t("Randomized preview data is temporary and cannot be saved or verified; Excel downloads are clearly marked as preview-only."));
+      setNotice(t("Randomized preview data is temporary and cannot be saved; Excel downloads are clearly marked as preview-only."));
       return;
     }
     if (receivedAmountPaise === null || receivedAmountPaise <= 0n) {
@@ -930,21 +1284,11 @@ export function FlatMaintenanceDialog({
         idempotencyKey: "",
       });
       if (proofInputRef.current) proofInputRef.current.value = "";
-      setNotice(t("Payment saved and verified. Maintenance totals, balances, and receipts have been updated."));
+      setNotice(t("Payment recorded. Maintenance totals, balances, and receipts have been updated."));
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : t("The payment could not be saved."));
     } finally {
       setSavingPayment(false);
-    }
-  }
-
-  async function verifyPayment(paymentId: string) {
-    setNotice("");
-    try {
-      await onVerifyPayment(paymentId);
-      setNotice(t("Payment verified. The maintenance totals and flat status have been refreshed."));
-    } catch (caught) {
-      setNotice(caught instanceof Error ? caught.message : t("The payment could not be verified."));
     }
   }
 
@@ -958,15 +1302,15 @@ export function FlatMaintenanceDialog({
   }
 
   async function deletePendingPayment(paymentId: string) {
-    if (!window.confirm(t("Delete this unverified payment submission? Verified receipts cannot be deleted."))) return;
+    if (!window.confirm(t("Delete this submitted payment? Payments already recorded cannot be deleted here."))) return;
     setDeletingPaymentId(paymentId);
     setNotice("");
     try {
       const result = await onDeletePendingPayment(paymentId);
       const warnings = [result.storageCleanupWarning, result.refreshWarning].filter(Boolean).join(" ");
-      setNotice([t("Unverified payment deleted."), warnings].filter(Boolean).join(" "));
+      setNotice([t("Submitted payment deleted."), warnings].filter(Boolean).join(" "));
     } catch (caught) {
-      setNotice(caught instanceof Error ? caught.message : t("The unverified payment could not be deleted."));
+      setNotice(caught instanceof Error ? caught.message : t("The submitted payment could not be deleted."));
     } finally {
       setDeletingPaymentId("");
     }
@@ -1058,7 +1402,14 @@ export function FlatMaintenanceDialog({
         </label>
         <p className={`${styles.maintenanceBankNote} ${styles.fullField}`}><Building2 size={21} />{t("Maintenance payments are received directly in the society Bank Account.")}</p>
       </form>
-      {showPaymentHistory && <details className={styles.maintenanceDialogActions} open>
+      {Boolean(record?.pendingPayments.length || record?.verifiedPayments.length) && <button
+        type="button"
+        className={styles.secondaryButton}
+        aria-expanded={showPaymentHistory}
+        aria-controls="maintenance-payment-history"
+        onClick={onTogglePaymentHistory}
+      >{t(showPaymentHistory ? "Hide payment history" : "View payment history")}</button>}
+      {showPaymentHistory && <details id="maintenance-payment-history" className={styles.maintenanceDialogActions} open>
           <summary>{t("Payment history")}</summary>
           <div className={styles.maintenancePaymentTableWrap}>
             <table className={styles.maintenancePaymentTable}>
@@ -1073,16 +1424,7 @@ export function FlatMaintenanceDialog({
                     <td>{receivedAt.date}</td>
                     <td>{receivedAt.time}</td>
                     <td>{moneyFromPaise(payment.amountPaise)}</td>
-                    <td><span className={`${styles.maintenanceStatus} ${styles.maintenanceStatusPartial}`}>{t("Pending verification")}</span>
-                      <button
-                        type="button"
-                        className={styles.paymentAction}
-                        aria-label={t("Verify payment")}
-                        title={t("Verify payment")}
-                        disabled={loading}
-                        onClick={() => verifyPayment(payment.id)}
-                      >{t("Verify")}</button>
-                    </td>
+                    <td><span className={`${styles.maintenanceStatus} ${styles.maintenanceStatusPartial}`}>{t("Submitted")}</span></td>
                     <td><button
                       type="button"
                       className={styles.maintenanceDeleteButton}
@@ -1166,7 +1508,7 @@ function StaffModule({
 
   function submitStaffPayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice(t("Preview only: no staff payment was recorded or added to an expenditure ledger."));
+    setNotice(t("Preview only: this staff payment was not recorded."));
   }
 
   return (
@@ -1185,26 +1527,39 @@ function StaffModule({
       {formOpen && (
         <section className={styles.card}>
           <div className={styles.cardHeading}><div><p className={styles.eyebrow}>{t("STAFF PAYMENT ENTRY")}</p><h2>{t("Record staff payment")}</h2></div></div>
-          <form className={styles.formGrid} onSubmit={submitStaffPayment}>
-            <label className={styles.field}><span>{t("Staff member")}</span><input name="staffName" placeholder={t("Enter staff member")} required /></label>
-            <label className={styles.field}><span>{t("Payment type")}</span><select value={paymentType} onChange={event => {
-              const nextType = event.target.value;
-              setPaymentType(nextType);
-              const matchingPayment = payments.find(item => item.type === nextType);
-              setPaymentAmount(matchingPayment ? String(matchingPayment.amount) : "");
-              setPaymentPeriod("");
-            }}>
-              {["Monthly salary", "Dasara Mamulu", "Diwali Mamulu", "Sankranti Mamulu", "Ugadi Mamulu", "Festival bonus", "Advance salary", "Overtime", "Other allowance"].map(type => <option key={type}>{t(type)}</option>)}
-            </select></label>
-            <label className={styles.field}><span>{t(paymentType.includes("Mamulu") || paymentType.includes("bonus") ? "Applicable festival" : "Salary month")}</span><input type={paymentType.includes("Mamulu") || paymentType.includes("bonus") ? "text" : "month"} value={paymentPeriod} onChange={event => setPaymentPeriod(event.target.value)} required /></label>
-            <label className={styles.field}><span>{t("Amount (₹)")}</span><input type="number" min="0.01" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} required /></label>
-            <label className={styles.field}><span>{t("Payment date")}</span><input type="date" required /></label>
-            <label className={styles.field}><span>{t("Payment mode")}</span><select defaultValue="bank"><option value="bank">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option><option value="cheque">Cheque</option></select></label>
-            <label className={styles.field}><span>{t("Recipient acknowledgement")}</span><select defaultValue="pending"><option value="pending">{t("Pending acknowledgement")}</option><option value="received">{t("Acknowledged")}</option></select></label>
-            <label className={styles.field}><span>{t("Attach proof / acknowledgement")}</span><input type="file" accept="image/*,application/pdf" capture="environment" /></label>
-            <div className={styles.formFooter}>
-              <p>{t("Commitments are planned costs; only verified payments count as actual expenditure.")}</p>
-              <button className={styles.primaryButton} type="submit"><Check size={16} />{t("Submit for approval")}</button>
+          <form className={styles.expenseForm} onSubmit={submitStaffPayment}>
+            <section className={styles.expenseStep}>
+              <ExpenseStepHeading icon={Users} title="Staff Details" />
+              <div className={styles.expenseTwoColumns}>
+                <label className={styles.field}><span>{t("Staff member")}</span><input name="staffName" placeholder={t("Enter staff member")} required /></label>
+                <label className={styles.field}><span>{t("Payment type")}</span><select value={paymentType} onChange={event => {
+                  const nextType = event.target.value;
+                  setPaymentType(nextType);
+                  const matchingPayment = payments.find(item => item.type === nextType);
+                  setPaymentAmount(matchingPayment ? String(matchingPayment.amount) : "");
+                  setPaymentPeriod("");
+                }}>
+                  {["Monthly salary", "Dasara Mamulu", "Diwali Mamulu", "Sankranti Mamulu", "Ugadi Mamulu", "Festival bonus", "Advance salary", "Overtime", "Other allowance"].map(type => <option key={type}>{t(type)}</option>)}
+                </select></label>
+                <label className={styles.field}><span>{t(paymentType.includes("Mamulu") || paymentType.includes("bonus") ? "Applicable festival" : "Salary month")}</span><input type={paymentType.includes("Mamulu") || paymentType.includes("bonus") ? "text" : "month"} value={paymentPeriod} onChange={event => setPaymentPeriod(event.target.value)} required /></label>
+              </div>
+            </section>
+            <section className={styles.expenseStep}>
+              <ExpenseStepHeading icon={CreditCard} title="Payment Details" />
+              <div className={styles.expenseTwoColumns}>
+                <label className={styles.field}><span>{t("Amount (₹)")}</span><input type="number" min="0.01" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} required /></label>
+                <label className={styles.field}><span>{t("Payment date")}</span><input type="date" required /></label>
+                <label className={styles.field}><span>{t("Payment mode")}</span><select defaultValue="bank"><option value="bank">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option><option value="cheque">Cheque</option></select></label>
+                <label className={styles.field}><span>{t("Recipient acknowledgement")}</span><select defaultValue="received"><option value="received">{t("Acknowledged")}</option></select></label>
+              </div>
+            </section>
+            <section className={`${styles.expenseStep} ${styles.expenseStepWide}`}>
+              <ExpenseStepHeading icon={ReceiptText} title="Bill / Acknowledgement" />
+              <label className={styles.uploadDropzone}><Upload size={24} /><strong>{t("Attach proof / acknowledgement")}</strong><small>{t("Drag & drop or click to select")}</small><small>{t("JPG, PNG or PDF · Max 10 MB")}</small><input type="file" aria-label={t("Attach proof / acknowledgement")} accept="image/*,application/pdf" capture="environment" /></label>
+            </section>
+            <div className={styles.expenseFormFooter}>
+              <p>{t("Preview only: staff payment data is not connected to live storage.")}</p>
+              <button className={styles.expenseSubmitButton} type="submit"><Check size={16} />{t("Record payment")}</button>
             </div>
           </form>
           {notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
@@ -1214,13 +1569,13 @@ function StaffModule({
         <div className={styles.cardHeading}><div><p className={styles.eyebrow}>{t("STAFF PAYMENT REGISTER")}</p><h2>{t("Salary and festival history")}</h2></div></div>
         <div className={styles.tableScroll}>
           <table className={styles.table}>
-            <thead><tr>{["Payment type", "Amount", "Payment date", "Status", "Acknowledgement", "Approval"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
+            <thead><tr>{["Payment type", "Amount", "Payment date", "Payment status", "Acknowledgement"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
             <tbody>{payments.map(row => <tr key={row.type}>
               <td><strong>{t(row.type)}</strong></td><td>{inr(row.amount)}</td><td>{row.date}</td>
               <td><span className={`${styles.status} ${row.status === "Paid" ? styles.statusPaid : styles.statusPending}`}>{t(row.status)}</span></td>
-              <td>{t(row.acknowledged ? "Acknowledged" : "Pending acknowledgement")}</td><td>{t(row.status === "Paid" ? "Approved" : "Awaiting review")}</td>
+              <td>{t(row.acknowledged ? "Acknowledged" : "Pending acknowledgement")}</td>
             </tr>)}
-            {payments.length === 0 && <tr><td colSpan={6}>{t("No staff payment records have been saved.")}</td></tr>}
+            {payments.length === 0 && <tr><td colSpan={5}>{t("No staff payment records have been saved.")}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -1228,7 +1583,7 @@ function StaffModule({
           <div className={styles.recordHeading}><strong>{t(row.type)}</strong><span className={`${styles.status} ${row.status === "Paid" ? styles.statusPaid : styles.statusPending}`}>{t(row.status)}</span></div>
           <div className={styles.recordGrid}><DataPoint label="Amount" value={inr(row.amount)} /><DataPoint label="Payment date" value={row.date} /><DataPoint label="Acknowledgement" value={t(row.acknowledged ? "Acknowledged" : "Pending acknowledgement")} /></div>
         </article>)}{payments.length === 0 && <p className={styles.emptyState}>{t("No staff payment records have been saved.")}</p>}</div>
-        <p className={styles.footnote}>{t("The expenditure register would receive each verified payment automatically; commitments are not posted as paid expenses.")}</p>
+        <p className={styles.footnote}>{t("Staff payment storage is not configured. Commitments are not counted as paid expenses.")}</p>
       </section>
     </>
   );
@@ -1257,15 +1612,29 @@ function AmcModule({ initialAction, items }: { initialAction: string | null; ite
       <div className={styles.noticeCard}><Bell size={17} /><div><strong>{t("Renewal reminder settings")}</strong><p>{t("No renewal schedules have been configured.")}</p></div></div>
       {formOpen && <section className={styles.card}>
         <div className={styles.cardHeading}><div><p className={styles.eyebrow}>{t("CONTRACT PAYMENT")}</p><h2>{t("Record AMC payment")}</h2></div></div>
-        <form className={styles.formGrid} onSubmit={submitAmcPayment}>
-          <label className={styles.field}><span>{t("Link contract")}</span>{items.length
-            ? <select value={selectedContract} onChange={event => setSelectedContract(event.target.value)} required><option value="">{t("Select a contract")}</option>{items.map(item => <option key={item.name} value={item.name}>{t(item.name)}</option>)}</select>
-            : <input name="contractName" placeholder={t("Enter contract name")} required />}</label>
-          <label className={styles.field}><span>{t("Amount paid (₹)")}</span><input type="number" min="0.01" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} required /></label>
-          <label className={styles.field}><span>{t("Payment date")}</span><input type="date" required /></label>
-          <label className={styles.field}><span>{t("Payment mode")}</span><select defaultValue="bank"><option value="bank">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option></select></label>
-          <label className={styles.field}><span>{t("Invoice / payment proof")}</span><input type="file" accept="image/*,application/pdf" capture="environment" /></label>
-          <div className={styles.formFooter}><p>{t("Contract commitments and actual payments are tracked separately.")}</p><button className={styles.primaryButton} type="submit"><Wallet size={16} />{t("Submit AMC payment")}</button></div>
+        <form className={styles.expenseForm} onSubmit={submitAmcPayment}>
+          <section className={styles.expenseStep}>
+            <ExpenseStepHeading icon={Wrench} title="Contract Details" />
+            <label className={styles.field}><span>{t("Link contract")}</span>{items.length
+              ? <select value={selectedContract} onChange={event => setSelectedContract(event.target.value)} required><option value="">{t("Select a contract")}</option>{items.map(item => <option key={item.name} value={item.name}>{t(item.name)}</option>)}</select>
+              : <input name="contractName" placeholder={t("Enter contract name")} required />}</label>
+          </section>
+          <section className={styles.expenseStep}>
+            <ExpenseStepHeading icon={CreditCard} title="Payment Details" />
+            <div className={styles.expenseTwoColumns}>
+              <label className={styles.field}><span>{t("Amount paid (₹)")}</span><input type="number" min="0.01" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} required /></label>
+              <label className={styles.field}><span>{t("Payment date")}</span><input type="date" required /></label>
+              <label className={styles.field}><span>{t("Payment mode")}</span><select defaultValue="bank"><option value="bank">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option></select></label>
+            </div>
+          </section>
+          <section className={`${styles.expenseStep} ${styles.expenseStepWide}`}>
+            <ExpenseStepHeading icon={ReceiptText} title="Bill / Invoice" />
+            <label className={styles.uploadDropzone}><Upload size={24} /><strong>{t("Invoice / payment proof")}</strong><small>{t("Drag & drop or click to select")}</small><small>{t("JPG, PNG or PDF · Max 10 MB")}</small><input type="file" aria-label={t("Invoice / payment proof")} accept="image/*,application/pdf" capture="environment" /></label>
+          </section>
+          <div className={styles.expenseFormFooter}>
+            <p>{t("Contract commitments and actual payments are tracked separately.")}</p>
+            <button className={styles.expenseSubmitButton} type="submit"><Wallet size={16} />{t("Submit AMC payment")}</button>
+          </div>
         </form>
         {notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
       </section>}
@@ -1282,13 +1651,62 @@ function AmcModule({ initialAction, items }: { initialAction: string | null; ite
   );
 }
 
+function ExpenseWorkspace({
+      initialAction,
+      amcItems: contracts,
+      expenseItems: rows,
+      previewOnly,
+}: {
+      initialAction: string | null;
+      amcItems: typeof amcItems;
+      expenseItems: typeof expenseItems;
+      previewOnly: boolean;
+}) {
+      const { t } = useLanguage();
+      const [activeSection, setActiveSection] = useState<"expenses" | "staff" | "amc">(() =>
+        initialAction === "salary" ? "staff" : initialAction === "amc" ? "amc" : "expenses",
+      );
+      const tabs = [
+        { id: "expenses", label: "All Expenses", icon: ReceiptText },
+        { id: "staff", label: "Staff Payments", icon: Users },
+        { id: "amc", label: "AMC & Services", icon: FileCheck2 },
+      ] as const;
+      return (
+        <>
+          <div className={styles.expenseSectionTabs} role="tablist" aria-label={t("Expenses module sections")}>
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSection === id}
+                aria-controls="expense-module-panel"
+                id={`expense-tab-${id}`}
+                className={activeSection === id ? styles.expenseSectionTabActive : ""}
+                key={id}
+                onClick={() => setActiveSection(id)}
+              >
+                <Icon size={16} aria-hidden="true" />{t(label)}
+              </button>
+            ))}
+          </div>
+          <section id="expense-module-panel" role="tabpanel" aria-labelledby={`expense-tab-${activeSection}`}>
+            {activeSection === "expenses"
+              ? <ExpenseModule initialAction={initialAction} amcItems={contracts} expenseItems={rows} previewOnly={previewOnly} />
+              : activeSection === "staff"
+                ? <StaffModule initialAction={initialAction === "salary" ? initialAction : null} payments={staffPayments} />
+                : <AmcModule initialAction={initialAction === "amc" ? initialAction : null} items={contracts} />}
+          </section>
+        </>
+      );
+}
+
 function ExpenseModule({
-  onCancel,
+  initialAction,
   amcItems: contracts,
   expenseItems: initialRows,
   previewOnly,
 }: {
-  onCancel: () => void;
+  initialAction: string | null;
   amcItems: typeof amcItems;
   expenseItems: typeof expenseItems;
   previewOnly: boolean;
@@ -1296,29 +1714,48 @@ function ExpenseModule({
   const { t } = useLanguage();
   const [rows, setRows] = useState(initialRows);
   const [expensesLoading, setExpensesLoading] = useState(!previewOnly);
+  const [showExpenseForm, setShowExpenseForm] = useState(initialAction === "expense" || initialAction === "missing-bill" || initialAction === "water");
+  const [selectedMonth, setSelectedMonth] = useState(currentLocalDate().slice(0, 7));
+  const [search, setSearch] = useState("");
+  const [editTarget, setEditTarget] = useState<ExpenseItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ExpenseItem | null>(null);
+  const [editingExpense, setEditingExpense] = useState(false);
   const [deletingExpense, setDeletingExpense] = useState(false);
+  const [editCategory, setEditCategory] = useState("Water Tanker");
+  const [editDate, setEditDate] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [category, setCategory] = useState("Water Tanker");
   const [billAvailable, setBillAvailable] = useState("yes");
   const [files, setFiles] = useState<File[]>([]);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [publicVisible, setPublicVisible] = useState(false);
-  const [expenseDate, setExpenseDate] = useState("");
+  const [expenseDate, setExpenseDate] = useState(() => currentLocalDate());
   const [billDate, setBillDate] = useState("");
-  const [salaryMonth, setSalaryMonth] = useState("");
+  const [salaryMonth, setSalaryMonth] = useState(() => currentLocalDate().slice(0, 7));
+  const [paymentMode, setPaymentMode] = useState("upi");
   const [expenseAmount, setExpenseAmount] = useState("");
   const [tankerCount, setTankerCount] = useState("1");
+  const [tankerRateAmount, setTankerRateAmount] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [authRequired, setAuthRequired] = useState(false);
   const categoryNeedsStaff = category === "Staff Salary" || category === "Festival Mamulu";
   const categoryNeedsContract = category === "AMC Payment";
-  const amountPaise = parseRupeesToPaise(expenseAmount);
+  const tankerRatePaise = parseRupeesToPaise(tankerRateAmount);
   const tankerCountValue = Number(tankerCount);
-  const tankerRate = amountPaise !== null && Number.isSafeInteger(tankerCountValue) && tankerCountValue > 0
-    ? moneyFromPaise(amountPaise / BigInt(tankerCountValue)).replace(/\.00$/, "")
-    : "—";
+  const tankerTotalPaise = tankerRatePaise !== null
+    && tankerRatePaise > 0n
+    && Number.isSafeInteger(tankerCountValue)
+    && tankerCountValue > 0
+    ? tankerRatePaise * BigInt(tankerCountValue)
+    : null;
+  const amountPaise = category === "Water Tanker"
+    ? tankerTotalPaise ?? parseRupeesToPaise(expenseAmount)
+    : parseRupeesToPaise(expenseAmount);
+  const totalAmountValue = category === "Water Tanker" && tankerTotalPaise !== null
+    ? paiseInputValue(tankerTotalPaise).replace(/,/g, "")
+    : expenseAmount;
 
   const refreshExpenses = useCallback(async () => {
     if (previewOnly) return null;
@@ -1357,7 +1794,7 @@ function ExpenseModule({
     event.preventDefault();
     if (saving) return;
     if (previewOnly) {
-      setNotice(t("Preview only: expense was not saved, uploaded, or submitted for approval."));
+      setNotice(t("Preview only: expense was not saved or uploaded."));
       return;
     }
     if (amountPaise === null || amountPaise <= 0n) {
@@ -1367,14 +1804,10 @@ function ExpenseModule({
 
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
-    const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    const approvalStatus = submitter instanceof HTMLButtonElement && submitter.value === "draft" ? "draft" : "review";
     const requestKey = idempotencyKey || crypto.randomUUID();
     form.set("category", category);
     form.set("amountPaise", amountPaise.toString());
     form.set("billAvailable", billAvailable);
-    form.set("approvalStatus", approvalStatus);
-    form.set("publicVisibilityRequested", String(publicVisible));
     form.set("recipientAcknowledged", String(acknowledged));
     form.set("idempotencyKey", requestKey);
     form.delete("attachments");
@@ -1389,16 +1822,18 @@ function ExpenseModule({
       setBillAvailable("yes");
       setFiles([]);
       setAcknowledged(false);
-      setPublicVisible(false);
-      setExpenseDate("");
+      setExpenseDate(currentLocalDate());
       setBillDate("");
-      setSalaryMonth("");
+      setSalaryMonth(currentLocalDate().slice(0, 7));
+      setPaymentMode("upi");
       setExpenseAmount("");
       setTankerCount("1");
+      setTankerRateAmount("");
       setIdempotencyKey("");
+      setShowExpenseForm(false);
       const refreshError = await refreshExpenses();
       setNotice([
-        t(approvalStatus === "draft" ? "Expense draft saved." : "Expense saved and submitted for committee review."),
+        t("Expense saved to records."),
         refreshError,
       ].filter(Boolean).join(" "));
     } catch (caught) {
@@ -1424,7 +1859,7 @@ function ExpenseModule({
       }
       setAuthRequired(false);
       const refreshError = await refreshExpenses();
-      setNotice([t("Signed in. Submit the expense again to save it."), refreshError].filter(Boolean).join(" "));
+      setNotice([t("Signed in. Save the expense again to continue."), refreshError].filter(Boolean).join(" "));
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : t("Sign in could not be completed."));
     }
@@ -1450,11 +1885,88 @@ function ExpenseModule({
     }
   }
 
+  function beginExpenseEdit(item: ExpenseItem) {
+    setEditTarget(item);
+    setEditCategory(item.category);
+    setEditDate(item.dateIso);
+    setEditAmount(paiseInputValue(item.amountPaise));
+    setEditDescription(item.description);
+    setNotice("");
+  }
+
+  function openExpenseForm(nextCategory?: string) {
+    if (nextCategory) setCategory(nextCategory);
+    setExpenseDate(currentLocalDate());
+    setSalaryMonth(currentLocalDate().slice(0, 7));
+    setPaymentMode("upi");
+    setShowExpenseForm(true);
+  }
+
+  async function submitExpenseEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editTarget || editingExpense) return;
+    const updatedAmountPaise = parseRupeesToPaise(editAmount);
+    if (updatedAmountPaise === null || updatedAmountPaise <= 0n) {
+      setNotice(t("Enter a valid expense amount using up to two decimal places."));
+      return;
+    }
+
+    setEditingExpense(true);
+    setNotice("");
+    try {
+      await updateExpense({
+        expenseId: editTarget.id,
+        category: editCategory,
+        expenseDate: editDate,
+        amountPaise: updatedAmountPaise.toString(),
+        description: editDescription,
+      });
+      setEditTarget(null);
+      const refreshError = await refreshExpenses();
+      setNotice([t("Expense updated."), refreshError].filter(Boolean).join(" "));
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : t("The expense could not be updated."));
+    } finally {
+      setEditingExpense(false);
+    }
+  }
+
+  const monthExpenses = rows.filter(item => item.dateIso.startsWith(selectedMonth));
+  const visibleExpenses = monthExpenses.filter(item =>
+    `${item.category} ${item.description}`.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const monthTotalPaise = monthExpenses.reduce((total, item) => total + item.amountPaise, 0n);
+  const staffTotalPaise = monthExpenses
+    .filter(item => item.categoryCode === "staff_salary" || item.categoryCode === "festival_mamulu")
+    .reduce((total, item) => total + item.amountPaise, 0n);
+  const amcTotalPaise = monthExpenses
+    .filter(item => item.categoryCode === "amc")
+    .reduce((total, item) => total + item.amountPaise, 0n);
+  const sortedExpenseDates = monthExpenses.map(item => item.dateIso).sort();
+  const latestExpenseDate = sortedExpenseDates[sortedExpenseDates.length - 1];
+
   return (
     <>
-      <div className={styles.expenseBreadcrumb}><button type="button" onClick={onCancel}>{t("Expenses & Bills")}</button><ChevronRight size={14} /><strong>{t("Add New Expense")}</strong></div>
+      {!showExpenseForm ? <ExpenseDashboard
+        expenses={visibleExpenses}
+        month={selectedMonth}
+        onMonthChange={setSelectedMonth}
+        search={search}
+        onSearchChange={setSearch}
+        loading={expensesLoading}
+        monthlyTotal={monthTotalPaise}
+        staffTotal={staffTotalPaise}
+        amcTotal={amcTotalPaise}
+        transactionCount={monthExpenses.length}
+        latestExpenseDate={latestExpenseDate ?? null}
+        onAdd={() => openExpenseForm()}
+        onQuickAdd={openExpenseForm}
+        onEdit={beginExpenseEdit}
+        onDelete={item => setDeleteTarget(item)}
+      /> : <>
+      <div className={styles.expenseBreadcrumb}><button type="button" onClick={() => setShowExpenseForm(false)}>{t("All Expenses")}</button><ChevronRight size={14} /><strong>{t("Add New Expense")}</strong></div>
       <div className={styles.expensePageHeading}>
-        <span className={styles.expensePageIcon}><Wallet size={24} /></span>
+        <span className={styles.expensePageIcon}><ReceiptText size={24} /></span>
         <div><h1>{t("Add New Expense (with Bill)")}</h1><p>{t("Record any apartment expense and upload the bill for transparency.")}</p></div>
       </div>
       {authRequired && <section className={styles.maintenanceNotice}>
@@ -1467,65 +1979,94 @@ function ExpenseModule({
         </form>
       </section>}
       <form className={styles.expenseForm} onSubmit={submitExpense}>
+        <fieldset className={`${styles.expenseStep} ${styles.expenseStepWide} ${styles.expenseCategoryPicker}`}>
+          <legend>{t("Select Expense Category")}</legend>
+          <div className={styles.expenseCategoryGrid}>
+            {expenseCategoryChoices.map(({ value, label, icon: Icon, tone }) => (
+              <label className={`${styles.expenseCategoryCard} ${styles[`expenseCategory${tone}`]} ${category === value || (category === "Festival Mamulu" && value === "Staff Salary") ? styles.expenseCategorySelected : ""}`} key={value}>
+                <input type="radio" name="expenseCategoryChoice" value={value} checked={category === value || (category === "Festival Mamulu" && value === "Staff Salary")} onChange={() => setCategory(value)} required />
+                <Icon size={23} aria-hidden="true" />
+                <span>{label === "Salary (Watchman / Staff)" ? <>{t("Salary")}<small>{t("Watchman / Staff")}</small></> : label}</span>
+                <CheckCircle2 className={styles.expenseCategoryCheck} size={16} aria-hidden="true" />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         <section className={styles.expenseStep}>
-          <ExpenseStepHeading number={1} title="Expense Details" />
+          <ExpenseStepHeading icon={FileText} title="Expense Details" />
           <div className={styles.expenseTwoColumns}>
-            <label className={styles.field}><span>{t("Expense category")} <b className={styles.required}>*</b></span><select value={category} onChange={event => setCategory(event.target.value)}>
+            <label className={styles.field}><span className={styles.expenseIconLabel}><ReceiptText size={13} aria-hidden="true" />{t("Expense category")} <b className={styles.required}>*</b></span><select aria-label={t("Expense category")} value={category} onChange={event => setCategory(event.target.value)} required>
               {["Water Tanker", "Electricity", "Staff Salary", "Festival Mamulu", "AMC Payment", "Repairs", "Other"].map(option => <option value={option} key={option}>{t(option)}</option>)}
             </select></label>
-            <label className={styles.field}><span>{t("Expense date")} <b className={styles.required}>*</b></span><input name="expenseDate" type="date" value={expenseDate} onChange={event => setExpenseDate(event.target.value)} required /></label>
-            <label className={styles.field}><span>{t("Expense amount (₹)")} <b className={styles.required}>*</b></span><input type="number" min="0.01" step="0.01" value={expenseAmount} onChange={event => setExpenseAmount(event.target.value)} placeholder="0.00" required /></label>
+            <label className={styles.field}><span className={styles.expenseIconLabel}><CalendarDays size={13} aria-hidden="true" />{t("Expense date")} <b className={styles.required}>*</b></span><input name="expenseDate" type="date" value={expenseDate} onChange={event => setExpenseDate(event.target.value)} required /></label>
           </div>
+          {(category === "Water Tanker" || categoryNeedsStaff || categoryNeedsContract) && (
+            <div className={`${styles.expenseCategoryDetails} ${category === "Water Tanker" ? styles.expenseTankerDetails : ""}`}>
+              {category === "Water Tanker" && <>
+                <ExpenseStepHeading icon={Droplet} title="Water Tanker Details" />
+                <div className={styles.expenseThreeColumns}>
+                <label className={styles.field}><span className={styles.expenseIconLabel}><Droplet size={13} aria-hidden="true" />{t("Quantity (litres)")} <b className={styles.required}>*</b></span><input name="tankerQuantity" type="number" min="1" step="1" placeholder={t("Litres")} required /></label>
+                <label className={styles.field}><span className={styles.expenseIconLabel}><Truck size={13} aria-hidden="true" />{t("Number of tankers")} <b className={styles.required}>*</b></span><input name="tankerCount" type="number" min="1" step="1" value={tankerCount} onChange={event => setTankerCount(event.target.value)} required /></label>
+                <label className={styles.field}><span className={styles.expenseIconLabel}><Wallet size={13} aria-hidden="true" />{t("Rate per tanker (₹)")}</span><input name="tankerRate" type="number" min="0.01" step="0.01" value={tankerRateAmount} onChange={event => setTankerRateAmount(event.target.value)} placeholder="0.00" /></label>
+                </div>
+              </>}
+              {categoryNeedsStaff && <div className={styles.expenseTwoColumns}>
+                <label className={styles.field}><span className={styles.expenseIconLabel}><Users size={13} aria-hidden="true" />{t("Staff member / recipient")} <b className={styles.required}>*</b></span><input name="staffName" placeholder={t("Enter staff member")} required /></label>
+                <label className={styles.field}><span className={styles.expenseIconLabel}>{category === "Festival Mamulu" ? <Gift size={13} aria-hidden="true" /> : <CalendarDays size={13} aria-hidden="true" />}{t(category === "Festival Mamulu" ? "Applicable festival" : "Salary month")} <b className={styles.required}>*</b></span>
+                  {category === "Festival Mamulu"
+                    ? <select name="festivalName" defaultValue="Diwali"><option value="Dasara">Dasara</option><option value="Diwali">Diwali</option><option value="Sankranti">Sankranti</option><option value="Ugadi">Ugadi</option><option value="Other">{t("Other")}</option></select>
+                    : <input name="salaryMonth" type="month" value={salaryMonth} onChange={event => setSalaryMonth(event.target.value)} required />}
+                </label>
+              </div>}
+              {categoryNeedsContract && <div className={styles.expenseTwoColumns}><label className={styles.field}><span>{t("Link AMC contract")} <b className={styles.required}>*</b></span>{contracts.length
+                ? <select name="contractName" defaultValue="" required><option value="">{t("Select a contract")}</option>{contracts.map(item => <option value={item.name} key={item.name}>{t(item.name)}</option>)}</select>
+                : <input name="contractName" placeholder={t("Enter contract name")} required />}</label></div>}
+            </div>
+          )}
+          <label className={`${styles.field} ${styles.expenseAmountField}`}><span><Wallet size={15} aria-hidden="true" />{t("Total Amount (₹)")} <b className={styles.required}>*</b></span><input type="number" min="0.01" step="0.01" value={totalAmountValue} onChange={event => setExpenseAmount(event.target.value)} placeholder="0.00" readOnly={category === "Water Tanker" && tankerTotalPaise !== null} required /></label>
         </section>
 
         <section className={styles.expenseStep}>
-          <ExpenseStepHeading number={2} title="Vendor / Payment Details" />
+          <ExpenseStepHeading icon={CreditCard} title="Payment Details" />
           <div className={styles.expenseTwoColumns}>
-            <label className={styles.field}><span>{t("Paid to / Vendor")} <b className={styles.required}>*</b></span><input name="recipient" aria-label={category === "Water Tanker" ? t("Tanker supplier") : t("Paid to / Vendor")} placeholder={t("Enter vendor or recipient")} required /></label>
-            <label className={styles.field}><span>{t("Payment mode")} <b className={styles.required}>*</b></span><select name="paymentMode" defaultValue="upi"><option value="upi">UPI</option><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
-            <label className={styles.field}><span>{t("Cash or bank account")} <b className={styles.required}>*</b></span><select name="accountReference" defaultValue="bank"><option value="bank">{t("Bank account")}</option><option value="cash">{t("Cash account")}</option></select></label>
-            <label className={styles.field}><span>{t("Transaction / Reference No.")}</span><input name="transactionReference" placeholder={t("Optional reference")} /></label>
+            <label className={styles.field}><span className={styles.expenseIconLabel}><Users size={13} aria-hidden="true" />{t("Paid to / Vendor")} <b className={styles.required}>*</b></span><input name="recipient" aria-label={category === "Water Tanker" ? t("Tanker supplier") : t("Paid to / Vendor")} placeholder={t("Enter vendor or recipient")} required /></label>
+            <fieldset className={styles.expensePaymentMethod} disabled={saving}>
+              <legend><span className={styles.expenseIconLabel}><CreditCard size={13} aria-hidden="true" />{t("Payment mode")} <b className={styles.required}>*</b></span></legend>
+              <div className={styles.expensePaymentOptions}>
+                {expensePaymentChoices.map(({ value, label, icon: Icon }) => (
+                  <label className={`${styles.expensePaymentOption} ${paymentMode === value ? styles.expensePaymentOptionSelected : ""}`} key={value}>
+                    <input type="radio" name="paymentMode" value={value} checked={paymentMode === value} onChange={() => setPaymentMode(value)} required />
+                    <Icon size={17} aria-hidden="true" />
+                    <span>{t(label)}</span>
+                    {paymentMode === value && <Check className={styles.expensePaymentOptionCheck} size={10} aria-hidden="true" />}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
+          <input type="hidden" name="accountReference" value={paymentMode === "cash" ? "cash" : "bank"} />
         </section>
 
-        {(category === "Water Tanker" || categoryNeedsStaff || category === "Festival Mamulu" || categoryNeedsContract) && (
-          <section className={`${styles.expenseStep} ${styles.expenseStepWide} ${category === "Water Tanker" ? styles.expenseStepWater : ""}`}>
-            <ExpenseStepHeading number={3} title="Category-Specific Details" subtitle={category === "Water Tanker" ? "Water Tanker" : category} />
-            {category === "Water Tanker" && <div className={styles.expenseThreeColumns}>
-              <label className={styles.field}><span>{t("Quantity (litres)")} <b className={styles.required}>*</b></span><input name="tankerQuantity" type="number" min="1" step="1" placeholder={t("Litres")} required /></label>
-              <label className={styles.field}><span>{t("Number of tankers")} <b className={styles.required}>*</b></span><input name="tankerCount" type="number" min="1" step="1" value={tankerCount} onChange={event => setTankerCount(event.target.value)} required /></label>
-              <label className={styles.field}><span>{t("Rate per tanker (₹)")}</span><input value={tankerRate} readOnly /></label>
-            </div>}
-            {categoryNeedsStaff && <div className={styles.expenseTwoColumns}>
-              <label className={styles.field}><span>{t("Staff member / recipient")} <b className={styles.required}>*</b></span><input name="staffName" placeholder={t("Enter staff member")} required /></label>
-              <label className={styles.field}><span>{t(category === "Festival Mamulu" ? "Applicable festival" : "Salary month")} <b className={styles.required}>*</b></span>
-                {category === "Festival Mamulu"
-                  ? <select name="festivalName" defaultValue="Diwali"><option value="Dasara">Dasara</option><option value="Diwali">Diwali</option><option value="Sankranti">Sankranti</option><option value="Ugadi">Ugadi</option><option value="Other">{t("Other")}</option></select>
-                  : <input name="salaryMonth" type="month" value={salaryMonth} onChange={event => setSalaryMonth(event.target.value)} required />}
-              </label>
-            </div>}
-            {categoryNeedsContract && <div className={styles.expenseTwoColumns}><label className={styles.field}><span>{t("Link AMC contract")} <b className={styles.required}>*</b></span>{contracts.length
-              ? <select name="contractName" defaultValue="" required><option value="">{t("Select a contract")}</option>{contracts.map(item => <option value={item.name} key={item.name}>{t(item.name)}</option>)}</select>
-              : <input name="contractName" placeholder={t("Enter contract name")} required />}</label></div>}
-          </section>
-        )}
-
-        <section className={`${styles.expenseStep} ${styles.expenseStepWide}`}>
-          <ExpenseStepHeading number={4} title="Description" />
-          <label className={styles.field}><span>{t("Expense description")} <b className={styles.required}>*</b></span><textarea name="description" rows={2} placeholder={t("Describe the expense")} required /></label>
-        </section>
-
-        <section className={`${styles.expenseStep} ${styles.expenseStepWide}`}>
-          <ExpenseStepHeading number={5} title="Bill / Document" />
+        <section className={styles.expenseStep}>
+          <ExpenseStepHeading icon={ReceiptText} title="Bill / Invoice" />
           <fieldset className={styles.expenseBillChoice}><legend>{t("Is a bill available?")} <b className={styles.required}>*</b></legend>
             <label><input type="radio" name="bill-availability" value="yes" checked={billAvailable === "yes"} onChange={() => setBillAvailable("yes")} />{t("Yes")} ({t("Upload Bill")})</label>
             <label><input type="radio" name="bill-availability" value="no" checked={billAvailable === "no"} onChange={() => setBillAvailable("no")} />{t("No")} ({t("Use Payment Voucher")})</label>
           </fieldset>
           {billAvailable === "yes" ? (
-            <div className={styles.expenseDocumentGrid}>
-              <label className={styles.field}><span>{t("Bill / Invoice number")}</span><input name="billNumber" placeholder={t("Optional bill number")} /></label>
-              <label className={styles.field}><span>{t("Bill date")}</span><input name="billDate" type="date" value={billDate} onChange={event => setBillDate(event.target.value)} /></label>
-              <label className={styles.uploadDropzone} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); setFiles(Array.from(event.dataTransfer.files)); }}><Upload size={24} /><strong>{t("Upload Bill / Invoice")}</strong><small>{t("Drag & drop or click to select")}</small><small>{t("JPG, PNG or PDF · Max 10 MB")}</small><input name="attachments" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" multiple required onChange={event => setFiles(Array.from(event.target.files ?? []))} /></label>
+            <div className={styles.expenseBillContent}>
+              <div className={styles.expenseDocumentGrid}>
+                <label className={styles.field}><span className={styles.expenseIconLabel}><CalendarDays size={13} aria-hidden="true" />{t("Bill date")}</span><input name="billDate" type="date" value={billDate} onChange={event => setBillDate(event.target.value)} /></label>
+              </div>
+              <div className={styles.expenseUploadRow}>
+                <label className={styles.uploadDropzone} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); setFiles(Array.from(event.dataTransfer.files)); }}><Upload size={25} /><strong>{t("Upload Bill / Invoice")}</strong><small>{t("Drag & drop or click to select")}</small><small>{t("JPG, PNG or PDF · Max 10 MB")}</small><input name="attachments" type="file" aria-label={t("Upload Bill / Invoice")} accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" multiple required onChange={event => setFiles(Array.from(event.target.files ?? []))} /></label>
+                <div className={styles.expenseUploadInfo}>
+                  <p><CheckCircle2 size={14} />{t("Upload clear bill (Photo or PDF)")}</p>
+                  <p><CheckCircle2 size={14} />{t("Supports JPG, PNG, PDF")}</p>
+                  <p><CheckCircle2 size={14} />{t("Max file size: 10 MB")}</p>
+                </div>
+              </div>
               <div className={styles.attachmentPreview}>
                 {files.length ? files.map((file, index) => <div className={styles.attachmentItem} key={`${file.name}-${index}`}><FileText size={18} /><span><b>{file.name}</b><small>{(file.size / (1024 * 1024)).toFixed(1)} MB · {t("Attached locally")}</small></span><button type="button" aria-label={`${t("Remove attachment")} ${file.name}`} onClick={() => setFiles(current => current.filter((_, fileIndex) => fileIndex !== index))}><Trash2 size={15} /></button></div>)
                   : <p>{t("No file is uploaded or saved in this design preview.")}</p>}
@@ -1535,29 +2076,35 @@ function ExpenseModule({
             <div className={styles.voucherDetails}>
               <label className={styles.field}><span>{t("Reason no formal bill is available")} <b className={styles.required}>*</b></span><textarea name="noBillReason" rows={2} placeholder={t("Required for an internal payment voucher")} required /></label>
               <label className={`${styles.field} ${styles.checkField}`}><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} required /><span>{t("Recipient acknowledgement received")}</span></label>
-              <div className={styles.voucherNotice}><FileText size={17} /><p>{t("An internal payment voucher is not an invoice. Approval and recipient acknowledgement are required; no fake bill will be created.")}</p></div>
+              <div className={styles.voucherNotice}><FileText size={17} /><p>{t("An internal payment voucher is not an invoice. Enter a reason and recipient acknowledgement; no fake bill will be created.")}</p></div>
             </div>
           )}
-          <label className={`${styles.field} ${styles.paymentProofField}`}><span>{t("Payment proof")}</span><input name="paymentProof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" /><small>{t("Optional proof · private upload")}</small></label>
-        </section>
-
-        <section className={`${styles.expenseStep} ${styles.expenseStepWide}`}>
-          <ExpenseStepHeading number={6} title="Approval & Visibility" />
-          <div className={styles.expenseApprovalOptions}>
-            <label className={styles.checkField}><input type="checkbox" defaultChecked /><span>{t("Submit for committee approval")}</span></label>
-            <label className={styles.checkField}><input type="checkbox" checked={publicVisible} onChange={event => setPublicVisible(event.target.checked)} /><span>{t("Request public visibility after approval")}</span></label>
-          </div>
-          <div className={styles.publicVisibilityNote}><Info size={15} /><span>{t("After approval, this expense and bill can be published on the public page without personal details.")}</span></div>
         </section>
 
         <div className={styles.expenseFormFooter}>
-          <button type="button" className={styles.expenseCancelButton} onClick={onCancel}><ArrowLeft size={15} />{t("Cancel")}</button>
-          <div><button type="submit" name="saveAction" value="draft" className={styles.expenseDraftButton} disabled={saving}>{saving ? t("Saving…") : t("Save as Draft")}</button><button type="submit" name="saveAction" value="review" className={styles.expenseSubmitButton} disabled={saving}><CheckCircle2 size={16} />{saving ? t("Saving…") : t("Submit for Approval")}</button></div>
+          <button type="button" className={styles.expenseCancelButton} onClick={() => { setExpenseDate(currentLocalDate()); setShowExpenseForm(false); }}><ArrowLeft size={15} />{t("Cancel")}</button>
+          <div><button type="submit" className={styles.expenseSubmitButton} disabled={saving}><CheckCircle2 size={16} />{saving ? t("Saving…") : t("Save Expense")}</button></div>
         </div>
         {notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
       </form>
-      {expensesLoading && <p className={styles.inlineNotice} role="status">{t("Loading saved expenses…")}</p>}
-      <ExpenseRows title="Recent expenses" showViewAction={false} items={rows} onDelete={item => setDeleteTarget(item)} />
+      </>}
+      {!showExpenseForm && notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
+      {editTarget && <div className={styles.dialogBackdrop}>
+        <form className={styles.dialog} onSubmit={submitExpenseEdit} aria-labelledby="expense-edit-title">
+          <h2 id="expense-edit-title">{t("Edit expense")}</h2>
+          <label className={styles.field}><span>{t("Expense category")}</span><select value={editCategory} onChange={event => setEditCategory(event.target.value)}>
+            {["Water Tanker", "Electricity", "Staff Salary", "Festival Mamulu", "AMC Payment", "Repairs", "Other"].map(option => <option value={option} key={option}>{t(option)}</option>)}
+          </select></label>
+          <label className={styles.field}><span>{t("Expense date")}</span><input type="date" value={editDate} onChange={event => setEditDate(event.target.value)} required /></label>
+          <label className={styles.field}><span>{t("Expense amount (₹)")}</span><input type="text" inputMode="decimal" value={editAmount} onChange={event => setEditAmount(event.target.value)} required /></label>
+          <label className={styles.field}><span>{t("Expense description")}</span><textarea rows={3} value={editDescription} onChange={event => setEditDescription(event.target.value)} required /></label>
+          {notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
+          <div className={styles.dialogActions}>
+            <button type="button" className={styles.secondaryButton} disabled={editingExpense} onClick={() => setEditTarget(null)}>{t("Cancel")}</button>
+            <button type="submit" className={styles.primaryButton} disabled={editingExpense}>{editingExpense ? t("Saving…") : t("Save changes")}</button>
+          </div>
+        </form>
+      </div>}
       {deleteTarget && <div className={styles.dialogBackdrop}>
         <section
           className={styles.dialog}
@@ -1591,9 +2138,138 @@ function ExpenseModule({
   );
 }
 
-function ExpenseStepHeading({ number, title, subtitle }: { number: number; title: string; subtitle?: string }) {
+function ExpenseDashboard({
+  expenses,
+  month,
+  onMonthChange,
+  search,
+  onSearchChange,
+  loading,
+  monthlyTotal,
+  staffTotal,
+  amcTotal,
+  transactionCount,
+  latestExpenseDate,
+  onAdd,
+  onQuickAdd,
+  onEdit,
+  onDelete,
+}: {
+  expenses: ExpenseItem[];
+  month: string;
+  onMonthChange: (month: string) => void;
+  search: string;
+  onSearchChange: (value: string) => void;
+  loading: boolean;
+  monthlyTotal: bigint;
+  staffTotal: bigint;
+  amcTotal: bigint;
+  transactionCount: number;
+  latestExpenseDate: string | null;
+  onAdd: () => void;
+  onQuickAdd: (category: string) => void;
+  onEdit: (item: ExpenseItem) => void;
+  onDelete: (item: ExpenseItem) => void;
+}) {
   const { t } = useLanguage();
-  return <h2 className={styles.expenseStepHeading}><span>{number}</span><b>{t(title)}</b>{subtitle && <small>{t(subtitle)}</small>}</h2>;
+  const quickCategories = [
+    { label: "Water Tanker", category: "Water Tanker", icon: Droplet, tone: styles.expenseQuickBlue },
+    { label: "Watchman Salary", category: "Staff Salary", icon: Users, tone: styles.expenseQuickPurple },
+    { label: "Festival Mamulu", category: "Festival Mamulu", icon: Gift, tone: styles.expenseQuickRed },
+    { label: "Electricity", category: "Electricity", icon: Zap, tone: styles.expenseQuickGold },
+    { label: "AMC / Service", category: "AMC Payment", icon: Wrench, tone: styles.expenseQuickGreen },
+    { label: "Repair & Maintenance", category: "Repairs", icon: Hammer, tone: styles.expenseQuickGold },
+    { label: "Housekeeping", category: "Other", icon: Sparkles, tone: styles.expenseQuickGold },
+    { label: "Building Works", category: "Other", icon: Building2, tone: styles.expenseQuickSlate },
+    { label: "Other Expense", category: "Other", icon: MoreHorizontal, tone: styles.expenseQuickSlate },
+  ];
+
+  function categoryBadge(item: ExpenseItem) {
+    const badgeStyle = item.categoryCode === "water_tanker" ? styles.expenseCategoryWater
+      : item.categoryCode === "staff_salary" || item.categoryCode === "festival_mamulu" ? styles.expenseCategoryStaff
+        : item.categoryCode === "electricity" ? styles.expenseCategoryElectricity
+          : item.categoryCode === "amc" ? styles.expenseCategoryAmc : styles.expenseCategoryOther;
+    const Icon = item.categoryCode === "water_tanker" ? Droplet
+      : item.categoryCode === "staff_salary" || item.categoryCode === "festival_mamulu" ? Users
+        : item.categoryCode === "electricity" ? Zap
+          : item.categoryCode === "amc" ? Wrench : FileText;
+    return <span className={`${styles.expenseCategoryBadge} ${badgeStyle}`}><Icon size={12} />{t(item.category)}</span>;
+  }
+
+  const displayDate = (date: string | null) => date
+    ? new Date(`${date}T00:00:00`).toLocaleDateString("en-GB")
+    : "—";
+
+  return <div className={styles.expenseDashboard}>
+    <header className={styles.expenseDashHeading}>
+      <div><h1>{t("Expenses & Bills")}</h1><p>{t("Manage apartment expenses, bills, staff payments and services.")}</p></div>
+    </header>
+    <div className={styles.expenseSummaryGrid}>
+      {[
+        { label: "Monthly Expenses", note: "All categories", amount: monthlyTotal, icon: Database, style: styles.expenseSummaryMonthly },
+        { label: "Staff Payments", note: "Salary / Mamulu", amount: staffTotal, icon: Users, style: styles.expenseSummaryStaff },
+        { label: "AMC & Services", note: "Contracts / Renewals", amount: amcTotal, icon: Layers, style: styles.expenseSummaryAmc },
+      ].map(({ label, note, amount, icon: Icon, style }) => (
+        <article className={`${styles.expenseSummaryCard} ${style}`} key={label}>
+          <Icon size={26} aria-hidden="true" />
+          <div><span>{t(label)} <small>({t(note)})</small></span><strong>{loading ? "…" : moneyFromPaise(amount)}</strong></div>
+        </article>
+      ))}
+    </div>
+
+    <div className={styles.expenseDashboardToolbar}>
+      <label><CalendarDays size={16} /><input type="month" aria-label={t("Select Month")} value={month} onChange={event => onMonthChange(event.target.value)} /></label>
+      <label><Search size={16} /><input type="search" aria-label={t("Search expense")} placeholder={t("Search expense…")} value={search} onChange={event => onSearchChange(event.target.value)} /></label>
+      <button type="button" className={styles.primaryButton} onClick={onAdd}><Plus size={17} />{t("Add Expense")}</button>
+    </div>
+
+    <section className={`${styles.card} ${styles.expenseRegisterPanel}`}>
+      <div className={styles.cardHeading}><div><h2>{t("Expense Register")}</h2></div></div>
+      <div className={styles.expenseRegisterTableWrap}>
+        <table className={styles.expenseRegisterTable}>
+          <thead><tr>{["S.No.", "Expense Name", "Date", "Amount (₹)", "Category", "Bill", "Action"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead>
+          <tbody>
+            {expenses.map((item, index) => <tr key={item.id}>
+              <td>{index + 1}</td>
+              <td>{t(item.description)}</td>
+              <td>{item.date}</td>
+              <td>{moneyFromPaise(item.amountPaise)}</td>
+              <td>{categoryBadge(item)}</td>
+              <td>{t(item.document)}</td>
+              <td><span className={styles.expenseActionButtons}>
+                {item.canEdit && <button type="button" className={styles.maintenanceDeleteButton} aria-label={t("Edit expense {category}", { category: t(item.category) })} title={t("Edit expense")} onClick={() => onEdit(item)}><Pencil size={14} /></button>}
+                {item.canDelete && <button type="button" className={styles.maintenanceDeleteButton} aria-label={t("Delete expense {category}", { category: t(item.category) })} title={t("Delete expense")} onClick={() => onDelete(item)}><Trash2 size={14} /></button>}
+              </span></td>
+            </tr>)}
+            {!expenses.length && <tr><td className={styles.expenseTableEmpty} colSpan={7}>{loading ? t("Loading saved expenses…") : t("No expense records have been saved for this month.")}</td></tr>}
+            <tr className={styles.expenseTotalRow}><td colSpan={3}>{t("Total Expenses (Selected Month)")}</td><td colSpan={4}>{loading ? "…" : moneyFromPaise(monthlyTotal)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div className={styles.expenseDashboardBottom}>
+      <section className={`${styles.card} ${styles.expenseQuickAdd}`}>
+        <div className={styles.cardHeading}><div><h2>{t("Expense Categories")} <small>({t("Quick Add")})</small></h2></div></div>
+        <div className={styles.expenseQuickGrid}>
+          {quickCategories.map(({ label, category, icon: Icon, tone }) => <button type="button" className={`${styles.expenseQuickButton} ${tone}`} key={label} onClick={() => onQuickAdd(category)}>
+            <Icon size={17} /><span>{t(label)}</span>
+          </button>)}
+        </div>
+      </section>
+      <section className={`${styles.card} ${styles.expenseSummaryDetails}`}>
+        <div className={styles.cardHeading}><div><h2>{t("This Month Summary")}</h2></div></div>
+        <div className={styles.expenseSummaryLine}><span>{t("Total Expenses")}</span><strong>{loading ? "…" : moneyFromPaise(monthlyTotal)}</strong></div>
+        <div className={styles.expenseSummaryLine}><span>{t("No. of Transactions")}</span><strong>{loading ? "…" : transactionCount}</strong></div>
+        <div className={styles.expenseSummaryLine}><span>{t("Last Expense Date")}</span><strong>{displayDate(latestExpenseDate)}</strong></div>
+      </section>
+    </div>
+  </div>;
+}
+
+function ExpenseStepHeading({ icon: Icon, title, subtitle }: { icon: LucideIcon; title: string; subtitle?: string }) {
+  const { t } = useLanguage();
+  return <h2 className={styles.expenseStepHeading}><Icon size={20} aria-hidden="true" /><b>{t(title)}</b>{subtitle && <small>{t(subtitle)}</small>}</h2>;
 }
 
 function PublicExpenseModule({ expenseItems: rows }: { expenseItems: typeof expenseItems }) {
@@ -1603,11 +2279,11 @@ function PublicExpenseModule({ expenseItems: rows }: { expenseItems: typeof expe
     <PageHeading
       eyebrow="PUBLIC PAGE"
       title="Public Expenditure Register"
-      description="Approved, sanitized expense records are shown here."
+      description="Published, sanitized expense records are shown here."
     />
     <div className={styles.publicNotice}><ShieldCheck size={19} /><p>{t("Original invoices, signatures, bank details, private payment proofs, and resident-level dues remain private.")}</p></div>
     <ExpenseRows title="Published expenses" showViewAction onView={setPreview} items={rows} />
-    <div className={styles.featureBar}><span><FileCheck2 size={17} />{t("Public records are displayed after approval.")}</span><span className={styles.statusPending}>{t("No published expenses")}</span></div>
+    <div className={styles.featureBar}><span><FileCheck2 size={17} />{t("Authorized Admins publish public records directly.")}</span><span className={styles.statusPending}>{t("No published expenses")}</span></div>
     {preview && <PreviewDialog title={preview} onClose={() => setPreview("")} />}
   </>;
 }
@@ -1616,12 +2292,14 @@ function ExpenseRows({
   title,
   showViewAction,
   onView,
+  onEdit,
   onDelete,
   items,
 }: {
   title: string;
   showViewAction: boolean;
   onView?: (title: string) => void;
+  onEdit?: (item: ExpenseItem) => void;
   onDelete?: (item: ExpenseItem) => void;
   items: typeof expenseItems;
 }) {
@@ -1633,6 +2311,13 @@ function ExpenseRows({
       <div className={styles.expenseInfo}><strong>{t(item.category)}</strong><span>{t(item.description)} · {item.date}</span></div>
       <div className={styles.expenseDocument}><small>{t(item.document)}</small><strong>{moneyFromPaise(item.amountPaise)}</strong></div>
       {showViewAction && <button className={styles.secondaryButton} onClick={() => onView?.(item.category)}>{t("View document")}<ArrowRight size={14} /></button>}
+      {onEdit && item.canEdit && <button
+        type="button"
+        className={styles.maintenanceDeleteButton}
+        aria-label={t("Edit expense {category}", { category: t(item.category) })}
+        title={t("Edit expense")}
+        onClick={() => onEdit(item)}
+      ><Pencil size={15} aria-hidden="true" /></button>}
       {onDelete && item.canDelete && <button
         type="button"
         className={styles.maintenanceDeleteButton}

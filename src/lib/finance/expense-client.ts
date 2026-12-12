@@ -17,7 +17,11 @@ export type ExpenseApiRecord = {
   description: string;
   billAvailable: boolean;
   billNumber: string | null;
-  approvalStatus: string;
+  tankerQuantity?: string | null;
+  tankerCount?: number | null;
+  tankerSupplier?: string | null;
+  tankerRatePaise?: string | null;
+  canEdit: boolean;
   canDelete: boolean;
 };
 
@@ -56,7 +60,11 @@ export async function getExpenses(): Promise<ExpenseApiRecord[]> {
       || typeof expense.description !== "string"
       || typeof expense.billAvailable !== "boolean"
       || !(typeof expense.billNumber === "string" || expense.billNumber === null)
-      || typeof expense.approvalStatus !== "string"
+      || (expense.tankerQuantity !== undefined && !(typeof expense.tankerQuantity === "string" || expense.tankerQuantity === null))
+      || (expense.tankerCount !== undefined && !(typeof expense.tankerCount === "number" || expense.tankerCount === null))
+      || (expense.tankerSupplier !== undefined && !(typeof expense.tankerSupplier === "string" || expense.tankerSupplier === null))
+      || (expense.tankerRatePaise !== undefined && !(typeof expense.tankerRatePaise === "string" || expense.tankerRatePaise === null))
+      || typeof expense.canEdit !== "boolean"
       || typeof expense.canDelete !== "boolean"
     ) {
       throw new ExpenseRequestError("The expense service returned a malformed record.", response.status, "invalid_response");
@@ -75,6 +83,24 @@ export async function saveExpense(form: FormData) {
     throw new ExpenseRequestError("The expense service did not confirm the saved record.", response.status, "invalid_response");
   }
   return payload.expenseId;
+}
+
+export async function updateExpense(input: {
+  expenseId: string;
+  category: string;
+  expenseDate: string;
+  amountPaise: string;
+  description: string;
+}): Promise<void> {
+  const response = await fetch("/api/admin/expenses", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const payload = await readExpenseResponse<{ updated?: boolean }>(response);
+  if (payload.updated !== true) {
+    throw new ExpenseRequestError("The expense service did not confirm the update.", response.status, "invalid_response");
+  }
 }
 
 export async function deleteExpense(expenseId: string): Promise<{ storageCleanupWarning?: string }> {

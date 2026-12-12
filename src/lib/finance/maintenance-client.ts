@@ -253,19 +253,6 @@ export function useMaintenanceRegister(month: string, enabled: boolean) {
     return result.createdCount;
   }, [month, refresh]);
 
-  const verifyPayment = useCallback(async (paymentId: string) => {
-    const response = await fetch("/api/admin/maintenance", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "verify_payment", paymentId, month }),
-    });
-    if (!response.ok) {
-      const issue = await errorFromResponse(response);
-      throw new Error(issue.message);
-    }
-    await refresh();
-  }, [month, refresh]);
-
   const generateReceipt = useCallback(async (paymentId: string) => {
     const response = await fetch(`/api/admin/maintenance/receipt?paymentId=${encodeURIComponent(paymentId)}`, { cache: "no-store" });
     if (!response.ok) {
@@ -306,7 +293,6 @@ export function useMaintenanceRegister(month: string, enabled: boolean) {
     savePayment,
     updateFlatDetails,
     generateBills,
-    verifyPayment,
     generateReceipt,
     removeRecords,
   };

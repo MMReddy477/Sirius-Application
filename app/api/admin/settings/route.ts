@@ -69,7 +69,7 @@ export async function GET() {
         .single(),
       supabase
         .from("apartment_settings")
-        .select("effective_from,auto_create_monthly_bills,financial_year_start,notification_preferences,whatsapp_reminders_enabled,whatsapp_reminder_days,whatsapp_include_pending_flats,approval_workflow_enabled")
+        .select("effective_from,auto_create_monthly_bills,financial_year_start,notification_preferences,whatsapp_reminders_enabled,whatsapp_reminder_days,whatsapp_include_pending_flats")
         .eq("apartment_id", apartmentId)
         .maybeSingle(),
       supabase
@@ -127,11 +127,10 @@ export async function GET() {
         effectiveFrom: String(settings.effective_from).slice(0, 7),
         autoCreateMonthlyBills: settings.auto_create_monthly_bills,
         financialYearStart: String(settings.financial_year_start),
-        notificationPreferences: settings.notification_preferences,
+        notificationPreferences: { ...settings.notification_preferences, expenseApproval: false },
         whatsappRemindersEnabled: settings.whatsapp_reminders_enabled,
         whatsappReminderDays: settings.whatsapp_reminder_days,
         whatsappIncludePendingFlats: settings.whatsapp_include_pending_flats,
-        approvalWorkflowEnabled: settings.approval_workflow_enabled,
       },
       users,
       userDirectoryMessage,
@@ -180,7 +179,6 @@ export async function PUT(request: NextRequest) {
       whatsappRemindersEnabled,
       whatsappReminderDays,
       whatsappIncludePendingFlats,
-      approvalWorkflowEnabled,
     } = body;
 
     if (
@@ -195,7 +193,6 @@ export async function PUT(request: NextRequest) {
       || typeof whatsappRemindersEnabled !== "boolean"
       || !Number.isInteger(whatsappReminderDays) || Number(whatsappReminderDays) < 1 || Number(whatsappReminderDays) > 30
       || typeof whatsappIncludePendingFlats !== "boolean"
-      || typeof approvalWorkflowEnabled !== "boolean"
     ) {
       return NextResponse.json(
         { error: { code: "invalid_settings", message: "Enter valid apartment details and settings before saving." } },
@@ -211,11 +208,11 @@ export async function PUT(request: NextRequest) {
       p_effective_from: `${effectiveFrom}-01`,
       p_auto_create_monthly_bills: autoCreateMonthlyBills,
       p_financial_year_start: financialYearStart,
-      p_notification_preferences: notificationPreferences,
+      p_notification_preferences: { ...notificationPreferences, expenseApproval: false },
       p_whatsapp_reminders_enabled: whatsappRemindersEnabled,
       p_whatsapp_reminder_days: Number(whatsappReminderDays),
       p_whatsapp_include_pending_flats: whatsappIncludePendingFlats,
-      p_approval_workflow_enabled: approvalWorkflowEnabled,
+      p_approval_workflow_enabled: false,
     });
     if (error) {
       console.error("Settings save failed.", error);

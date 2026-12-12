@@ -78,8 +78,9 @@ export async function GET() {
     const { supabase, apartmentId } = result.context;
     const { data: expenses, error } = await supabase
       .from("expenses")
-      .select("id,category,expense_date,amount_paise,description,bill_available,bill_number,approval_status")
+      .select("id,category,expense_date,amount_paise,description,bill_available,bill_number,tanker_quantity,tanker_count,tanker_supplier,tanker_rate_paise,approval_status")
       .eq("apartment_id", apartmentId)
+      .in("approval_status", ["posted", "approved"])
       .order("expense_date", { ascending: false });
     if (error) {
       console.error("Expense register lookup failed.", error);
@@ -87,20 +88,19 @@ export async function GET() {
     }
 
     const expenseIds = (expenses ?? []).map(expense => expense.id);
-    const { data: ledgerEntries, error: ledgerError } = expenseIds.length
+    const { data: disclosures, error: disclosureError } = expenseIds.length
       ? await supabase
-        .from("financial_ledger")
-        .select("source_id")
+        .from("public_expense_disclosures")
+        .select("expense_id")
         .eq("apartment_id", apartmentId)
-        .eq("source_type", "expense")
-        .in("source_id", expenseIds)
+        .in("expense_id", expenseIds)
       : { data: [], error: null };
-    if (ledgerError) {
-      console.error("Expense ledger status lookup failed.", ledgerError);
-      return NextResponse.json({ error: { code: "expense_ledger_lookup_failed", message: "Expense deletion eligibility could not be checked." } }, { status: 503, headers: privateHeaders });
+    if (disclosureError) {
+      console.error("Expense publication status lookup failed.", disclosureError);
+      return NextResponse.json({ error: { code: "expense_publication_lookup_failed", message: "Expense edit and deletion eligibility could not be checked." } }, { status: 503, headers: privateHeaders });
     }
 
-    const postedExpenseIds = new Set((ledgerEntries ?? []).map(entry => entry.source_id));
+    const disclosedExpenseIds = new Set((disclosures ?? []).map(disclosure => disclosure.expense_id));
     return NextResponse.json({
       expenses: (expenses ?? []).map(expense => ({
         id: expense.id,
@@ -110,9 +110,12 @@ export async function GET() {
         description: expense.description,
         billAvailable: expense.bill_available,
         billNumber: expense.bill_number,
-        approvalStatus: expense.approval_status,
-        canDelete: ["draft", "review", "rejected"].includes(expense.approval_status)
-          && !postedExpenseIds.has(expense.id),
+        tankerQuantity: expense.tanker_quantity === null ? null : String(expense.tanker_quantity),
+        tankerCount: expense.tanker_count,
+        tankerSupplier: expense.tanker_supplier,
+        tankerRatePaise: expense.tanker_rate_paise === null ? null : String(expense.tanker_rate_paise),
+        canEdit: !disclosedExpenseIds.has(expense.id),
+        canDelete: !disclosedExpenseIds.has(expense.id),
       })),
     }, { headers: privateHeaders });
   } catch (error) {
@@ -152,23 +155,18 @@ export async function DELETE(request: NextRequest) {
     if (!expense) {
       return NextResponse.json({ error: { code: "expense_not_found", message: "The expense was not found." } }, { status: 404, headers: privateHeaders });
     }
-    if (!["draft", "review", "rejected"].includes(expense.approval_status)) {
-      return NextResponse.json({ error: { code: "expense_not_deletable", message: "Approved expenses cannot be deleted. Record an approved reversal instead." } }, { status: 409, headers: privateHeaders });
-    }
-
-    const { data: ledgerEntry, error: ledgerError } = await supabase
-      .from("financial_ledger")
-      .select("id")
+    const { data: currentExpense, error: currentExpenseError } = await supabase
+      .from("expenses")
+      .select("approval_status")
       .eq("apartment_id", apartmentId)
-      .eq("source_type", "expense")
-      .eq("source_id", expenseId)
+      .eq("id", expenseId)
       .maybeSingle();
-    if (ledgerError) {
-      console.error("Expense ledger deletion check failed.", ledgerError);
-      return NextResponse.json({ error: { code: "expense_ledger_lookup_failed", message: "The expense could not be checked before deletion." } }, { status: 503, headers: privateHeaders });
+    if (currentExpenseError) {
+      console.error("Expense edit lookup failed.", currentExpenseError);
+      return NextResponse.json({ error: { code: "expense_lookup_failed", message: "The expense could not be checked before editing." } }, { status: 503, headers: privateHeaders });
     }
-    if (ledgerEntry) {
-      return NextResponse.json({ error: { code: "expense_already_posted", message: "This expense has been posted to the financial ledger and cannot be deleted." } }, { status: 409, headers: privateHeaders });
+    if (!currentExpense) {
+      return NextResponse.json({ error: { code: "expense_not_found", message: "The expense was not found." } }, { status: 404, headers: privateHeaders });
     }
 
     const { count: disclosureCount, error: disclosureError } = await supabase
@@ -194,20 +192,19 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: { code: "expense_document_lookup_failed", message: "Expense attachments could not be checked before deletion." } }, { status: 503, headers: privateHeaders });
     }
 
-    const { data: deletedExpense, error: deleteError } = await supabase
-      .from("expenses")
-      .delete()
-      .eq("apartment_id", apartmentId)
-      .eq("id", expenseId)
-      .in("approval_status", ["draft", "review", "rejected"])
-      .select("id")
-      .maybeSingle();
+    const { data: deletedExpense, error: deleteError } = await supabase.rpc("delete_admin_expense", {
+      target_expense_id: expenseId,
+    });
     if (deleteError) {
       console.error("Expense deletion failed.", deleteError);
-      return NextResponse.json({ error: { code: "expense_delete_failed", message: "The expense could not be deleted." } }, { status: 503, headers: privateHeaders });
+      const status = deleteError.code === "P0002" ? 404
+        : deleteError.code === "55000" ? 409
+          : deleteError.code === "42501" ? 403 : 503;
+      return NextResponse.json({ error: { code: "expense_delete_failed", message: deleteError.message || "The expense could not be deleted." } }, { status, headers: privateHeaders });
     }
-    if (!deletedExpense) {
-      return NextResponse.json({ error: { code: "expense_not_deletable", message: "The expense changed while it was being deleted. Refresh the register and try again." } }, { status: 409, headers: privateHeaders });
+    if (deletedExpense !== true) {
+      console.error("Expense deletion RPC returned an invalid result.", deletedExpense);
+      return NextResponse.json({ error: { code: "expense_delete_invalid_result", message: "The expense deletion could not be confirmed. Refresh the register before retrying." } }, { status: 500, headers: privateHeaders });
     }
 
     const storagePaths = (documents ?? []).map(document => document.storage_path);
@@ -225,6 +222,92 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     console.error("Expense deletion request failed.", error);
     return NextResponse.json({ error: { code: "expense_delete_failed", message: "The expense could not be deleted." } }, { status: 500, headers: privateHeaders });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const result = await getContext();
+    if ("response" in result) return result.response;
+    const { supabase, apartmentId } = result.context;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: { code: "invalid_request", message: "Enter the corrected expense details." } }, { status: 400, headers: privateHeaders });
+    }
+
+    const input = body && typeof body === "object" ? body as Record<string, unknown> : {};
+    const expenseId = typeof input.expenseId === "string" ? input.expenseId : "";
+    const category = typeof input.category === "string" ? categories[input.category] : undefined;
+    const expenseDate = typeof input.expenseDate === "string" ? input.expenseDate : "";
+    const amountPaise = typeof input.amountPaise === "string" ? input.amountPaise : "";
+    const description = typeof input.description === "string" ? input.description.trim() : "";
+    if (
+      !uuidPattern.test(expenseId)
+      || !category
+      || !validDate(expenseDate)
+      || !/^[1-9]\d*$/.test(amountPaise)
+      || BigInt(amountPaise) > maxBigint
+      || !description
+      || description.length > 2000
+    ) {
+      return NextResponse.json({ error: { code: "invalid_expense", message: "Enter a valid category, date, amount, and description." } }, { status: 400, headers: privateHeaders });
+    }
+
+    const { data: currentExpense, error: currentExpenseError } = await supabase
+      .from("expenses")
+      .select("approval_status")
+      .eq("apartment_id", apartmentId)
+      .eq("id", expenseId)
+      .maybeSingle();
+    if (currentExpenseError) {
+      console.error("Expense edit lookup failed.", currentExpenseError);
+      return NextResponse.json({ error: { code: "expense_lookup_failed", message: "The expense could not be checked before editing." } }, { status: 503, headers: privateHeaders });
+    }
+    if (!currentExpense) {
+      return NextResponse.json({ error: { code: "expense_not_found", message: "The expense was not found or is no longer editable." } }, { status: 404, headers: privateHeaders });
+    }
+
+    const { count: disclosureCount, error: disclosureError } = await supabase
+      .from("public_expense_disclosures")
+      .select("id", { count: "exact", head: true })
+      .eq("apartment_id", apartmentId)
+      .eq("expense_id", expenseId);
+    if (disclosureError) {
+      console.error("Expense edit publication check failed.", disclosureError);
+      return NextResponse.json({ error: { code: "expense_publication_lookup_failed", message: "The expense publication status could not be checked." } }, { status: 503, headers: privateHeaders });
+    }
+    if (disclosureCount) {
+      return NextResponse.json({ error: { code: "expense_already_published", message: "An expense linked to a public statement must be corrected in a new statement version." } }, { status: 409, headers: privateHeaders });
+    }
+
+    const { data: updatedExpense, error: updateError } = await supabase
+      .from("expenses")
+      .update({
+        category,
+        expense_date: expenseDate,
+        amount_paise: amountPaise,
+        description,
+        ...( ["draft", "review", "rejected"].includes(currentExpense.approval_status)
+          ? { approval_status: "posted" }
+          : {}),
+      })
+      .eq("apartment_id", apartmentId)
+      .eq("id", expenseId)
+      .select("id")
+      .maybeSingle();
+    if (updateError) {
+      console.error("Expense update failed.", updateError);
+      return NextResponse.json({ error: { code: "expense_update_failed", message: updateError.message || "The expense could not be updated." } }, { status: 503, headers: privateHeaders });
+    }
+    if (!updatedExpense) {
+      return NextResponse.json({ error: { code: "expense_not_found", message: "The expense was not found or is no longer editable." } }, { status: 404, headers: privateHeaders });
+    }
+    return NextResponse.json({ updated: true }, { headers: privateHeaders });
+  } catch (error) {
+    console.error("Expense update request failed.", error);
+    return NextResponse.json({ error: { code: "expense_update_failed", message: "The expense could not be updated." } }, { status: 500, headers: privateHeaders });
   }
 }
 
@@ -251,9 +334,10 @@ export async function POST(request: NextRequest) {
     const billNumber = textField(form, "billNumber").trim();
     const billDate = textField(form, "billDate");
     const noBillReason = textField(form, "noBillReason").trim();
-    const approvalStatus = textField(form, "approvalStatus");
     const idempotencyKey = textField(form, "idempotencyKey");
-    const publicVisibilityRequested = textField(form, "publicVisibilityRequested") === "true";
+    const tankerQuantity = textField(form, "tankerQuantity");
+    const tankerCount = textField(form, "tankerCount");
+    const tankerRate = textField(form, "tankerRate").trim();
     const acknowledged = textField(form, "recipientAcknowledged") === "true";
     const files = form.getAll("attachments").filter((file): file is File => file instanceof File && file.size > 0);
     const paymentProofValue = form.get("paymentProof");
@@ -269,10 +353,8 @@ export async function POST(request: NextRequest) {
       || recipient.length > 160
       || !paymentModes.has(paymentMode)
       || !["cash", "bank"].includes(accountReference)
-      || !description
       || description.length > 2000
       || transactionReference.length > 120
-      || !["draft", "review"].includes(approvalStatus)
       || !uuidPattern.test(idempotencyKey)
       || billDate && !validDate(billDate)
       || !billAvailable && !noBillReason
@@ -284,9 +366,35 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: { code: "invalid_expense", message: "Complete the required expense details and attach valid documents before saving." } }, { status: 400, headers: privateHeaders });
     }
 
+    if (category === "water_tanker" && (
+      !/^\d+(?:\.\d{1,2})?$/.test(tankerQuantity)
+      || Number(tankerQuantity) <= 0
+      || Number(tankerQuantity) > 99999999.99
+      || !/^[1-9]\d*$/.test(tankerCount)
+      || Number(tankerCount) > 10000
+    )) {
+      return NextResponse.json({ error: { code: "invalid_tanker_details", message: "Enter a valid tanker quantity and number of tankers." } }, { status: 400, headers: privateHeaders });
+    }
+    let tankerRatePaise: string | null = null;
+    if (category === "water_tanker" && tankerRate) {
+      const rateMatch = /^(\d{1,17})(?:\.(\d{1,2}))?$/.exec(tankerRate);
+      if (!rateMatch) {
+        return NextResponse.json({ error: { code: "invalid_tanker_rate", message: "Enter a valid tanker rate with up to two decimal places." } }, { status: 400, headers: privateHeaders });
+      }
+      const ratePaise = BigInt(rateMatch[1]) * 100n + BigInt((rateMatch[2] ?? "").padEnd(2, "0") || "0");
+      if (
+        ratePaise <= 0n
+        || ratePaise > maxBigint
+        || ratePaise * BigInt(tankerCount) !== BigInt(amountValue)
+      ) {
+        return NextResponse.json({ error: { code: "invalid_tanker_rate", message: "The total must equal the tanker rate multiplied by the number of tankers." } }, { status: 400, headers: privateHeaders });
+      }
+      tankerRatePaise = ratePaise.toString();
+    }
+
     const duplicate = await supabase
       .from("expenses")
-      .select("id,category,expense_date,amount_paise,recipient,bill_number,description,approval_status")
+      .select("id,category,expense_date,amount_paise,recipient,bill_number,description,approval_status,tanker_quantity,tanker_count,tanker_supplier,tanker_rate_paise")
       .eq("apartment_id", apartmentId)
       .eq("idempotency_key", idempotencyKey)
       .maybeSingle();
@@ -301,7 +409,15 @@ export async function POST(request: NextRequest) {
         && duplicate.data.recipient === recipient
         && duplicate.data.bill_number === (billNumber || null)
         && duplicate.data.description === description
-        && duplicate.data.approval_status === approvalStatus;
+        && (category !== "water_tanker" || (
+          Number(duplicate.data.tanker_quantity) === Number(tankerQuantity)
+          && duplicate.data.tanker_count === Number(tankerCount)
+          && duplicate.data.tanker_supplier === recipient
+          && (duplicate.data.tanker_rate_paise === null
+            ? tankerRatePaise === null
+            : String(duplicate.data.tanker_rate_paise) === tankerRatePaise)
+        ))
+        && duplicate.data.approval_status === "posted";
       if (!sameExpense) {
         return NextResponse.json({ error: { code: "idempotency_conflict", message: "This expense request key was already used for different details." } }, { status: 409, headers: privateHeaders });
       }
@@ -350,17 +466,6 @@ export async function POST(request: NextRequest) {
       contractId = contract.data.id;
     }
 
-    const tankerQuantity = textField(form, "tankerQuantity");
-    const tankerCount = textField(form, "tankerCount");
-    if (category === "water_tanker" && (
-      !/^\d+(?:\.\d{1,2})?$/.test(tankerQuantity)
-      || Number(tankerQuantity) <= 0
-      || !/^[1-9]\d*$/.test(tankerCount)
-      || Number(tankerCount) > 10000
-    )) {
-      return NextResponse.json({ error: { code: "invalid_tanker_details", message: "Enter a valid tanker quantity and number of tankers." } }, { status: 400, headers: privateHeaders });
-    }
-
     const expenseId = crypto.randomUUID();
     const { error: insertError } = await supabase.from("expenses").insert({
       id: expenseId,
@@ -377,9 +482,8 @@ export async function POST(request: NextRequest) {
       bill_number: billNumber || null,
       bill_date: billDate || null,
       no_bill_reason: billAvailable ? null : noBillReason,
-      approval_status: approvalStatus,
+      approval_status: "draft",
       public_visibility: "private",
-      public_visibility_requested: publicVisibilityRequested,
       staff_id: staffId,
       staff_payment_type: staffPaymentType,
       salary_month: category === "staff_salary" ? `${salaryMonth}-01` : null,
@@ -388,6 +492,7 @@ export async function POST(request: NextRequest) {
       tanker_quantity: category === "water_tanker" ? tankerQuantity : null,
       tanker_count: category === "water_tanker" ? Number(tankerCount) : null,
       tanker_supplier: category === "water_tanker" ? recipient : null,
+      tanker_rate_paise: tankerRatePaise,
       recipient_acknowledged_at: !billAvailable && acknowledged ? new Date().toISOString() : null,
       idempotency_key: idempotencyKey,
     });
@@ -427,6 +532,20 @@ export async function POST(request: NextRequest) {
       console.error("Expense document metadata insert failed.", documentError);
       await rollbackExpense(supabase, expenseId, uploadedPaths);
       return NextResponse.json({ error: { code: "expense_document_metadata_failed", message: "Expense documents could not be registered; no expense was saved." } }, { status: 503, headers: privateHeaders });
+    }
+
+    const { data: postedExpense, error: postError } = await supabase
+      .from("expenses")
+      .update({ approval_status: "posted" })
+      .eq("apartment_id", apartmentId)
+      .eq("id", expenseId)
+      .eq("approval_status", "draft")
+      .select("id")
+      .maybeSingle();
+    if (postError || !postedExpense) {
+      console.error("Expense posting failed.", postError);
+      await rollbackExpense(supabase, expenseId, uploadedPaths);
+      return NextResponse.json({ error: { code: "expense_post_failed", message: "The expense was saved but could not be posted. No expense was retained; try again." } }, { status: 503, headers: privateHeaders });
     }
 
     return NextResponse.json({ expenseId }, { status: 201, headers: privateHeaders });

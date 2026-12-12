@@ -65,6 +65,152 @@
 .metricCard span { color: var(--admin-muted); font-size: 10px; }
 .metricCard strong { color: var(--admin-green); font-family: Arial, sans-serif; font-size: 24px; font-weight: 750; }
 .metricCard small { color: var(--admin-muted); font-size: 9px; }
+.corpusMetricGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+.corpusMetric { display: flex; min-width: 0; min-height: 100px; align-items: center; gap: 12px; padding: 14px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-top: 3px solid var(--admin-gold); border-radius: 8px; }
+.corpusMetricIcon { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; color: var(--admin-green); background: color-mix(in srgb, var(--admin-green) 10%, var(--admin-surface)); border-radius: 50%; }
+.corpusMetric > div { display: grid; min-width: 0; gap: 8px; }
+.corpusMetric > div span { color: var(--admin-muted); font-size: 10px; line-height: 1.4; }
+.corpusMetric strong { color: var(--admin-green); font-size: 22px; }
+.corpusDashboard { display: grid; gap: 12px; color: var(--admin-text); }
+.corpusHeader { display: flex; min-height: 56px; align-items: center; justify-content: space-between; gap: 14px; }
+.corpusHeader > div:first-child { display: flex; min-width: 0; align-items: center; gap: 11px; }
+.corpusHeaderIcon { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; color: #087354; background: #e8f6f0; border-radius: 50%; }
+.corpusHeader h1 { margin: 0; color: var(--admin-text); font: 750 23px Arial, sans-serif; }
+.corpusHeader p { margin: 4px 0 0; color: var(--admin-muted); font-size: 11px; }
+.corpusPeriod { display: flex; align-items: center; gap: 7px; }
+.corpusPeriod select { min-width: 112px; min-height: 37px; padding: 0 9px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 7px; font: inherit; font-size: 11px; font-weight: 650; }
+.corpusPeriod select:disabled { color: #78847e; background: #edf1ef; border-color: #d7dfdb; cursor: not-allowed; opacity: .8; }
+.corpusSummaryGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.corpusSummaryCard { display: flex; min-width: 0; min-height: 100px; align-items: center; gap: 12px; padding: 14px; border: 1px solid transparent; border-radius: 10px; box-shadow: 0 2px 6px #183d320b; }
+.corpusSummaryCard > svg { flex: 0 0 30px; }
+.corpusSummaryCard > div { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.corpusSummaryCard span { font-size: 11px; font-weight: 750; line-height: 1.3; }
+.corpusSummaryCard strong { font: 800 24px Arial, sans-serif; white-space: nowrap; }
+.corpusSummaryCard small { color: var(--admin-muted); font-size: 9px; }
+.corpusSummaryBlue { color: #15509b; background: linear-gradient(110deg, #f4faff, #eaf5ff); border-color: #c9e2f9; }
+.corpusSummaryGreen { color: #137335; background: linear-gradient(110deg, #f4fff5, #e3f8e6); border-color: #c2e9c9; }
+.corpusSummaryRed { color: #b31f2b; background: linear-gradient(110deg, #fff8f8, #ffeded); border-color: #f3c7c7; }
+.corpusSummaryBalance { color: #fff; background: linear-gradient(110deg, #17604b, #064334); border-color: #17604b; box-shadow: inset 0 -3px 0 var(--admin-gold); }
+.corpusSummaryBalance small { color: #e0eee9; }
+.corpusMainGrid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(270px, .9fr); gap: 12px; align-items: stretch; }
+.corpusPanel,.corpusActionsPanel { min-width: 0; padding: 15px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 10px; box-shadow: 0 2px 7px #183d320b; }
+.corpusPanelHeading { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; color: #168044; }
+.corpusPanelHeading h2 { margin: 0; color: var(--admin-text); font: 750 16px Arial, sans-serif; }
+.corpusPanelHeading p { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
+.corpusLegend { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 12px; }
+.corpusLegend span { display: inline-flex; min-height: 24px; align-items: center; gap: 5px; padding: 0 8px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 15px; font-size: 9px; font-weight: 650; }
+.corpusLegend i { width: 9px; height: 9px; border-radius: 50%; }
+.corpusLegendReceived { background: #039b01; }
+.corpusLegendPending { background: #fc0333; }
+.corpusLegendUnknown { background: #9aa8a2; }
+.corpusFloorGrid { display: grid; gap: 7px; }
+.corpusFloorRow { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: 7px; }
+.corpusFloorRow > span { display: grid; min-height: 37px; place-items: center; color: var(--admin-text); background: #f0f3f5; border-radius: 18px; font-size: 10px; font-weight: 750; }
+.corpusFloorRow > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.corpusFlatUnknown { display: flex; min-width: 0; min-height: 37px; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #52605b; background: #f0f3f5; border: 1px solid #e1e7ea; border-radius: 8px; font-size: 10px; font-weight: 750; }
+.corpusFlatUnknown small { font-size: 7px; font-weight: 500; }
+.corpusFlatButton { display: flex; min-width: 0; min-height: 49px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 2px; border: 1px solid transparent; border-radius: 8px; font: inherit; cursor: default; }
+.corpusFlatButton b { max-width: 100%; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.corpusFlatButton small { max-width: 100%; overflow: hidden; font-size: 7px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.corpusFlatButton.corpusFlatReceived { color: #075a32; background: #e9f8ed; border-color: #bde5c8; }
+.corpusFlatButton.corpusFlatPending { color: #8a2025; background: #fff0f0; border-color: #f2c8c8; }
+.corpusFlatButton.corpusFlatUnknown { color: #53615b; background: #f0f3f5; border-color: #e1e7ea; }
+button.corpusFlatButton { cursor: pointer; }
+button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px; }
+.corpusErrorState { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 10px; color: #8d252b; background: #fff3f2; border: 1px solid #efceca; border-radius: 7px; font-size: 10px; line-height: 1.4; }
+.corpusErrorState button { flex: 0 0 auto; padding: 5px 9px; color: #7d2420; background: #fff; border: 1px solid #e6c6c3; border-radius: 5px; font-size: 9px; font-weight: 700; cursor: pointer; }
+.corpusDueAmount { display: block; margin: 4px 0 16px; color: var(--admin-green); font-size: 25px; }
+.corpusCollectionForm { display: grid; gap: 11px; }
+.corpusCollectionForm label { display: grid; gap: 5px; color: var(--admin-text); font-size: 10px; font-weight: 700; }
+.corpusCollectionForm input,.corpusCollectionForm select { width: 100%; min-height: 38px; padding: 0 9px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 6px; font: 11px Arial, sans-serif; }
+.corpusCollectionForm > p { margin: 0; padding: 8px; color: #725810; background: #fff8e8; border: 1px solid #f0dfab; border-radius: 6px; font-size: 9px; }
+.corpusCollectionForm > div { display: flex; justify-content: flex-end; gap: 8px; }
+.corpusCollectionForm > div button { min-height: 36px; }
+.corpusCollectionForm button:disabled { opacity: .6; cursor: not-allowed; }
+.corpusActionsPanel { display: flex; flex-direction: column; gap: 9px; }
+.corpusAddButton,.corpusDownloadButton { display: flex; min-height: 41px; align-items: center; justify-content: center; gap: 8px; border-radius: 8px; font: inherit; font-size: 11px; font-weight: 750; }
+.corpusAddButton { color: #fff; background: linear-gradient(110deg, #d29d00, #ba8500); border: 1px solid #c99500; }
+.corpusDownloadButton { color: #126537; background: var(--admin-surface); border: 1px solid #15814c; }
+.corpusAddButton:disabled,.corpusDownloadButton:disabled { color: #78847e; background: #edf1ef; border-color: #d7dfdb; box-shadow: none; opacity: .8; cursor: not-allowed; }
+.corpusProgress { display: grid; gap: 9px; margin-top: 3px; padding: 12px; background: #f0f8f6; border: 1px solid #d6eae4; border-radius: 8px; }
+.corpusProgress > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.corpusProgress strong { font-size: 11px; }
+.corpusProgress span { color: var(--admin-muted); font-size: 9px; }
+.corpusProgressTrack { height: 9px; overflow: hidden; background: #d7e8e2; border-radius: 10px; }
+.corpusProgressTrack span { display: block; width: 0; height: 100%; background: #078232; }
+.corpusDetails { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--admin-line); border-bottom: 1px solid var(--admin-line); }
+.corpusDetails > div { display: flex; min-width: 0; align-items: center; gap: 7px; color: #138342; }
+.corpusDetails > div + div { padding-left: 8px; border-left: 1px solid var(--admin-line); }
+.corpusDetails span { display: flex; min-width: 0; flex-direction: column; gap: 3px; color: var(--admin-muted); font-size: 8px; }
+.corpusDetails strong { color: #137335; font-size: 13px; }
+.corpusDataNote { margin: auto 0 0; padding: 8px 9px; color: #735810; background: #fff8e8; border: 1px solid #f0dfab; border-radius: 6px; font-size: 9px; line-height: 1.4; }
+.corpusLowerGrid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px; }
+.corpusEmptyState { display: grid; min-height: 70px; place-items: center; color: var(--admin-muted); background: var(--admin-bg); border-radius: 7px; font-size: 10px; text-align: center; }
+.corpusTotal { display: flex; min-height: 34px; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 0 10px; color: #705810; background: linear-gradient(90deg, #fff8dd, #fff1b8); border-radius: 6px; font-size: 10px; }
+.corpusTotal b { color: var(--admin-text); font-size: 13px; }
+.corpusTableWrap { overflow-x: auto; }
+.corpusTable { width: 100%; border-collapse: collapse; font-size: 9px; }
+.corpusTable th,.corpusTable td { padding: 9px 6px; border-bottom: 1px solid var(--admin-line); text-align: left; white-space: nowrap; }
+.corpusTable th { color: var(--admin-text); background: #eef2f6; font-weight: 750; }
+.corpusTable td[colspan] { height: 70px; color: var(--admin-muted); text-align: center; white-space: normal; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.expenseSectionTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 4px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--admin-line); }
+.expenseSectionTabs button { display: inline-flex; min-width: 0; min-height: 40px; align-items: center; justify-content: center; gap: 7px; padding: 0 8px; color: var(--admin-green); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 6px; font: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.expenseSectionTabs button:hover { border-color: var(--admin-gold); }
+.expenseSectionTabs .expenseSectionTabActive { color: #fff; background: linear-gradient(110deg, #17604b, #064334); border-color: #17604b; box-shadow: inset 0 -2px 0 var(--admin-gold); }
+.expenseSectionTabs .expenseSectionTabActive svg { color: #f0c349; }
+.expenseDashboard { display: grid; gap: 11px; }
+.expenseDashHeading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.expenseDashHeading h1 { margin: 0; color: var(--admin-text); font: 750 21px Arial, sans-serif; }
+.expenseDashHeading p { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
+.expenseSummaryGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.expenseSummaryCard { display: flex; min-width: 0; min-height: 82px; align-items: center; gap: 10px; padding: 11px 13px; border: 1px solid transparent; border-radius: 10px; box-shadow: 0 2px 6px #183d320b; }
+.expenseSummaryCard > svg { flex: 0 0 25px; }
+.expenseSummaryCard > div { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.expenseSummaryCard span { font-size: 10px; font-weight: 750; }
+.expenseSummaryCard strong { font: 800 21px Arial, sans-serif; }
+.expenseSummaryCard small { color: var(--admin-muted); font-size: 8px; }
+.expenseSummaryMonthly { color: #138342; background: linear-gradient(110deg, #f0fff4, #e2f8e9); border-color: #c9ebd2; }
+.expenseSummaryStaff { color: #ad7600; background: linear-gradient(110deg, #fffaf0, #fff3d4); border-color: #f4e3b8; }
+.expenseSummaryAmc { color: #15509b; background: linear-gradient(110deg, #f4faff, #eaf5ff); border-color: #c9e2f9; }
+.expenseDashboardToolbar { display: grid; grid-template-columns: minmax(155px, .6fr) minmax(200px, 1fr) auto; align-items: center; gap: 9px; padding: 8px 10px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 9px; }
+.expenseDashboardToolbar label { display: flex; min-width: 0; align-items: center; gap: 7px; }
+.expenseDashboardToolbar label > svg { flex: 0 0 16px; color: #148047; }
+.expenseDashboardToolbar input,.expenseDashboardToolbar select { width: 100%; min-width: 0; min-height: 36px; padding: 0 8px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 6px; font: inherit; font-size: 10px; }
+.expenseDashboardToolbar .primaryButton { min-height: 38px; padding: 0 14px; color: #fff; background: linear-gradient(110deg, #17604b, #064334); }
+.expenseRegisterPanel { min-width: 0; margin: 0; padding: 12px; }
+.expenseRegisterPanel .cardHeading { margin-bottom: 9px; }
+.expenseRegisterTableWrap { overflow-x: auto; }
+.expenseRegisterTable { width: 100%; min-width: 650px; border-collapse: collapse; text-align: left; }
+.expenseRegisterTable th { padding: 8px 7px; color: var(--admin-text); background: #e9f6ec; border-bottom: 1px solid var(--admin-line); font-size: 9px; font-weight: 750; white-space: nowrap; }
+.expenseRegisterTable td { padding: 8px 7px; color: var(--admin-text); border-bottom: 1px solid var(--admin-line); font-size: 9px; white-space: nowrap; }
+.expenseRegisterTable tbody tr:last-child td { border-bottom: 0; }
+.expenseRegisterTable .expenseTotalRow td { background: #fff0f0; font-weight: 750; }
+.expenseRegisterTable .expenseTotalRow td:last-child { color: var(--admin-text); font-size: 12px; }
+.expenseCategoryBadge { display: inline-flex; min-height: 23px; align-items: center; gap: 5px; padding: 0 8px; border-radius: 15px; font-size: 8px; font-weight: 750; }
+.expenseCategoryWater { color: #15509b; background: #e7f2ff; }
+.expenseCategoryStaff { color: #7e2bb8; background: #f3e8ff; }
+.expenseCategoryElectricity { color: #8a5b00; background: #fff3cf; }
+.expenseCategoryAmc { color: #11723a; background: #e3f8e7; }
+.expenseCategoryOther { color: #52605b; background: #eef1f3; }
+.expenseActionButtons { display: inline-flex; align-items: center; gap: 5px; }
+.expenseActionButtons .maintenanceDeleteButton { min-width: 28px; min-height: 28px; }
+.expenseDashboardBottom { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(220px, .75fr); gap: 11px; }
+.expenseQuickAdd { margin: 0; padding: 12px; }
+.expenseQuickGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.expenseQuickButton { display: flex; min-height: 54px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; font: inherit; font-size: 8px; font-weight: 650; cursor: pointer; }
+.expenseQuickButton:hover { border-color: var(--admin-teal); box-shadow: 0 2px 5px #183d3210; }
+.expenseQuickBlue svg { color: #16a5df; }
+.expenseQuickPurple svg { color: #ba55ea; }
+.expenseQuickRed svg { color: #df2635; }
+.expenseQuickGold svg { color: #dfaa00; }
+.expenseQuickGreen svg { color: #168447; }
+.expenseQuickSlate svg { color: #71818a; }
+.expenseSummaryDetails { margin: 0; padding: 12px; }
+.expenseSummaryDetails .cardHeading { margin-bottom: 7px; }
+.expenseSummaryLine { display: flex; min-height: 39px; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--admin-line); font-size: 9px; }
+.expenseSummaryLine strong { color: var(--admin-text); font-size: 10px; }
+.expenseTableEmpty { min-height: 82px; color: var(--admin-muted) !important; text-align: center; }
 .card { min-width: 0; margin: 12px 0; padding: 17px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 9px; }
 .cardHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .cardHeading h2 { margin: 0; color: var(--admin-green); font-family: Arial, sans-serif; font-size: 17px; font-weight: 750; }
@@ -114,31 +260,111 @@
 .expensePageIcon { display: grid; width: 43px; height: 43px; flex: 0 0 43px; place-items: center; color: #fff; background: var(--admin-gold-dark); border-radius: 50%; }
 .expensePageHeading h1 { margin: 0; color: #101b18; font-family: Arial, sans-serif; font-size: 22px; font-weight: 750; line-height: 1.25; }
 .expensePageHeading p { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
-.expenseForm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px 12px; }
+.expenseForm { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
+.waterTankerWorkspace { display: grid; min-width: 0; gap: 12px; }
+.waterTankerHeader { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 9px; }
+.waterTankerIdentity { display: flex; min-width: 0; align-items: center; gap: 11px; }
+.waterTankerIdentity > span { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; color: #087c67; background: #e2f2ef; border-radius: 10px; }
+.waterTankerIdentity > div { min-width: 0; }
+.waterTankerIdentity .eyebrow { margin: 0 0 3px; color: #168578; font-size: 8px; font-weight: 800; letter-spacing: 1.4px; }
+.waterTankerIdentity h2 { margin: 0; color: #14251e; font-size: 18px; }
+.waterTankerIdentity p:last-child { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
+.waterTankerAddButton { display: inline-flex; min-height: 36px; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; color: #fff; background: var(--admin-green); border: 1px solid var(--admin-green); border-radius: 7px; font-size: 10px; font-weight: 750; cursor: pointer; }
+.waterTankerAddButton:hover { background: #075a3e; }
+.waterTankerToolbar { display: flex; justify-content: flex-end; }
+.waterTankerToolbar label { display: inline-flex; min-height: 36px; align-items: center; gap: 7px; padding: 4px 8px; color: var(--admin-green); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 7px; }
+.waterTankerToolbar label span { color: var(--admin-muted); font-size: 9px; font-weight: 700; }
+.waterTankerToolbar input { min-width: 118px; min-height: 26px; padding: 3px 5px; color: var(--admin-text); background: transparent; border: 0; font: 10px Arial, sans-serif; }
+.waterTankerSummary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.waterTankerSummaryCard { display: grid; min-width: 0; min-height: 78px; grid-template-columns: 28px minmax(0, 1fr); align-content: center; align-items: center; gap: 4px 8px; padding: 10px 12px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; }
+.waterTankerSummaryCard > svg { grid-row: span 2; color: #148050; }
+.waterTankerSummaryCard > span { color: var(--admin-muted); font-size: 9px; }
+.waterTankerSummaryCard > strong { overflow: hidden; color: var(--admin-green); font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.waterTankerMessage,.waterTankerError { margin: 0; padding: 12px; color: var(--admin-muted); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 7px; font-size: 10px; }
+.waterTankerError { color: #a52e32; background: #fff7f7; border-color: #efc9c9; }
+.waterTankerTableWrap { overflow-x: auto; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; }
+.waterTankerTable { width: 100%; min-width: 760px; border-collapse: collapse; text-align: left; }
+.waterTankerTable th { padding: 10px; color: var(--admin-muted); background: var(--admin-bg); border-bottom: 1px solid var(--admin-line); font-size: 9px; white-space: nowrap; }
+.waterTankerTable td { padding: 11px 10px; color: var(--admin-text); border-bottom: 1px solid var(--admin-line); font-size: 10px; white-space: nowrap; }
+.waterTankerTable tbody tr:last-child td { border-bottom: 0; }
+.waterTankerTable td strong { color: var(--admin-green); }
+.waterTankerMobileRecords { display: none; }
+.waterTankerRecordCard { display: grid; gap: 9px; padding: 11px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; }
+.waterTankerRecordCard > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--admin-muted); font-size: 9px; }
+.waterTankerRecordCard > div strong { color: var(--admin-green); font-size: 13px; }
+.waterTankerRecordCard > p { margin: 0; color: var(--admin-text); font-size: 11px; font-weight: 750; }
+.waterTankerRecordCard dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.waterTankerRecordCard dl > div { display: grid; min-width: 0; gap: 3px; }
+.waterTankerRecordCard dt { color: var(--admin-muted); font-size: 8px; }
+.waterTankerRecordCard dd { margin: 0; color: var(--admin-text); font-size: 9px; font-weight: 700; overflow-wrap: anywhere; }
 .expenseStep { min-width: 0; padding: 10px 11px 11px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 9px; box-shadow: 0 2px 6px #183d320b; }
 .expenseStepWide { grid-column: 1/-1; }
-.expenseStepWater { background: color-mix(in srgb, #eaf7ed 74%, var(--admin-surface)); }
-.expenseStepHeading { display: flex; min-height: 24px; align-items: center; gap: 7px; margin: 0 0 7px; color: #12201c; font-family: Arial, sans-serif; font-size: 12px; }
-.expenseStepHeading > span { display: grid; width: 20px; height: 20px; flex: 0 0 20px; place-items: center; color: #fff; background: #288b3d; border-radius: 50%; font-size: 10px; }
+.expenseCategoryPicker { min-width: 0; margin: 0; padding: 8px 11px 11px; }
+.expenseCategoryPicker legend { padding: 0; color: var(--admin-text); font-size: 11px; font-weight: 750; }
+.expenseCategoryGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.expenseCategoryCard { position: relative; display: flex; min-width: 0; min-height: 78px; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 9px 5px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; text-align: center; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.expenseCategoryCard input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.expenseCategoryCard > svg:not(.expenseCategoryCheck) { flex: 0 0 auto; }
+.expenseCategoryCard > span { max-width: 100%; font-size: 9px; font-weight: 700; line-height: 1.25; }
+.expenseCategoryCard > span small { display: block; margin-top: 2px; color: var(--admin-muted); font-size: 8px; font-weight: 500; }
+.expenseCategoryCard:focus-within { outline: 2px solid color-mix(in srgb, var(--admin-green) 38%, transparent); outline-offset: 2px; }
+.expenseCategoryWater > svg:not(.expenseCategoryCheck) { color: #188453; }
+.expenseCategoryStaff > svg:not(.expenseCategoryCheck) { color: #8b43b7; }
+.expenseCategoryElectricity > svg:not(.expenseCategoryCheck) { color: #d29100; }
+.expenseCategoryAmc > svg:not(.expenseCategoryCheck) { color: #b88600; }
+.expenseCategoryRepairs > svg:not(.expenseCategoryCheck) { color: #a76e12; }
+.expenseCategoryOther > svg:not(.expenseCategoryCheck) { color: #687478; }
+.expenseCategorySelected { background: #eaf7ed; border-color: var(--admin-gold-dark); box-shadow: inset 0 0 0 1px var(--admin-gold-dark); }
+.expenseCategorySelected > span { color: #075a3e; }
+.expenseCategoryCheck { position: absolute; top: 6px; right: 6px; color: #17834a; opacity: 0; }
+.expenseCategorySelected .expenseCategoryCheck { opacity: 1; }
+.expenseStepHeading { display: flex; min-height: 25px; align-items: center; gap: 8px; margin: 0 0 9px; color: #12201c; font-family: Arial, sans-serif; font-size: 12px; }
+.expenseStepHeading > svg { flex: 0 0 20px; color: #16834a; }
 .expenseStepHeading b { font-weight: 750; }
 .expenseStepHeading small { color: var(--admin-muted); font-size: 10px; font-weight: 500; }
-.expenseTwoColumns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; }
+.expenseTwoColumns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 10px; }
 .expenseThreeColumns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
-.expenseStep .field { gap: 4px; font-size: 9px; font-weight: 650; }
+.expenseStep .field { gap: 5px; font-size: 10px; font-weight: 650; }
 .expenseStep .field > span { color: var(--admin-text); }
-.expenseStep .field input,.expenseStep .field select,.expenseStep .field textarea { min-height: 33px; padding: 6px 9px; border-color: #ccd6d9; border-radius: 5px; background: var(--admin-surface); font-size: 10px; }
-.expenseStep .field textarea { min-height: 43px; }
+.expenseIconLabel { display: flex; align-items: center; gap: 5px; }
+.expenseIconLabel svg { flex: 0 0 auto; color: #16834a; }
+.expensePaymentMethod { min-width: 0; margin: 0; padding: 0; border: 0; }
+.expensePaymentMethod legend { margin-bottom: 5px; padding: 0; color: var(--admin-text); font-size: 10px; font-weight: 650; }
+.expensePaymentOptions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.expensePaymentOption { position: relative; display: flex; min-width: 0; min-height: 38px; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 7px; font-size: 9px; font-weight: 700; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.expensePaymentOption input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.expensePaymentOption > svg:not(.expensePaymentOptionCheck) { flex: 0 0 auto; color: #16834a; }
+.expensePaymentOption > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.expensePaymentOption:focus-within { outline: 2px solid color-mix(in srgb, #3988ff 38%, transparent); outline-offset: 2px; }
+.expensePaymentOptionSelected { color: #075a3e; background: #f0f8ff; border-color: #3988ff; box-shadow: inset 0 0 0 1px #3988ff; }
+.expensePaymentOptionCheck { position: absolute; top: -6px; right: -6px; display: grid; width: 15px; height: 15px; place-items: center; color: #fff; background: #3988ff; border-radius: 50%; stroke-width: 3; }
+.expenseStep .field input,.expenseStep .field select,.expenseStep .field textarea { min-height: 36px; padding: 7px 10px; border-color: #ccd6d9; border-radius: 6px; background: var(--admin-surface); font-size: 11px; }
+.expenseStep .field textarea { min-height: 94px; }
 .expenseStep .field input[readonly] { background: #edf0f2; }
+.expenseCategoryDetails { display: grid; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--admin-line); }
+.expenseTankerDetails { margin-top: 10px; padding: 11px; background: linear-gradient(135deg, #f1f8ff, #eaf4ff); border: 1px solid #cfe3fb; border-radius: 9px; }
+.expenseTankerDetails > .expenseStepHeading { margin-bottom: 5px; color: #17365e; }
+.expenseTankerDetails > .expenseStepHeading > svg { color: #168bfa; }
+.expenseAmountField { margin-top: 9px; }
+.expenseAmountField > span { display: flex; align-items: center; gap: 5px; }
+.expenseAmountField > span svg { color: #16834a; }
+.expenseStep .expenseAmountField input { min-height: 38px; color: var(--admin-green); background: #e8f7ed; font-size: 15px; font-weight: 800; }
+.expenseStep .expenseAmountField input[readonly] { background: #e8f7ed; }
 .required { color: #d82c39; font-weight: 800; }
 .expenseBillChoice { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 8px; padding: 0; border: 0; }
 .expenseBillChoice legend { margin-bottom: 6px; color: var(--admin-text); font-size: 9px; font-weight: 700; }
 .expenseBillChoice label { display: inline-flex; align-items: center; gap: 5px; color: var(--admin-text); font-size: 9px; }
 .expenseBillChoice input,.expenseApprovalOptions input { accent-color: #16834a; }
-.expenseDocumentGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(145px, .95fr) minmax(150px, .85fr); align-items: start; gap: 9px; }
-.uploadDropzone { position: relative; display: flex; min-height: 96px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 9px; overflow: hidden; color: #16834a; background: #fbfffc; border: 1px dashed #5bb879; border-radius: 8px; text-align: center; cursor: pointer; }
+.expenseDocumentGrid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 8px; }
+.expenseBillContent { display: grid; gap: 8px; }
+.expenseUploadRow { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(145px, .7fr); gap: 9px; }
+.uploadDropzone { position: relative; display: flex; min-height: 92px; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 9px; overflow: hidden; color: #16834a; background: #fbfffc; border: 1px dashed #5bb879; border-radius: 8px; text-align: center; cursor: pointer; }
 .uploadDropzone strong { color: var(--admin-text); font-size: 9px; }
 .uploadDropzone small { color: var(--admin-muted); font-size: 8px; line-height: 1.3; }
 .uploadDropzone input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.expenseUploadInfo { display: grid; align-content: center; gap: 7px; padding: 9px; background: color-mix(in srgb, var(--admin-teal) 6%, var(--admin-bg)); border-radius: 7px; }
+.expenseUploadInfo p { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--admin-text); font-size: 8px; line-height: 1.35; }
+.expenseUploadInfo svg { flex: 0 0 14px; color: #16834a; }
 .attachmentPreview { display: grid; min-height: 96px; align-content: start; gap: 5px; padding: 7px; background: #f7f9fa; border: 1px solid var(--admin-line); border-radius: 7px; }
 .attachmentPreview > p { align-self: center; margin: 0; color: var(--admin-muted); font-size: 8px; line-height: 1.4; text-align: center; }
 .attachmentItem { display: flex; min-width: 0; align-items: center; gap: 6px; padding: 5px; color: #16834a; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 5px; }
@@ -146,7 +372,6 @@
 .attachmentItem b { overflow: hidden; color: var(--admin-text); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .attachmentItem small { color: var(--admin-muted); font-size: 7px; }
 .attachmentItem button { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; color: #c62828; background: transparent; border: 0; cursor: pointer; }
-.paymentProofField { max-width: 280px; margin-top: 9px; }
 .voucherDetails { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(180px, 1fr); align-items: start; gap: 8px 12px; }
 .voucherDetails .checkField { align-self: center; }
 .voucherNotice { display: flex; grid-column: 1/-1; align-items: flex-start; gap: 8px; padding: 9px; color: #735810; background: #fff8e8; border: 1px solid #f0dfab; border-radius: 6px; }
@@ -158,9 +383,12 @@
 .publicVisibilityNote svg { flex: 0 0 15px; }
 .expenseFormFooter { display: flex; grid-column: 1/-1; align-items: center; justify-content: space-between; gap: 12px; padding-top: 2px; }
 .expenseFormFooter > div { display: flex; gap: 9px; }
+.expenseFormFooter > p { max-width: 520px; margin: 0; color: var(--admin-muted); font-size: 9px; line-height: 1.5; }
 .expenseCancelButton,.expenseDraftButton,.expenseSubmitButton { display: inline-flex; min-height: 37px; align-items: center; justify-content: center; gap: 7px; padding: 0 13px; border-radius: 6px; font-size: 9px; font-weight: 750; cursor: pointer; }
 .expenseCancelButton,.expenseDraftButton { color: var(--admin-green); background: var(--admin-surface); border: 1px solid var(--admin-line); }
 .expenseSubmitButton { color: #fff; background: var(--admin-green); border: 1px solid var(--admin-green); }
+.expenseSubmitButton:hover { background: #075a3e; border-color: #075a3e; }
+.expenseSubmitButton:disabled { opacity: .65; cursor: not-allowed; }
 .expenseForm > .inlineNotice { grid-column: 1/-1; margin: 0; }
 
 .tableScroll { overflow-x: auto; border: 1px solid var(--admin-line); border-radius: 7px; }
@@ -399,6 +627,11 @@
   .metricGrid { gap: 8px; }
   .expenseForm { grid-template-columns: 1fr; }
   .expenseStepWide { grid-column: auto; }
+  .expenseCategoryGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .corpusSummaryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .corpusMainGrid { grid-template-columns: 1fr; }
+  .expenseDashboardToolbar { grid-template-columns: minmax(150px, .7fr) minmax(180px, 1fr); }
+  .expenseDashboardToolbar .primaryButton { grid-column: 1/-1; }
 }
 
 @media (max-width: 760px) {
@@ -442,8 +675,36 @@
   .maintenanceSignIn button { grid-column: auto; }
   .expensePageHeading { margin-bottom: 12px; }
   .expensePageHeading h1 { font-size: 19px; }
+  .expenseCategoryGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .expenseCategoryCard { min-height: 72px; }
+  .corpusHeader { align-items: flex-start; flex-direction: column; }
+  .corpusPeriod { width: 100%; }
+  .corpusPeriod label,.corpusPeriod select { flex: 1; min-width: 0; }
+  .corpusFloorRow { grid-template-columns: 54px minmax(0, 1fr); }
+  .corpusFlatUnknown small,.corpusFlatButton small { font-size: 6px; }
+  .corpusLowerGrid { grid-template-columns: 1fr; gap: 0; }
+  .expenseDashHeading { align-items: flex-start; flex-direction: column; }
+  .expenseDashHeading .primaryButton { width: 100%; }
+  .expenseDashboardToolbar { grid-template-columns: 1fr; }
+  .expenseDashboardToolbar .primaryButton { grid-column: auto; width: 100%; }
+  .expenseDashboardBottom { grid-template-columns: 1fr; gap: 0; }
   .expenseStep { padding: 10px; }
-  .expenseDocumentGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .waterTankerHeader { align-items: stretch; flex-direction: column; }
+  .waterTankerAddButton { width: 100%; }
+  .waterTankerSummary { gap: 6px; }
+  .waterTankerSummaryCard { min-height: 68px; grid-template-columns: 20px minmax(0, 1fr); gap: 3px 5px; padding: 8px; }
+  .waterTankerSummaryCard > svg { width: 18px; height: 18px; }
+  .waterTankerSummaryCard > span { font-size: 8px; }
+  .waterTankerSummaryCard > strong { font-size: 12px; }
+  .waterTankerTableWrap { display: none; }
+  .waterTankerMobileRecords { display: grid; gap: 7px; }
+  .waterTankerToolbar { justify-content: stretch; }
+  .waterTankerToolbar label { width: 100%; }
+  .waterTankerToolbar input { flex: 1; }
+  .expenseThreeColumns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .expensePaymentOptions { gap: 5px; }
+  .expensePaymentOption { gap: 4px; padding: 6px 4px; font-size: 8px; }
+  .expenseUploadRow { grid-template-columns: 1fr; }
   .uploadDropzone,.attachmentPreview { min-height: 90px; }
   .expenseFormFooter { align-items: stretch; flex-wrap: wrap; }
   .expenseFormFooter > div { flex: 1; justify-content: flex-end; }
@@ -453,6 +714,10 @@
   .metricCard span { font-size: 8px; line-height: 1.35; }
   .metricCard strong { font-size: clamp(15px, 4vw, 19px); }
   .metricCard small { font-size: 7px; line-height: 1.3; }
+  .corpusMetricGrid { grid-template-columns: 1fr; gap: 8px; }
+  .corpusMetric { min-height: 78px; }
+  .expenseSectionTabs { gap: 5px; }
+  .expenseSectionTabs button { min-height: 42px; gap: 4px; padding: 0 4px; font-size: 9px; }
   .card { padding: 12px; }
   .cardHeading { align-items: flex-start; }
   .cardHeading h2 { font-size: 15px; }
@@ -489,12 +754,30 @@
   .maintenanceDialogMetric { gap: 7px; }
   .maintenanceDialog .dialogActions { grid-template-columns: minmax(90px, 1fr) minmax(130px, 1.5fr); }
   .maintenanceDialog .dialogActions button { padding: 8px 5px; font-size: 11px; }
+  .corpusSummaryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .corpusSummaryCard { min-height: 82px; gap: 7px; padding: 9px; }
+  .corpusSummaryCard > svg { width: 22px; height: 22px; flex-basis: 22px; }
+  .corpusSummaryCard span { font-size: 8px; }
+  .corpusSummaryCard strong { font-size: 17px; }
+  .corpusSummaryCard small { font-size: 7px; }
+  .corpusFloorRow { grid-template-columns: 43px minmax(0, 1fr); gap: 4px; }
+  .corpusFloorRow > div { gap: 3px; }
+  .corpusFloorRow > span,.corpusFlatUnknown,.corpusFlatButton { min-height: 34px; font-size: 8px; }
+  .corpusFlatUnknown small,.corpusFlatButton small { font-size: 5px; }
+  .expenseSummaryGrid { gap: 5px; }
+  .expenseSummaryCard { min-height: 70px; gap: 5px; padding: 7px; }
+  .expenseSummaryCard > svg { width: 18px; height: 18px; flex-basis: 18px; }
+  .expenseSummaryCard span { font-size: 8px; }
+  .expenseSummaryCard strong { font-size: 15px; }
+  .expenseSummaryCard small { font-size: 7px; }
+  .expenseQuickGrid { gap: 5px; }
+  .expenseQuickButton { min-height: 48px; font-size: 7px; }
   .metricGrid { grid-template-columns: 1fr 1fr; }
   .metricCard:last-child:nth-child(odd) { grid-column: 1/-1; }
   .assetGrid { grid-template-columns: 1fr; }
   .expenseTwoColumns,.expenseThreeColumns,.voucherDetails { grid-template-columns: 1fr; }
+  .expenseCategoryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .voucherNotice { grid-column: auto; }
-  .expenseDocumentGrid { grid-template-columns: 1fr 1fr; }
   .expenseFormFooter { flex-direction: column-reverse; }
   .expenseFormFooter > div { width: 100%; }
   .expenseCancelButton,.expenseDraftButton,.expenseSubmitButton { flex: 1; padding: 0 8px; }

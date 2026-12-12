@@ -281,13 +281,13 @@ export async function POST(request: NextRequest) {
       const confirmText = "confirmText" in body && typeof body.confirmText === "string" ? body.confirmText : null;
 
       if (action === "delete_unverified_payment" && (!paymentId || !uuidPattern.test(paymentId))) {
-        return NextResponse.json({ error: { code: "invalid_payment", message: "Select a valid unverified payment to delete." } }, { status: 400, headers: privateHeaders });
+        return NextResponse.json({ error: { code: "invalid_payment", message: "Select a valid submitted payment to delete." } }, { status: 400, headers: privateHeaders });
       }
       if (action === "delete_unpaid_bill" && (!flatNumber || flatNumber.length > 30 || !validMonth(billingMonth))) {
         return NextResponse.json({ error: { code: "invalid_bill", message: "Select a valid flat and billing month for the unpaid bill." } }, { status: 400, headers: privateHeaders });
       }
-      if (action === "clear_unverified" && confirmText !== "CLEAR UNVERIFIED MAINTENANCE") {
-        return NextResponse.json({ error: { code: "confirmation_required", message: "Type CLEAR UNVERIFIED MAINTENANCE to confirm this cleanup." } }, { status: 400, headers: privateHeaders });
+      if (action === "clear_unverified" && confirmText !== "CLEAR SUBMITTED MAINTENANCE") {
+        return NextResponse.json({ error: { code: "confirmation_required", message: "Type CLEAR SUBMITTED MAINTENANCE to confirm this cleanup." } }, { status: 400, headers: privateHeaders });
       }
 
       const { data, error: removalError } = await supabase.rpc("remove_unverified_maintenance_data", {
@@ -416,42 +416,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: { code: "flat_resident_update_failed", message: "The resident name could not be saved. Check your permissions and database migration status." } }, { status: 409, headers: privateHeaders });
       }
       return NextResponse.json({ saved: true }, { headers: privateHeaders });
-    }
-
-    if (action === "verify_payment") {
-      const paymentId = "paymentId" in body && typeof body.paymentId === "string" ? body.paymentId : "";
-      if (!uuidPattern.test(paymentId)) {
-        return NextResponse.json({ error: { code: "invalid_payment", message: "Select a valid payment to verify." } }, { status: 400, headers: privateHeaders });
-      }
-      const { data: payment, error: paymentError } = await supabase
-        .from("maintenance_payments")
-        .select("id,status")
-        .eq("id", paymentId)
-        .eq("apartment_id", apartmentId)
-        .maybeSingle();
-      if (paymentError) {
-        console.error("Maintenance payment verification lookup failed.", paymentError);
-        return NextResponse.json({ error: { code: "payment_lookup_failed", message: "The payment could not be checked." } }, { status: 503, headers: privateHeaders });
-      }
-      if (!payment || payment.status !== "pending_verification") {
-        return NextResponse.json({ error: { code: "payment_not_pending", message: "This payment is no longer awaiting verification." } }, { status: 409, headers: privateHeaders });
-      }
-      const { data: verifiedPayment, error: verifyError } = await supabase
-        .from("maintenance_payments")
-        .update({ status: "verified", verified_by: userId, verified_at: new Date().toISOString() })
-        .eq("id", paymentId)
-        .eq("apartment_id", apartmentId)
-        .eq("status", "pending_verification")
-        .select("id,receipt_number,status")
-        .maybeSingle();
-      if (verifyError || !verifiedPayment) {
-        console.error("Maintenance payment verification failed.", verifyError);
-        if (verifyError && needsSingleAdminMigration(verifyError)) {
-          return NextResponse.json({ error: { code: "single_admin_payment_migration_missing", message: "Apply supabase/migrations/20261208190000_maintenance_record_deletion.sql to enable single-admin payment verification." } }, { status: 503, headers: privateHeaders });
-        }
-        return NextResponse.json({ error: { code: "payment_verification_failed", message: "The payment was not verified. Confirm your permissions and that it is still awaiting verification." } }, { status: 409, headers: privateHeaders });
-      }
-      return NextResponse.json({ payment: verifiedPayment }, { headers: privateHeaders });
     }
 
     return NextResponse.json({ error: { code: "unsupported_action", message: "That maintenance action is not supported." } }, { status: 400, headers: privateHeaders });
