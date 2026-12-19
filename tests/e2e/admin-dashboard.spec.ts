@@ -536,6 +536,17 @@ test("Dark mode keeps mobile quick action labels readable", async ({ page }) => 
     background: getComputedStyle(select).backgroundColor,
   }));
   expect(contrastRatio(monthSelectColors.foreground, monthSelectColors.background)).toBeGreaterThanOrEqual(4.5);
+  const quickActionNames = [
+    "Add Expense",
+    "Add Water Tanker",
+    "Pay Watchman",
+    "AMC Payment",
+    "Upload Missing Bill",
+    "Download Excel",
+  ];
+  const quickActionsSection = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Quick Actions", exact: true }),
+  });
 
   const selectorBounds = await page.locator("#reporting-period-selects").boundingBox();
   const balanceCardBounds = await page.getByRole("region", { name: "Financial summary" })
@@ -547,6 +558,10 @@ test("Dark mode keeps mobile quick action labels readable", async ({ page }) => 
   for (const width of [768, 1366, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.getByRole("region", { name: "Financial summary" }).getByRole("article")).toHaveCount(5);
+    await expect(quickActionsSection.getByRole("button")).toHaveCount(6);
+    for (const actionName of quickActionNames) {
+      await expect(quickActionsSection.getByRole("button", { name: actionName, exact: true })).toBeVisible();
+    }
     const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(hasHorizontalOverflow, `${width}px viewport should not overflow horizontally`).toBe(false);
     if (width > 760) {

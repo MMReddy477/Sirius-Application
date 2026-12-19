@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
 import {
-  ArrowDownLeft, ArrowLeft, ArrowRight, Bell, Building2, Coins, HandCoins,
+  ArrowDownLeft, ArrowLeft, ArrowRight, Bell, Building2, Coins,
   CalendarDays, CarFront, ChartNoAxesCombined, Check, ChevronDown, ChevronLeft,
   ChevronRight, CreditCard, Eye, EyeOff, FileText,
   House, Menu, Megaphone, MessageSquareWarning, Minus,
@@ -112,15 +112,13 @@ const moduleDescriptions: Partial<Record<ModuleKey, string>> = {
   documents: "Manage apartment documents and records",
 };
 
-const quickActions: { key: string; label: string; icon: LucideIcon; tone: string; mobile?: boolean }[] = [
-  { key: "expense", label: "Add Expense", icon: ReceiptText, tone: "quickActionRed", mobile: true },
-  { key: "water", label: "Add Water Tanker", icon: Droplet, tone: "quickActionBlue", mobile: true },
-  { key: "income", label: "Add Other Income", icon: HandCoins, tone: "quickActionMint" },
-  { key: "salary", label: "Pay Watchman", icon: Users, tone: "quickActionGold", mobile: true },
-  { key: "amc", label: "AMC Payment", icon: Wrench, tone: "quickActionPurple", mobile: true },
+const quickActions: { key: string; label: string; icon: LucideIcon; tone: string }[] = [
+  { key: "expense", label: "Add Expense", icon: ReceiptText, tone: "quickActionRed" },
+  { key: "water", label: "Add Water Tanker", icon: Droplet, tone: "quickActionBlue" },
+  { key: "salary", label: "Pay Watchman", icon: Users, tone: "quickActionGold" },
+  { key: "amc", label: "AMC Payment", icon: Wrench, tone: "quickActionPurple" },
   { key: "missing-bill", label: "Upload Missing Bill", icon: CloudUpload, tone: "quickActionBlue" },
   { key: "reports", label: "Download Excel", icon: FileSpreadsheet, tone: "quickActionGreen" },
-  { key: "publish", label: "Publish Accounts", icon: House, tone: "quickActionMint" },
 ];
 
 const actionModule: Record<string, ModuleKey> = {
@@ -871,7 +869,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
                       const Icon = action.icon;
                       return <button
                         key={action.key}
-                        className={`${styles.quickAction} ${styles[action.tone as keyof typeof styles]} ${action.mobile ? styles.mobileQuickAction : ""}`}
+                        className={`${styles.quickAction} ${styles[action.tone as keyof typeof styles]}`}
                         onClick={() => {
                           const targetModule = actionModule[action.key];
                           if (targetModule) activateModule(targetModule, isAccountingModule(targetModule) ? action.key : null);

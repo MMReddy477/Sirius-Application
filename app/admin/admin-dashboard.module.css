@@ -565,7 +565,6 @@
   .flatSearch { width: 92px; }
   .quickActionGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
   .quickAction { min-height: 46px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 7px 12px; border-radius: 9px; box-shadow: none; }
-  .quickAction:not(.mobileQuickAction) { display: none; }
   .quickAction svg { width: 24px; height: 24px; flex: 0 0 24px; }
   .quickAction span { font-size: 13px; text-align: left; }
   .quickActionRed,.quickActionPurple { color: #07813a; background: #e9fff4; border-color: #60d39a; }
