@@ -18,6 +18,7 @@ import { formatInr, paise } from "@/src/lib/finance/public-transparency";
 import type { PublishedHistoryRow } from "@/src/lib/finance/admin-dashboard";
 import { isAdminFinancialSummary, type AdminFinancialSummary } from "@/src/lib/finance/admin-summary";
 import { formatBillingMonth, previousBillingMonth } from "@/src/lib/finance/reporting-period";
+import { calculateMaintenanceCollectionTotal } from "@/src/lib/finance/maintenance";
 import { apartmentFlats } from "@/src/lib/apartment/flat-layout";
 import { useMaintenanceRegister } from "@/src/lib/finance/maintenance-client";
 import { getExpenses, type ExpenseApiRecord } from "@/src/lib/finance/expense-client";
@@ -395,9 +396,13 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
     ? maintenanceRecords.filter(record => record.billingMonth === selectedMonth)
     : [];
   const billedMaintenanceRecords = selectedMaintenanceRecords.filter(record => record.billed);
-  const maintenanceToCollect = billedMaintenanceRecords.length
-    ? billedMaintenanceRecords.reduce((total, record) => total + (record.expectedPaise ?? 0n) + record.previousPendingPaise, 0n)
-    : null;
+  const dashboardMaintenanceRate = selectedMaintenanceRecords.find(record => record.monthlyRatePaise !== null)?.monthlyRatePaise
+    ?? maintenance.monthlyMaintenancePaise;
+  const maintenanceToCollect = calculateMaintenanceCollectionTotal(
+    selectedMaintenanceRecords,
+    dashboardMaintenanceRate,
+    flats.length,
+  );
   const maintenanceReceived = billedMaintenanceRecords.length
     ? billedMaintenanceRecords.reduce((total, record) => total + record.receivedPaise, 0n)
     : null;
@@ -424,10 +429,6 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
       ? [{ label: "Expenses without bills", detail: "{count} records need bills", count: expensesWithoutBills, tone: "reminderDanger" }]
       : []),
   ];
-  const dashboardMaintenanceRate = selectedMonth
-    ? selectedMaintenanceRecords.find(record => record.monthlyRatePaise !== null)?.monthlyRatePaise
-      ?? maintenance.monthlyMaintenancePaise
-    : null;
   const selectedAction = quickActions.find(action => action.key === quickAction);
   const selectedModuleLabel = activeModule === "expenditure"
     ? "Expenses & Bills"
@@ -813,7 +814,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
                       <input value={search} onChange={event => setSearch(event.target.value)} placeholder={t("Search by flat number (e.g., 302)")} aria-label={t("Search flats")} />
                     </label>
                   </div>
-                  <p className={styles.monthlyMaintenanceRate}>{t("Monthly Maintenance")}: <strong>{dashboardMaintenanceRate ? formatInr(dashboardMaintenanceRate) : "—"}</strong> {t("per flat")}</p>
+                  <p className={styles.monthlyMaintenanceRate}>{t("Monthly Maintenance")}: <strong>{dashboardMaintenanceRate !== null ? formatInr(dashboardMaintenanceRate) : "—"}</strong> {t("per flat")}</p>
                   <div className={styles.flatLegend} aria-label={t("Maintenance payment status counts")}>
                     <span className={styles.flatCountPaid}><i className={styles.legendGreen} />{t("Paid")}<strong>{flatPaymentCounts.paid}</strong></span>
                     <span className={styles.flatCountPartial}><i className={styles.legendOrange} />{t("Partial")}<strong>{flatPaymentCounts.partial}</strong></span>
@@ -854,7 +855,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
                     {visibleFlats.length === 0 && <p className={styles.emptySearch}>{t("No flats match this search.")}</p>}
                   </div>
                   <div className={styles.maintenanceTotals} aria-label={t("Maintenance totals")}>
-                    <div><span>{t("Maintenance to Collect")}</span><strong>{selectedMonth ? dashboardMoney(maintenanceToCollect ?? undefined) : "—"}</strong></div>
+                    <div><span>{t("Maintenance to Collect")}</span><strong>{dashboardMoney(maintenanceToCollect ?? undefined)}</strong></div>
                     <div><span>{t("Amount Received")}</span><strong className={styles.positiveAmount}>{selectedMonth ? dashboardMoney(maintenanceReceived ?? undefined) : "—"}</strong></div>
                     <div><span>{t("Pending Amount")}</span><strong className={styles.negativeAmount}>{selectedMonth ? dashboardMoney(maintenanceOutstanding ?? undefined) : "—"}</strong></div>
                   </div>

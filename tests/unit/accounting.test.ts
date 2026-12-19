@@ -5,9 +5,18 @@ import {
   maintenanceBillStatus,
   outstandingMaintenancePaise,
 } from "../../src/lib/finance/accounting";
-import { calculateMaintenanceTotals } from "../../src/lib/finance/maintenance";
+import { calculateMaintenanceCollectionTotal, calculateMaintenanceTotals } from "../../src/lib/finance/maintenance";
 
 describe("maintenance accounting rules", () => {
+  it("calculates all-flat maintenance from the configured rate until monthly bills exist", () => {
+    expect(calculateMaintenanceCollectionTotal([], 200000n, 20)).toBe(4000000n);
+    expect(calculateMaintenanceCollectionTotal([], null, 20)).toBeNull();
+    expect(calculateMaintenanceCollectionTotal([
+      { billed: true, expectedPaise: 200000n, receivedPaise: 0n, previousPendingPaise: 5000n },
+      { billed: false, expectedPaise: null, receivedPaise: 0n, previousPendingPaise: 0n },
+    ], 200000n, 20)).toBe(205000n);
+  });
+
   it("keeps previous dues out of received income and excludes unbilled rates from totals", () => {
     expect(calculateMaintenanceTotals([
       {

@@ -587,6 +587,30 @@ test("Dark mode keeps mobile quick action labels readable", async ({ page }) => 
   }
 });
 
+test("dashboard estimates maintenance collection from the configured rate before bills are generated", async ({ page }) => {
+  await mockMaintenanceApi(page);
+  await page.route("**/api/admin/maintenance**", async route => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const month = new URL(route.request().url()).searchParams.get("month") ?? "2026-12";
+    const flats = createMaintenanceRows().map(flat => ({
+      ...flat,
+      billingMonth: month,
+      billed: false,
+      expectedPaise: null,
+      receivedPaise: "0",
+      paidToDatePaise: "0",
+      previousPendingPaise: "0",
+      outstandingPaise: "0",
+      status: "not_billed" as const,
+    }));
+    return route.fulfill({
+      json: { month, apartmentName: "MY ABODE THE SIRIUS", userId: "admin-1", monthlyMaintenancePaise: "200000", flats },
+    });
+  });
+  await page.goto("/admin");
+  await expect(page.getByLabel("Maintenance totals")).toContainText("₹40,000");
+});
+
 test("Admin dashboard stays locked when admin access cannot be verified", async ({ page }) => {
   await page.route("**/api/admin/maintenance**", route => route.fulfill({
     status: 503,

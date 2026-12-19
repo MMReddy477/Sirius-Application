@@ -6,6 +6,21 @@ export type MaintenanceTotalInput = {
   previousPendingPaise: bigint;
 };
 
+export function calculateMaintenanceCollectionTotal(
+  records: MaintenanceTotalInput[],
+  monthlyRatePaise: bigint | null,
+  flatCount: number,
+): bigint | null {
+  const billedRecords = records.filter(record => record.billed);
+  if (billedRecords.length) {
+    return billedRecords.reduce(
+      (total, record) => total + (record.expectedPaise ?? 0n) + record.previousPendingPaise,
+      0n,
+    );
+  }
+  return monthlyRatePaise === null ? null : monthlyRatePaise * BigInt(flatCount);
+}
+
 export function calculateMaintenanceTotals(records: MaintenanceTotalInput[]) {
   return records.reduce((totals, record) => {
     if (!record.billed) return totals;
