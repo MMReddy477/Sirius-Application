@@ -23,6 +23,7 @@ import { useMaintenanceRegister } from "@/src/lib/finance/maintenance-client";
 import { getExpenses, type ExpenseApiRecord } from "@/src/lib/finance/expense-client";
 import { useLanguage } from "@/src/lib/language";
 import { createAuthenticatedSupabaseBrowserClient } from "@/src/lib/supabase/browser";
+import { getSupabasePublicConfig } from "@/src/lib/supabase/config";
 import AdminReports from "./AdminReports";
 import SettingsModule from "./SettingsModule";
 import AccountingModules, {
@@ -150,7 +151,7 @@ function isAccountingModule(module: ModuleKey): module is AccountingModuleKey {
 
 const accountingModules = new Set<string>(["maintenance", "staff", "assets", "expenditure", "water", "public", "documents", "corpus"]);
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ initialFreshLoginRequired = false }: { initialFreshLoginRequired?: boolean }) {
   const router = useRouter();
   const { language, locale, setLanguage, t } = useLanguage();
   const [activeModule, setActiveModule] = useState<ModuleKey>("dashboard");
@@ -167,6 +168,8 @@ export default function AdminDashboard() {
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [rememberMe, setRememberMe] = useState<boolean | null>(null);
   const [signInHelp, setSignInHelp] = useState("");
+  const [freshLoginRequired, setFreshLoginRequired] = useState(initialFreshLoginRequired);
+  const [freshLoginReady, setFreshLoginReady] = useState(!initialFreshLoginRequired);
   const rememberedAdminEmail = useSyncExternalStore(
     subscribeToRememberedAdminEmail,
     getRememberedAdminEmail,
@@ -221,6 +224,25 @@ export default function AdminDashboard() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!freshLoginRequired) return;
+    let active = true;
+    void (async () => {
+      try {
+        if (!getSupabasePublicConfig()) return;
+        const client = createAuthenticatedSupabaseBrowserClient();
+        const { error } = await client.auth.signOut({ scope: "local" });
+        if (error) throw error;
+      } catch (error) {
+        console.error("Previous admin session could not be cleared before fresh sign-in.", error);
+        if (active) setSignInError("previous-session-clear-failed");
+      } finally {
+        if (active) setFreshLoginReady(true);
+      }
+    })();
+    return () => { active = false; };
+  }, [freshLoginRequired]);
 
   useEffect(() => {
     function dismissMenus(event: PointerEvent) {
@@ -434,7 +456,7 @@ export default function AdminDashboard() {
     ? "Expenses & Bills"
     : [...primaryNavigation, ...additionalNavigation].find(item => item.key === activeModule)?.label ?? "Dashboard";
   const authenticationError = maintenance.error;
-  const requiresAdminAuthentication = authenticationError !== null || !maintenance.userId;
+  const requiresAdminAuthentication = freshLoginRequired || authenticationError !== null || !maintenance.userId;
 
   function activateModule(module: ModuleKey, initialAction: string | null = null) {
     setActiveModule(module);
@@ -479,6 +501,11 @@ export default function AdminDashboard() {
         password: String(formData.get("password") ?? ""),
       });
       if (error) throw error;
+      await maintenance.refresh();
+      setFreshLoginRequired(false);
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.delete("reauth");
+      window.history.replaceState(window.history.state, "", nextUrl);
       try {
         if (rememberMe ?? Boolean(rememberedAdminEmail)) {
           window.localStorage.setItem(rememberedAdminEmailKey, email);
@@ -489,7 +516,6 @@ export default function AdminDashboard() {
       } catch {
         setSignInHelp(t("Your sign-in email could not be remembered on this device."));
       }
-      await maintenance.refresh();
     } catch (caught) {
       setSignInError(caught instanceof Error ? caught.message : t("Sign in could not be completed."));
     } finally {
@@ -519,14 +545,20 @@ export default function AdminDashboard() {
     );
   }
 
-  if (!maintenance.initialized) {
-    return <main className={styles.authGate} lang={language}><p role="status">{t("Checking admin access…")}</p></main>;
+  if (!maintenance.initialized || !freshLoginReady) {
+    const status = maintenance.initialized ? "Preparing secure sign-in…" : "Checking admin access…";
+    return <main className={styles.authGate} lang={language}><p role="status">{t(status)}</p></main>;
   }
 
   if (requiresAdminAuthentication) {
     const supabaseUnavailable = authenticationError?.code === "supabase_not_configured";
-    const authNotice = signInError || (
-      !authenticationError
+    const signInNotice = signInError === "previous-session-clear-failed"
+      ? t("The previous session could not be cleared. Enter your password to continue.")
+      : signInError;
+    const authNotice = signInNotice || (
+      freshLoginRequired
+        ? t("Enter your password to start a fresh admin session.")
+        : !authenticationError
         ? t("Admin access could not be verified.")
         : authenticationError.status === 403
           ? t("This account does not have Admin access.")

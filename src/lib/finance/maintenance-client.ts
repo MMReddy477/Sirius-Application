@@ -183,6 +183,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
         : { status: 0, code: "network_error", message: "The maintenance service could not be reached." };
       setRecords([]);
       setApartmentName("");
+      setUserId("");
       setMonthlyMaintenancePaise(null);
       setError(issue);
       throw new Error(issue.message);

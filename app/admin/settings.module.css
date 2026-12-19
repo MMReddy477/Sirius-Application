@@ -23,7 +23,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 5px 8px;
-  color: #15241f;
+  color: var(--admin-text);
   background: var(--admin-surface);
   border: 1px solid #dfe6e2;
   border-radius: 8px;
@@ -35,7 +35,7 @@
 }
 
 .tabs button:hover { border-color: #168578; }
-.tabs button svg { flex: 0 0 17px; color: #33423d; }
+.tabs button svg { flex: 0 0 17px; color: var(--admin-muted); }
 .tabs .activeTab { color: #fff; background: linear-gradient(110deg, #17604b, #064334); border-color: #17604b; }
 .tabs .activeTab svg { color: #fff; }
 
@@ -92,7 +92,7 @@
   line-height: 1.2;
 }
 
-.cardHeader > svg { flex: 0 0 22px; color: #126148; }
+.cardHeader > svg { flex: 0 0 22px; color: var(--admin-teal); }
 .cardHeader > .goldIcon { color: #c79200; }
 .cardHeaderRow { justify-content: space-between; }
 .cardHeaderRow .cardHeader { margin: 0; }
@@ -127,7 +127,7 @@
   min-width: 0;
   height: 30px;
   padding: 0 9px;
-  color: #192a24;
+  color: var(--admin-text);
   background: var(--admin-surface);
   border: 1px solid #cfd9d4;
   border-radius: 6px;
@@ -137,7 +137,7 @@
   border-color: #168578;
   outline: 2px solid #16857822;
 }
-.inputIcon { display: flex; min-width: 0; align-items: center; gap: 5px; padding-left: 7px; color: #17604b; border: 1px solid #cfd9d4; border-radius: 6px; }
+.inputIcon { display: flex; min-width: 0; align-items: center; gap: 5px; padding-left: 7px; color: var(--admin-teal); border: 1px solid #cfd9d4; border-radius: 6px; }
 .inputIcon input { border: 0; outline: 0; }
 .apartmentStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 1px; }
 .apartmentStats > div { display: grid; min-width: 0; gap: 3px; }
@@ -161,7 +161,7 @@
 .corpusAreaRow b { color: var(--admin-text); font-size: 9px; }
 .corpusAreaRow b.corpusSeriesBadge { width: fit-content; max-width: 100%; padding: 3px 6px; color: #155e49; background: #e4f4ed; border: 1px solid #b8dfce; border-radius: 999px; font-size: 9px; font-weight: 700; }
 .corpusAreaRow small { color: var(--admin-muted); font-size: 8px; }
-.corpusAreaRow > input { width: 100%; min-width: 0; height: 29px; padding: 0 6px; color: #192a24; background: var(--admin-surface); border: 1px solid #cfd9d4; border-radius: 5px; font: 10px Arial, sans-serif; }
+.corpusAreaRow > input { width: 100%; min-width: 0; height: 29px; padding: 0 6px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid #cfd9d4; border-radius: 5px; font: 10px Arial, sans-serif; }
 .corpusAreaRow > small { grid-column: 1/-1; }
 .corpusSettingsCard .errorNotice { margin: 5px 0; }
 
@@ -222,7 +222,7 @@
 }
 .saveButton { color: #fff; background: linear-gradient(110deg, #17604b, #064334); border: 1px solid #17604b; box-shadow: 0 2px 4px #0e4a3622; }
 .saveButton:hover:not(:disabled) { background: #0c513c; }
-.outlineButton { color: #07543d; background: var(--admin-surface); border: 1px solid #37876c; }
+.outlineButton { color: var(--admin-teal); background: var(--admin-surface); border: 1px solid #37876c; }
 .outlineButton:hover:not(:disabled) { background: #eef9f3; }
 .saveButton:disabled,.outlineButton:disabled { opacity: .55; cursor: not-allowed; }
 
@@ -238,7 +238,7 @@
 .userAvatar { display: grid; width: 26px; height: 26px; flex: 0 0 26px; place-items: center; color: #17604b; background: #e4f5ea; border-radius: 50%; }
 .userIdentity { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
 .userIdentity b,.userIdentity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.userIdentity b { color: #17241f; font-size: 9px; }
+.userIdentity b { color: var(--admin-text); font-size: 9px; }
 .userIdentity small { color: var(--admin-muted); font-size: 8px; }
 .roleBadge { flex: 0 0 auto; padding: 4px 6px; border-radius: 999px; font-size: 8px; font-weight: 750; text-transform: capitalize; }
 .roleSuper { color: #075a32; background: #c9f4d0; }
@@ -259,7 +259,7 @@
 
 .preferenceList { display: grid; }
 .preferenceRow { display: flex; min-width: 0; min-height: 32px; align-items: center; gap: 7px; border-bottom: 1px solid #edf0f1; }
-.preferenceRow > svg { flex: 0 0 15px; color: #1c3e32; }
+.preferenceRow > svg { flex: 0 0 15px; color: var(--admin-teal); }
 .preferenceRow > span { min-width: 0; flex: 1; overflow: hidden; color: var(--admin-text); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 
 .whatsappCard > .settingRow { min-height: 34px; }
@@ -286,7 +286,7 @@
 .backupTile { display: flex; min-width: 0; min-height: 60px; align-items: flex-start; gap: 7px; padding: 8px; color: #17604b; background: #f6f9f7; border: 1px solid #e6eee9; border-radius: 8px; }
 .backupTile > svg { flex: 0 0 20px; margin-top: 2px; }
 .backupTile > span { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
-.backupTile b { color: #17241f; font-size: 9px; line-height: 1.25; }
+.backupTile b { color: var(--admin-text); font-size: 9px; line-height: 1.25; }
 .backupTile small { overflow-wrap: anywhere; color: var(--admin-muted); font-size: 8px; line-height: 1.3; }
 .backupTile em { align-self: flex-start; padding: 2px 6px; color: #725c14; background: #fff1bd; border-radius: 999px; font-size: 7px; font-style: normal; font-weight: 750; }
 .backupTile .successBadge { color: #075a32; background: #c9f4d0; }

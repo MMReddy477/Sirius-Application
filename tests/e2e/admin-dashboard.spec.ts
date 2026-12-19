@@ -462,6 +462,45 @@ test("Admin dashboard requires sign-in when the session is missing", async ({ pa
   await expect(page.getByRole("button", { name: /Flat 501:/ })).toHaveCount(0);
 });
 
+test("Admin Login from the public page requires a fresh password even with an active session", async ({ page }) => {
+  await page.route("**/api/admin/maintenance**", route => route.fulfill({
+    json: { month: "2026-12", apartmentName: "MY ABODE THE SIRIUS", userId: "admin-1", flats: [] },
+  }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Admin Login" }).first().click();
+  await expect(page).toHaveURL(/\/admin\?reauth=1$/);
+  await expect(page.getByRole("heading", { name: "Admin Login" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Password" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Enter your password to start a fresh admin session." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard Select Month" })).toHaveCount(0);
+});
+
+test("Dark mode keeps mobile quick action labels readable", async ({ page }) => {
+  await mockMaintenanceApi(page);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Dashboard Select Month" })).toBeVisible();
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  for (const actionName of ["Add Water Tanker", "Pay Watchman"]) {
+    const action = page.getByRole("button", { name: actionName });
+    const contrast = await action.evaluate(button => {
+      const label = button.querySelector("span");
+      if (!label) throw new Error("Quick action label is missing.");
+      const channels = (color: string) => color.match(/\d+/g)?.slice(0, 3).map(Number) ?? [];
+      const luminance = (color: string) => channels(color)
+        .map(channel => channel / 255)
+        .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+        .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+      const foreground = luminance(getComputedStyle(label).color);
+      const background = luminance(getComputedStyle(button).backgroundColor);
+      return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+    });
+    expect(contrast, `${actionName} label contrast`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 test("Admin dashboard stays locked when admin access cannot be verified", async ({ page }) => {
   await page.route("**/api/admin/maintenance**", route => route.fulfill({
     status: 503,

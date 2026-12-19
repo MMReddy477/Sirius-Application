@@ -95,7 +95,7 @@
 .corpusMainGrid { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(310px, .95fr); gap: 10px; align-items: stretch; }
 .corpusPanel,.corpusActionCard { min-width: 0; padding: 12px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 10px; box-shadow: 0 2px 7px #183d320b; }
 .corpusRightColumn { display: grid; min-width: 0; grid-template-rows: auto auto 1fr; gap: 8px; }
-.corpusPanelHeading { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; color: #168044; }
+.corpusPanelHeading { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; color: var(--admin-teal); }
 .corpusPanelHeading h2 { margin: 0; color: var(--admin-text); font: 750 15px Arial, sans-serif; }
 .corpusPanelHeading p { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
 .corpusCoverageWarning { margin: 0 0 9px; padding: 8px 10px; color: #794d00; background: #fff7df; border: 1px solid #f0d48b; border-radius: 7px; font-size: 10px; line-height: 1.45; }
@@ -154,21 +154,21 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .corpusExpenseButton:disabled { color: #78847e; background: #edf1ef; border-color: #d7dfdb; box-shadow: none; opacity: .8; cursor: not-allowed; }
 .corpusSummaryDetails { display: grid; gap: 4px; }
 .corpusSummaryRow { display: grid; min-height: 34px; grid-template-columns: 23px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 4px 8px; border-radius: 6px; font-size: 9px; }
-.corpusSummaryRow span { color: #17212c; font-weight: 650; }
+.corpusSummaryRow span { color: var(--admin-text); font-weight: 650; }
 .corpusSummaryRow strong { font-size: 12px; white-space: nowrap; }
 .corpusSummaryDetails .corpusSummaryBalance { color: #138342; background: #e7f8e9; border-color: #d3efda; box-shadow: none; }
 .corpusProgress { display: grid; align-content: start; gap: 7px; }
 .corpusProgress .corpusPanelHeading { margin-bottom: 0; }
 .corpusProgressLine { display: flex; align-items: baseline; gap: 7px; }
-.corpusProgressLine strong { color: #0b813e; font-size: 21px; }
+.corpusProgressLine strong { color: var(--admin-success-text); font-size: 21px; }
 .corpusProgressLine span { color: var(--admin-muted); font-size: 9px; }
 .corpusProgressTrack { height: 9px; overflow: hidden; background: #d7e8e2; border-radius: 10px; }
 .corpusProgressTrack span { display: block; width: 0; height: 100%; background: #078232; border-radius: inherit; }
 .corpusDetails { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--admin-line); border-bottom: 1px solid var(--admin-line); }
-.corpusDetails > div { display: flex; min-width: 0; align-items: center; gap: 7px; color: #138342; }
+.corpusDetails > div { display: flex; min-width: 0; align-items: center; gap: 7px; color: var(--admin-success-text); }
 .corpusDetails > div:nth-child(even) { padding-left: 8px; border-left: 1px solid var(--admin-line); }
 .corpusDetails span { display: flex; min-width: 0; flex-direction: column; gap: 3px; color: var(--admin-muted); font-size: 8px; }
-.corpusDetails strong { color: #137335; font-size: 13px; }
+.corpusDetails strong { color: var(--admin-success-text); font-size: 13px; }
 .corpusInlineAdd { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 5px 8px; color: #126537; background: #f0f8f3; border: 1px solid #b9ddc9; border-radius: 6px; font: inherit; font-size: 9px; font-weight: 750; cursor: pointer; }
 .corpusDataNote { margin: auto 0 0; padding: 8px 9px; color: #735810; background: #fff8e8; border: 1px solid #f0dfab; border-radius: 6px; font-size: 9px; line-height: 1.4; }
 .corpusLowerGrid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
@@ -182,21 +182,21 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .corpusTable td[colspan] { height: 70px; color: var(--admin-muted); text-align: center; white-space: normal; }
 .corpusRecordActions { display: flex; align-items: center; gap: 5px; }
 .corpusRecordActions button { display: grid; width: 28px; height: 28px; place-items: center; background: #fff; border: 1px solid #dfe6e2; border-radius: 6px; cursor: pointer; }
-.corpusRecordEditButton { color: #17604b; }
+.corpusRecordEditButton { color: var(--admin-teal); }
 .corpusRecordActions .corpusRecordEditButton:hover { background: #edf8f1; border-color: #9dcdb1; }
 .corpusRecordDeleteButton { color: #a93636; }
 .corpusRecordActions .corpusRecordDeleteButton:hover { background: #fff1f0; border-color: #e8b4b1; }
 .corpusTransactionType { display: inline-flex; align-items: center; gap: 4px; }
-.corpusTransactionIncome { color: #087b45 !important; font-weight: 750; }
+.corpusTransactionIncome { color: var(--admin-success-text) !important; font-weight: 750; }
 .corpusTransactionExpense { color: #a93636 !important; font-weight: 750; }
 .corpusCategoryList { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
 .corpusCategoryRow { display: grid; min-width: 0; grid-template-columns: 25px minmax(0, 1fr); align-content: center; align-items: center; gap: 2px 5px; min-height: 48px; padding: 6px; background: #fff; border: 1px solid #dfe6ee; border-radius: 8px; box-shadow: 0 1px 3px #183d320c; font-size: 8px; }
 .corpusCategoryIcon { display: grid; width: 24px; height: 24px; grid-row: span 2; place-items: center; color: #087b52; }
 .corpusCategoryRow strong { color: var(--admin-text); font-size: 10px; white-space: nowrap; }
-.corpusViewAll { margin-left: auto; padding: 3px 5px; color: #087b45; background: transparent; border: 0; font: inherit; font-size: 9px; font-weight: 750; cursor: pointer; }
+.corpusViewAll { margin-left: auto; padding: 3px 5px; color: var(--admin-teal); background: transparent; border: 0; font: inherit; font-size: 9px; font-weight: 750; cursor: pointer; }
 .corpusCollectionAmounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 14px; }
-.corpusCollectionAmounts span { display: grid; gap: 5px; padding: 8px; color: var(--admin-muted); background: #f5f8f6; border: 1px solid #e2ebe6; border-radius: 7px; font-size: 8px; }
-.corpusCollectionAmounts strong { color: #17604b; font-size: 12px; white-space: nowrap; }
+.corpusCollectionAmounts span { display: grid; gap: 5px; padding: 8px; color: var(--admin-muted); background: var(--admin-bg); border: 1px solid var(--admin-line); border-radius: 7px; font-size: 8px; }
+.corpusCollectionAmounts strong { color: var(--admin-text); font-size: 12px; white-space: nowrap; }
 .corpusModalBackdrop { position: fixed; z-index: 1200; inset: 0; display: grid; place-items: center; padding: 16px; background: #10191bb8; }
 .corpusModal { width: min(1120px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: #fff; border: 1px solid #e2e8e5; border-radius: 17px; box-shadow: 0 22px 65px #0b201f4d; }
 .corpusDeleteModal { width: min(560px, 100%); }
@@ -265,7 +265,7 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .expenseDashHeading p { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
 .expenseDashPeriod { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
 .expenseDashPeriod label { display: flex; min-width: 0; align-items: center; gap: 6px; padding: 3px 8px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 7px; }
-.expenseDashPeriod label > svg { flex: 0 0 16px; color: #148047; }
+.expenseDashPeriod label > svg { flex: 0 0 16px; color: var(--admin-teal); }
 .expenseDashPeriod select { min-width: 76px; min-height: 34px; padding: 0 5px; color: var(--admin-text); background: transparent; border: 0; font: inherit; font-size: 11px; font-weight: 700; }
 .expenseDashPeriod label:first-child select { min-width: 105px; }
 .expenseSummaryGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
@@ -282,7 +282,7 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .expenseSummaryOther { color: #168342; background: linear-gradient(110deg, #f0fff4, #e2f8e9); border-color: #c9ebd2; }
 .expenseDashboardToolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 8px 10px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 9px; }
 .expenseDashboardToolbar label { display: flex; min-width: 0; align-items: center; gap: 7px; }
-.expenseDashboardToolbar label > svg { flex: 0 0 16px; color: #148047; }
+.expenseDashboardToolbar label > svg { flex: 0 0 16px; color: var(--admin-teal); }
 .expenseDashboardToolbar input,.expenseDashboardToolbar select { width: 100%; min-width: 0; min-height: 36px; padding: 0 8px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 6px; font: inherit; font-size: 10px; }
 .expenseDashboardToolbar .primaryButton { min-height: 38px; padding: 0 14px; color: #fff; background: linear-gradient(110deg, #17604b, #064334); }
 .expenseRegisterPanel { min-width: 0; margin: 0; padding: 12px; }
@@ -386,7 +386,7 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .expenseBreadcrumb strong { color: var(--admin-text); font-weight: 650; }
 .expensePageHeading { display: flex; align-items: center; gap: 12px; margin: 0 0 15px; }
 .expensePageIcon { display: grid; width: 43px; height: 43px; flex: 0 0 43px; place-items: center; color: #fff; background: var(--admin-gold-dark); border-radius: 50%; }
-.expensePageHeading h1 { margin: 0; color: #101b18; font-family: Arial, sans-serif; font-size: 22px; font-weight: 750; line-height: 1.25; }
+.expensePageHeading h1 { margin: 0; color: var(--admin-text); font-family: Arial, sans-serif; font-size: 22px; font-weight: 750; line-height: 1.25; }
 .expensePageHeading p { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
 .expenseForm { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
 .waterTankerWorkspace { display: grid; min-width: 0; gap: 12px; }
@@ -394,10 +394,10 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .waterTankerIdentity { display: flex; min-width: 0; align-items: center; gap: 11px; }
 .waterTankerIdentity > span { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; color: #087c67; background: #e2f2ef; border-radius: 10px; }
 .waterTankerIdentity > div { min-width: 0; }
-.waterTankerIdentity .eyebrow { margin: 0 0 3px; color: #168578; font-size: 8px; font-weight: 800; letter-spacing: 1.4px; }
-.waterTankerIdentity h2 { margin: 0; color: #14251e; font-size: 18px; }
+.waterTankerIdentity .eyebrow { margin: 0 0 3px; color: var(--admin-teal); font-size: 8px; font-weight: 800; letter-spacing: 1.4px; }
+.waterTankerIdentity h2 { margin: 0; color: var(--admin-text); font-size: 18px; }
 .waterTankerIdentity p:last-child { margin: 4px 0 0; color: var(--admin-muted); font-size: 10px; }
-.waterTankerAddButton { display: inline-flex; min-height: 36px; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; color: #fff; background: var(--admin-green); border: 1px solid var(--admin-green); border-radius: 7px; font-size: 10px; font-weight: 750; cursor: pointer; }
+.waterTankerAddButton { display: inline-flex; min-height: 36px; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; color: #fff; background: #163c36; border: 1px solid #163c36; border-radius: 7px; font-size: 10px; font-weight: 750; cursor: pointer; }
 .waterTankerAddButton:hover { background: #075a3e; }
 .waterTankerToolbar { display: flex; justify-content: flex-end; }
 .waterTankerToolbar label { display: inline-flex; min-height: 36px; align-items: center; gap: 7px; padding: 4px 8px; color: var(--admin-green); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 7px; }
@@ -405,7 +405,7 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .waterTankerToolbar input { min-width: 118px; min-height: 26px; padding: 3px 5px; color: var(--admin-text); background: transparent; border: 0; font: 10px Arial, sans-serif; }
 .waterTankerSummary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
 .waterTankerSummaryCard { display: grid; min-width: 0; min-height: 78px; grid-template-columns: 28px minmax(0, 1fr); align-content: center; align-items: center; gap: 4px 8px; padding: 10px 12px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; }
-.waterTankerSummaryCard > svg { grid-row: span 2; color: #148050; }
+.waterTankerSummaryCard > svg { grid-row: span 2; color: var(--admin-teal); }
 .waterTankerSummaryCard > span { color: var(--admin-muted); font-size: 9px; }
 .waterTankerSummaryCard > strong { overflow: hidden; color: var(--admin-green); font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .waterTankerMessage,.waterTankerError { margin: 0; padding: 12px; color: var(--admin-muted); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 7px; font-size: 10px; }
@@ -446,8 +446,8 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .expenseCategorySelected > span { color: #075a3e; }
 .expenseCategoryCheck { position: absolute; top: 6px; right: 6px; color: #17834a; opacity: 0; }
 .expenseCategorySelected .expenseCategoryCheck { opacity: 1; }
-.expenseStepHeading { display: flex; min-height: 25px; align-items: center; gap: 8px; margin: 0 0 9px; color: #12201c; font-family: Arial, sans-serif; font-size: 12px; }
-.expenseStepHeading > svg { flex: 0 0 20px; color: #16834a; }
+.expenseStepHeading { display: flex; min-height: 25px; align-items: center; gap: 8px; margin: 0 0 9px; color: var(--admin-text); font-family: Arial, sans-serif; font-size: 12px; }
+.expenseStepHeading > svg { flex: 0 0 20px; color: var(--admin-teal); }
 .expenseStepHeading b { font-weight: 750; }
 .expenseStepHeading small { color: var(--admin-muted); font-size: 10px; font-weight: 500; }
 .expenseTwoColumns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 10px; }
@@ -455,13 +455,13 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .expenseStep .field { gap: 5px; font-size: 10px; font-weight: 650; }
 .expenseStep .field > span { color: var(--admin-text); }
 .expenseIconLabel { display: flex; align-items: center; gap: 5px; }
-.expenseIconLabel svg { flex: 0 0 auto; color: #16834a; }
+.expenseIconLabel svg { flex: 0 0 auto; color: var(--admin-teal); }
 .expensePaymentMethod { min-width: 0; margin: 0; padding: 0; border: 0; }
 .expensePaymentMethod legend { margin-bottom: 5px; padding: 0; color: var(--admin-text); font-size: 10px; font-weight: 650; }
 .expensePaymentOptions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .expensePaymentOption { position: relative; display: flex; min-width: 0; min-height: 38px; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 7px; font-size: 9px; font-weight: 700; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
 .expensePaymentOption input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.expensePaymentOption > svg:not(.expensePaymentOptionCheck) { flex: 0 0 auto; color: #16834a; }
+.expensePaymentOption > svg:not(.expensePaymentOptionCheck) { flex: 0 0 auto; color: var(--admin-teal); }
 .expensePaymentOption > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expensePaymentOption:focus-within { outline: 2px solid color-mix(in srgb, #3988ff 38%, transparent); outline-offset: 2px; }
 .expensePaymentOptionSelected { color: #075a3e; background: #f0f8ff; border-color: #3988ff; box-shadow: inset 0 0 0 1px #3988ff; }
@@ -471,12 +471,12 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .expenseStep .field input[readonly] { background: #edf0f2; }
 .expenseCategoryDetails { display: grid; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--admin-line); }
 .expenseTankerDetails { margin-top: 10px; padding: 11px; background: linear-gradient(135deg, #f1f8ff, #eaf4ff); border: 1px solid #cfe3fb; border-radius: 9px; }
-.expenseTankerDetails > .expenseStepHeading { margin-bottom: 5px; color: #17365e; }
+.expenseTankerDetails > .expenseStepHeading { margin-bottom: 5px; color: var(--admin-text); }
 .expenseTankerDetails > .expenseStepHeading > svg { color: #168bfa; }
 .expenseAmountField { margin-top: 9px; }
 .expenseAmountField > span { display: flex; align-items: center; gap: 5px; }
-.expenseAmountField > span svg { color: #16834a; }
-.expenseStep .expenseAmountField input { min-height: 38px; color: var(--admin-green); background: #e8f7ed; font-size: 15px; font-weight: 800; }
+.expenseAmountField > span svg { color: var(--admin-teal); }
+.expenseStep .expenseAmountField input { min-height: 38px; color: #075a3e; background: #e8f7ed; font-size: 15px; font-weight: 800; }
 .expenseStep .expenseAmountField input[readonly] { background: #e8f7ed; }
 .required { color: #d82c39; font-weight: 800; }
 .expenseBillChoice { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 8px; padding: 0; border: 0; }
@@ -492,10 +492,10 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .uploadDropzone input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .expenseUploadInfo { display: grid; align-content: center; gap: 7px; padding: 9px; background: color-mix(in srgb, var(--admin-teal) 6%, var(--admin-bg)); border-radius: 7px; }
 .expenseUploadInfo p { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--admin-text); font-size: 8px; line-height: 1.35; }
-.expenseUploadInfo svg { flex: 0 0 14px; color: #16834a; }
+.expenseUploadInfo svg { flex: 0 0 14px; color: var(--admin-teal); }
 .attachmentPreview { display: grid; min-height: 96px; align-content: start; gap: 5px; padding: 7px; background: #f7f9fa; border: 1px solid var(--admin-line); border-radius: 7px; }
 .attachmentPreview > p { align-self: center; margin: 0; color: var(--admin-muted); font-size: 8px; line-height: 1.4; text-align: center; }
-.attachmentItem { display: flex; min-width: 0; align-items: center; gap: 6px; padding: 5px; color: #16834a; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 5px; }
+.attachmentItem { display: flex; min-width: 0; align-items: center; gap: 6px; padding: 5px; color: var(--admin-teal); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 5px; }
 .attachmentItem > span { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
 .attachmentItem b { overflow: hidden; color: var(--admin-text); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .attachmentItem small { color: var(--admin-muted); font-size: 7px; }
@@ -599,7 +599,7 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .maintenancePending .maintenanceMetricIcon { color: #c50020; }
 .maintenancePage .card { margin: 12px 0; padding: 16px; }
 .maintenancePanelHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.maintenancePanelHeading > div:first-child { display: flex; min-width: 0; align-items: center; gap: 9px; color: #188044; }
+.maintenancePanelHeading > div:first-child { display: flex; min-width: 0; align-items: center; gap: 9px; color: var(--admin-teal); }
 .maintenancePanelHeading h2 { margin: 0; color: var(--admin-text); font-family: Arial, sans-serif; font-size: 16px; font-weight: 750; }
 .maintenancePanelHeading .softBadge { flex: 0 0 auto; }
 .maintenanceLegend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
@@ -630,7 +630,7 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .maintenanceQuickActions button > svg { flex: 0 0 22px; color: var(--admin-teal); }
 .maintenanceQuickActions button > span { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
 .maintenanceQuickActions small { color: var(--admin-muted); font-size: 9px; font-weight: 500; }
-.maintenanceQuickActions .maintenanceDestructiveAction { color: #8f1d23; border-color: #efcaca; }
+.maintenanceQuickActions .maintenanceDestructiveAction { color: var(--admin-danger-text); border-color: #efcaca; }
 .maintenanceQuickActions .maintenanceDestructiveAction > svg { color: #b4232b; }
 .maintenanceQuickActions .maintenanceDestructiveAction:hover:not(:disabled) { background: #fff5f5; border-color: #df9da1; }
 .maintenanceFootnote { margin: 10px 0 0; color: var(--admin-muted); font-size: 10px; line-height: 1.45; }
@@ -701,38 +701,38 @@ button.corpusFlatButton:hover { outline: 2px solid #d5b34a; outline-offset: 1px;
 .maintenanceInfoIcon { display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center; color: #087354; background: #e9f6f1; border-radius: 9px; }
 .maintenanceInfoContent { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
 .maintenanceInfoContent small,.maintenanceDialogMetric small { color: #53665e; font-size: 12px; }
-.maintenanceInfoContent strong { color: #111827; font-size: 19px; }
-.maintenanceInfoContent input { width: 100%; min-width: 0; padding: 1px 0; color: #111827; background: transparent; border: 0; outline: 0; font-size: 18px; font-weight: 750; }
+.maintenanceInfoContent strong { color: var(--admin-text); font-size: 19px; }
+.maintenanceInfoContent input { width: 100%; min-width: 0; padding: 1px 0; color: var(--admin-text); background: transparent; border: 0; outline: 0; font-size: 18px; font-weight: 750; }
 .maintenanceInfoContent input:focus-visible { outline: 2px solid #168578; outline-offset: 3px; border-radius: 3px; }
 .maintenanceDialogMetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0 17px; }
 .maintenanceDialogMetric { display: flex; min-width: 0; min-height: 80px; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; box-shadow: 0 2px 6px #183d3210; }
 .maintenanceDialogMetric > svg { flex: 0 0 24px; }
 .maintenanceDialogMetric > span { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
-.maintenanceDialogMetric strong,.maintenanceDialogMetric input { max-width: 100%; overflow: hidden; color: #132821; font: 750 20px Arial, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.maintenanceDialogMetric strong,.maintenanceDialogMetric input { max-width: 100%; overflow: hidden; color: var(--admin-text); font: 750 20px Arial, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 .maintenanceMetricRate { color: #1683bd; background: #edf7ff; border-color: #d7eafa; }
 .maintenanceMetricReceived { color: #138342; background: #effbf1; border-color: #d6efda; }
 .maintenanceMetricPending { color: #d02b2d; background: #fff1f1; border-color: #f5dddd; }
 .maintenanceMetricDues { color: #c17a00; background: #fff8e9; border-color: #f1e7ca; }
-.maintenanceDialogMetric input { width: 100%; min-width: 0; padding: 0; color: #132821; background: transparent; border: 0; outline: 0; }
+.maintenanceDialogMetric input { width: 100%; min-width: 0; padding: 0; color: var(--admin-text); background: transparent; border: 0; outline: 0; }
 .maintenanceDialogMetric input:focus-visible { outline: 2px solid #168578; outline-offset: 2px; border-radius: 3px; }
 .maintenanceBankNote { display: flex; min-height: 54px; align-items: center; gap: 12px; margin: 5px 0 3px; padding: 11px 15px; color: #344a42; background: #eef9f3; border-radius: 8px; font-size: 13px; }
 .maintenanceDialog .maintenanceBankNote { color: #344a42; }
 .maintenanceBankNote svg { flex: 0 0 22px; color: #087354; }
 .maintenanceDialog .dialogForm { gap: 10px 14px; padding: 12px 0 8px; }
-.maintenanceDialog .field > span { color: #374a43; font-size: 12px; font-weight: 700; }
+.maintenanceDialog .field > span { color: var(--admin-text); font-size: 12px; font-weight: 700; }
 .maintenanceDialog .field input,.maintenanceDialog .field select { min-height: 44px; border-radius: 8px; font-size: 13px; }
 .currencyInputGroup,.maintenanceInputWithIcon { display: flex; min-width: 0; min-height: 44px; align-items: center; overflow: hidden; background: #fff; border: 1px solid #d5ded9; border-radius: 8px; }
 .currencyInputGroup > span,.maintenanceInputWithIcon > svg { display: grid; width: 52px; height: 100%; flex: 0 0 52px; place-items: center; color: #30433b; background: #f3f6f4; border-right: 1px solid #d5ded9; }
-.currencyInputGroup > input,.maintenanceInputWithIcon > input { width: 100%; min-width: 0; min-height: 42px; padding: 0 12px; color: #111827; background: transparent; border: 0; border-radius: 0; outline: 0; font-size: 17px; font-weight: 650; }
+.currencyInputGroup > input,.maintenanceInputWithIcon > input { width: 100%; min-width: 0; min-height: 42px; padding: 0 12px; color: var(--admin-text); background: transparent; border: 0; border-radius: 0; outline: 0; font-size: 17px; font-weight: 650; }
 .currencyInputGroup:focus-within,.maintenanceInputWithIcon:focus-within { outline: 2px solid #168578; outline-offset: 1px; }
 .maintenanceInputWithIcon > svg { padding: 13px; color: #344a42; }
 .maintenanceInputWithIcon > input::-webkit-calendar-picker-indicator { opacity: 0; }
 .paymentModeField { display: flex; min-width: 0; flex-wrap: wrap; gap: 0 30px; margin: 0; padding: 0; border: 0; }
-.paymentModeField legend { width: 100%; margin-bottom: 10px; color: #374a43; font-size: 12px; font-weight: 700; }
-.paymentModeField label { display: inline-flex; min-height: 28px; align-items: center; gap: 9px; color: #283a33; font-size: 14px; font-weight: 500; cursor: pointer; }
+.paymentModeField legend { width: 100%; margin-bottom: 10px; color: var(--admin-text); font-size: 12px; font-weight: 700; }
+.paymentModeField label { display: inline-flex; min-height: 28px; align-items: center; gap: 9px; color: var(--admin-text); font-size: 14px; font-weight: 500; cursor: pointer; }
 .paymentModeField input { width: 22px; height: 22px; min-height: 22px !important; accent-color: #087354; }
 .maintenanceDialogActions { padding-top: 6px; border-top: 1px solid #e2e8e5; }
-.maintenanceDialogActions summary { color: #17604b; font-size: 11px; font-weight: 750; cursor: pointer; }
+.maintenanceDialogActions summary { color: var(--admin-teal); font-size: 11px; font-weight: 750; cursor: pointer; }
 .maintenanceDialog .fullField { grid-column: 1/-1; }
 .maintenanceDialog .dialogActions { grid-template-columns: minmax(100px, .55fr) minmax(140px, 1fr) minmax(140px, 1fr); align-items: center; gap: 10px; margin: 17px 0 0; padding-top: 13px; border-top: 1px solid #e2e8e5; }
 .maintenanceDialog .dialogActions button { min-height: 48px; border-radius: 9px; font-size: 13px; font-weight: 750; }

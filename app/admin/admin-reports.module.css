@@ -15,7 +15,7 @@
 .reportCard h2 { margin: 0; color: var(--admin-green); font-size: 14px; line-height: 1.35; }
 .reportCard p { margin: 6px 0; color: var(--admin-muted); font-size: 11px; line-height: 1.5; }
 .reportCard small { color: var(--admin-muted); font-size: 10px; }
-.reportCard button { display: inline-flex; min-height: 38px; grid-column: 2; align-items: center; justify-content: center; gap: 7px; justify-self: start; padding: 0 13px; color: white; background: var(--admin-green); border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 10px; font-weight: 700; }
+.reportCard button { display: inline-flex; min-height: 38px; grid-column: 2; align-items: center; justify-content: center; gap: 7px; justify-self: start; padding: 0 13px; color: white; background: #163c36; border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 10px; font-weight: 700; }
 .reportCard button:hover:not(:disabled) { background: #07533f; }
 .reportCard button:disabled { color: #79827e; background: #e8ece9; cursor: not-allowed; }
 .unavailable { padding: 15px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 9px; }
@@ -46,7 +46,7 @@
 .iconAction:focus-visible { outline: 2px solid #16813d; outline-offset: 3px; }
 .downloadDetails strong { display: block; color: var(--admin-text); font-size: 15px; }
 .downloadDetails p,.downloadDetails small { display: block; margin: 5px 0 0; color: var(--admin-muted); font-size: 12px; line-height: 1.5; }
-.downloadButton { display: flex; width: 100%; min-height: 46px; align-items: center; justify-content: center; gap: 8px; color: white; background: var(--admin-green); border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 750; }
+.downloadButton { display: flex; width: 100%; min-height: 46px; align-items: center; justify-content: center; gap: 8px; color: white; background: #163c36; border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 750; }
 .downloadButton:hover:not(:disabled) { background: #20594d; }
 .downloadButton:disabled { background: #9eaaa2; cursor: not-allowed; }
 .downloadNote { margin: 0; color: var(--admin-muted); font-size: 12px; line-height: 1.5; }
