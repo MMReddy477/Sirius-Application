@@ -577,8 +577,6 @@
   .flatCard { height: 27px; min-height: 27px; padding: 3px 4px; border-radius: 7px; }
   .flatNumber strong { font-size: 12px; }
   .flatNumber > span { display: none; }
-  .maintenanceTotals { display: none; }
-  .monthlySummary { display: none; }
   .flatLegend { gap: 8px; }
   .flatLegend span { font-size: 10px; }
   .dashboardBottomGrid { margin-top: 22px; }

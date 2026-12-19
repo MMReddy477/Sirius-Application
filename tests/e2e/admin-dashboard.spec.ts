@@ -558,6 +558,8 @@ test("Dark mode keeps mobile quick action labels readable", async ({ page }) => 
   for (const width of [768, 1366, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.getByRole("region", { name: "Financial summary" }).getByRole("article")).toHaveCount(5);
+    await expect(page.getByLabel("Maintenance totals")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Important Reminders", exact: true })).toBeVisible();
     await expect(quickActionsSection.getByRole("button")).toHaveCount(6);
     for (const actionName of quickActionNames) {
       await expect(quickActionsSection.getByRole("button", { name: actionName, exact: true })).toBeVisible();
@@ -723,8 +725,8 @@ test("admin mobile dashboard matches the reference and keeps reporting, actions 
   await expect(financialSummary.locator("article").nth(1)).toContainText("Maintenance Received");
   await expect(financialSummary.locator("article").nth(3)).toContainText("December Expenses");
   const quickActionButtons = page.locator("section[class*='quickActionsPanel'] button:visible");
-  await expect(quickActionButtons).toHaveCount(4);
-  for (const action of ["Add Expense", "Add Water Tanker", "Pay Watchman", "AMC Payment"]) {
+  await expect(quickActionButtons).toHaveCount(6);
+  for (const action of ["Add Expense", "Add Water Tanker", "Pay Watchman", "AMC Payment", "Upload Missing Bill", "Download Excel"]) {
     await expect(page.getByRole("button", { name: action, exact: true })).toBeVisible();
   }
   const quickActions = await page.getByRole("heading", { name: "Quick Actions", exact: true })
@@ -743,13 +745,18 @@ test("admin mobile dashboard matches the reference and keeps reporting, actions 
   expect(narrowSummaryCards[0].top).toBeCloseTo(narrowSummaryCards[1].top, 0);
   expect(narrowSummaryCards[4].right).toBeLessThanOrEqual(352);
   await expect(page.getByRole("banner").getByRole("link", { name: "My Abode The Sirius home" })).toBeVisible();
-  await expect(quickActionButtons).toHaveCount(4);
+  await expect(quickActionButtons).toHaveCount(6);
   const mobileNavigation = page.getByRole("navigation", { name: "Mobile admin navigation" });
   await expect(mobileNavigation).toBeVisible();
   await expect(mobileNavigation.getByRole("button")).toHaveCount(5);
   await expect(mobileNavigation.getByRole("button", { name: "Expenses" })).toBeVisible();
   await mobileNavigation.getByRole("button", { name: "More" }).click();
-  await page.getByRole("navigation", { name: "Admin navigation" }).getByRole("button", { name: "Maintenance" }).click();
+  const adminNavigation = page.getByRole("navigation", { name: "Admin navigation", exact: true });
+  await expect(adminNavigation.getByRole("button")).toHaveCount(7);
+  for (const item of ["Dashboard", "Maintenance", "Corpus Fund", "Expenses & Bills", "Water Tankers", "Reports", "Settings"]) {
+    await expect(adminNavigation.getByRole("button", { name: item, exact: true })).toBeVisible();
+  }
+  await adminNavigation.getByRole("button", { name: "Maintenance" }).click();
   await page.getByRole("button", { name: /Flat 101: Unpaid/ }).click();
   await expect(page.getByRole("dialog").getByLabel("Resident Name")).toHaveValue("Fixture Resident");
   await expect(page.getByRole("dialog").getByLabel("Amount", { exact: true })).toHaveValue("₹2,000");
