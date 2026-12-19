@@ -7,6 +7,7 @@ const storageKey = "sirius-language";
 let fallback: Language = "en";
 const telugu: Record<string, string> = {
   "Bank Interest Received": "అందిన బ్యాంకు వడ్డీ",
+  "Bank Interest Amount": "బ్యాంకు వడ్డీ మొత్తం",
   "Dashboard totals could not be loaded. Please retry.": "డాష్‌బోర్డ్ మొత్తాలను లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
   "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and either NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY or NEXT_PUBLIC_SUPABASE_ANON_KEY in your environment (.env.local for local development), then restart or redeploy.": "Supabase ఇంకా ఏర్పాటు కాలేదు. మీ environment లో NEXT_PUBLIC_SUPABASE_URL మరియు NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY లేదా NEXT_PUBLIC_SUPABASE_ANON_KEY విలువలను సెట్ చేసి (.env.local లో స్థానిక అభివృద్ధి కోసం), యాప్‌ను మళ్లీ ప్రారంభించండి లేదా redeploy చేయండి.",
   "Current month": "ప్రస్తుత నెల",

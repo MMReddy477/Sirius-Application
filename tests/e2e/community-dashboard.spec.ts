@@ -157,7 +157,7 @@ test("financial card labels follow the selected month and calculate the availabl
   await expect(cards).toHaveCount(5);
   await expect(cards.nth(0)).toContainText("November 2026 Balance");
   await expect(cards.nth(1)).toContainText("December Maintenance Received");
-  await expect(cards.nth(2)).toContainText("Other Income");
+  await expect(cards.nth(2)).toContainText("Bank Interest Amount");
   await expect(cards.nth(3)).toContainText("December Expenses");
   await expect(cards.nth(4)).toContainText("Overall Available Balance");
   await expect(cards.nth(4)).toContainText("₹62,500");
@@ -177,7 +177,7 @@ test("financial card labels follow the selected month and calculate the availabl
   await page.getByRole("button", { name: "తెలుగు", exact: true }).click();
   await expect(cards.nth(0)).toContainText("నిల్వ");
   await expect(cards.nth(1)).toContainText("అందిన నిర్వహణ రుసుము");
-  await expect(cards.nth(2)).toContainText("ఇతర ఆదాయం");
+  await expect(cards.nth(2)).toContainText("బ్యాంకు వడ్డీ మొత్తం");
   await expect(cards.nth(3)).toContainText("ఖర్చులు");
   await expect(cards.nth(4)).toContainText("మొత్తం అందుబాటు నిల్వ");
 });

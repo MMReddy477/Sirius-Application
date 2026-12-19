@@ -43,7 +43,7 @@ export default function MonthlyStatementClient({ period }: { period: string }) {
   const summaryRows = snapshot ? [
     [t("Previous Month Balance"), snapshot.opening_available_paise],
     [t("Current Month Maintenance Received"), snapshot.maintenance_received_paise],
-    [t("Other Income"), snapshot.other_income_paise],
+    [t("Bank Interest Amount"), snapshot.other_income_paise],
     [t("Current Month Expenses"), snapshot.total_expenditure_paise],
     [t("Monthly Surplus"), snapshot.monthly_surplus_paise],
     [t("Closing Available Balance"), snapshot.closing_available_paise],

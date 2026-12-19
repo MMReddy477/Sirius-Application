@@ -269,7 +269,7 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
             {[
               { label: previousBalanceMonth ? t("{month} Balance", { month: previousBalanceMonth }) : t("Previous Month Balance"), amount: snapshot?.opening_available_paise, Icon: Wallet, tone: "blue" },
               { label: selectedMonthName ? t("{month} Maintenance Received", { month: selectedMonthName }) : t("Current Month Maintenance Received"), amount: snapshot?.maintenance_received_paise, Icon: BadgeIndianRupee, tone: "green" },
-              { label: t("Other Income"), amount: snapshot?.other_income_paise, Icon: HandCoins, tone: "cyan" },
+              { label: t("Bank Interest Amount"), amount: snapshot?.other_income_paise, Icon: HandCoins, tone: "cyan" },
               { label: selectedMonthName ? t("{month} Expenses", { month: selectedMonthName }) : t("Current Month Expenses"), amount: snapshot?.total_expenditure_paise, Icon: ReceiptText, tone: "red" },
               { label: t("Overall Available Balance"), amount: availableBalance, Icon: Wallet, tone: "teal" },
             ].map(({ label, amount, Icon, tone }) => <article key={label} className={`${styles.metric} ${styles[tone]}`}><Icon/><div><span>{label}</span><strong>{value(amount)}</strong></div></article>)}
