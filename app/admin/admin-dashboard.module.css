@@ -459,13 +459,14 @@
   .topbar .profileButton > svg:first-child { width: 27px; height: 27px; }
   .topbar .mobileThemeMenuItem { display: flex !important; }
   .dashboardTopbar .reportingPeriodTools { position: relative; width: 184px; justify-self: end; gap: 0; overflow: visible; }
-  .dashboardTopbar .mobilePeriodButton { display: inline-flex; width: 184px; min-height: 36px; align-items: center; justify-content: space-between; gap: 7px; padding: 0 9px; color: #152421; background: var(--admin-surface); border: 1px solid #d5dbe0; border-radius: 8px; font-size: 12px; }
+  .dashboardTopbar .mobilePeriodButton { display: inline-flex; width: 184px; min-height: 36px; align-items: center; justify-content: space-between; gap: 7px; padding: 0 9px; color: var(--admin-text); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 8px; font-size: 12px; }
   .dashboardTopbar .mobilePeriodButton span { overflow: hidden; flex: 1; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-  .dashboardTopbar .mobilePeriodButton svg:first-child { flex: 0 0 18px; color: #6b7280; }
-  .dashboardTopbar .mobilePeriodButton svg:last-child { flex: 0 0 18px; color: #6b7280; }
+  .dashboardTopbar .mobilePeriodButton svg:first-child { flex: 0 0 18px; color: var(--admin-muted); }
+  .dashboardTopbar .mobilePeriodButton svg:last-child { flex: 0 0 18px; color: var(--admin-muted); }
   .dashboardTopbar .periodSelects { display: none; }
   .dashboardTopbar .periodSelectsOpen { position: absolute; z-index: 45; top: calc(100% + 6px); right: 0; display: flex; width: min(300px, calc(100vw - 24px)); gap: 7px; padding: 9px; background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 9px; box-shadow: 0 8px 24px #102b2530; }
-  .dashboardTopbar .periodSelects select { width: 50%; min-width: 0; flex: 1; padding: 0 7px; }
+  .dashboardTopbar .periodSelects select { width: 50%; min-width: 0; flex: 1; padding: 0 7px; color: var(--admin-text); background: var(--admin-surface); border-color: var(--admin-line); }
+  .dark .dashboardTopbar .periodSelects select { color-scheme: dark; }
   .dashboardTopbar .periodTools select[aria-label="Reporting month"],.dashboardTopbar .periodTools select[aria-label="Reporting year"] { width: 50%; min-width: 0; }
   .dashboardTopbar .profileButton { color: #fff; }
   .dashboardTopbar .periodTools { grid-area: period; order: 3; width: auto; gap: 4px; margin: 0; flex-wrap: nowrap; justify-content: flex-end; }
@@ -494,6 +495,7 @@
   .languageButton { min-width: 55px; min-height: 36px; }
   .iconButton { width: 36px; height: 36px; }
   .content { padding: 10px 10px 85px; }
+  .periodPickerOpenContent { padding-top: 60px !important; }
   .previewNotice { align-items: flex-start; padding: 10px; }
   .previewNotice p { font-size: 10px; }
   .previewNotice a { align-self: center; font-size: 0; }

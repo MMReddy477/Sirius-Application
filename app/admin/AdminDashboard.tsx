@@ -23,7 +23,6 @@ import { useMaintenanceRegister } from "@/src/lib/finance/maintenance-client";
 import { getExpenses, type ExpenseApiRecord } from "@/src/lib/finance/expense-client";
 import { useLanguage } from "@/src/lib/language";
 import { createAuthenticatedSupabaseBrowserClient } from "@/src/lib/supabase/browser";
-import { getSupabasePublicConfig } from "@/src/lib/supabase/config";
 import AdminReports from "./AdminReports";
 import SettingsModule from "./SettingsModule";
 import AccountingModules, {
@@ -169,7 +168,6 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
   const [rememberMe, setRememberMe] = useState<boolean | null>(null);
   const [signInHelp, setSignInHelp] = useState("");
   const [freshLoginRequired, setFreshLoginRequired] = useState(initialFreshLoginRequired);
-  const [freshLoginReady, setFreshLoginReady] = useState(!initialFreshLoginRequired);
   const rememberedAdminEmail = useSyncExternalStore(
     subscribeToRememberedAdminEmail,
     getRememberedAdminEmail,
@@ -224,25 +222,6 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    if (!freshLoginRequired) return;
-    let active = true;
-    void (async () => {
-      try {
-        if (!getSupabasePublicConfig()) return;
-        const client = createAuthenticatedSupabaseBrowserClient();
-        const { error } = await client.auth.signOut({ scope: "local" });
-        if (error) throw error;
-      } catch (error) {
-        console.error("Previous admin session could not be cleared before fresh sign-in.", error);
-        if (active) setSignInError("previous-session-clear-failed");
-      } finally {
-        if (active) setFreshLoginReady(true);
-      }
-    })();
-    return () => { active = false; };
-  }, [freshLoginRequired]);
 
   useEffect(() => {
     function dismissMenus(event: PointerEvent) {
@@ -545,17 +524,13 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
     );
   }
 
-  if (!maintenance.initialized || !freshLoginReady) {
-    const status = maintenance.initialized ? "Preparing secure sign-in…" : "Checking admin access…";
-    return <main className={styles.authGate} lang={language}><p role="status">{t(status)}</p></main>;
+  if (!maintenance.initialized && !freshLoginRequired) {
+    return <main className={styles.authGate} lang={language}><p role="status">{t("Checking admin access…")}</p></main>;
   }
 
   if (requiresAdminAuthentication) {
     const supabaseUnavailable = authenticationError?.code === "supabase_not_configured";
-    const signInNotice = signInError === "previous-session-clear-failed"
-      ? t("The previous session could not be cleared. Enter your password to continue.")
-      : signInError;
-    const authNotice = signInNotice || (
+    const authNotice = signInError || (
       freshLoginRequired
         ? t("Enter your password to start a fresh admin session.")
         : !authenticationError
@@ -786,7 +761,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
           </div>
         </header>
 
-        <main key={activeModule} className={`${styles.content} ${styles.pageEnter}`}>
+        <main key={activeModule} className={`${styles.content} ${styles.pageEnter} ${periodPickerOpen ? styles.periodPickerOpenContent : ""}`}>
         {activeModule !== "dashboard" && activeModule !== "reports" && activeModule !== "settings" && !isAccountingModule(activeModule) && <div className={styles.previewNotice} role="status">
           <ShieldCheck size={18} />
           <p><strong>{t("Admin workspace")}</strong> {t("No sample records are displayed. Connect an authorized data source to load saved information.")}</p>

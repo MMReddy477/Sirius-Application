@@ -5,6 +5,21 @@ const flatNumbers = Array.from({ length: 5 }, (_, floorIndex) =>
   Array.from({ length: 4 }, (_, flatIndex) => `${5 - floorIndex}0${flatIndex + 1}`),
 ).flat();
 
+function contrastRatio(foreground: string, background: string) {
+  const luminance = (color: string) => {
+    const channels = color.match(/\d+/g)?.slice(0, 3).map(Number) ?? [];
+    if (channels.length !== 3) throw new Error(`Unexpected computed color: ${color}`);
+    return channels
+      .map(channel => channel / 255)
+      .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  };
+  const foregroundLuminance = luminance(foreground);
+  const backgroundLuminance = luminance(background);
+  return (Math.max(foregroundLuminance, backgroundLuminance) + 0.05)
+    / (Math.min(foregroundLuminance, backgroundLuminance) + 0.05);
+}
+
 function createMaintenanceRows() {
   return flatNumbers.map(flat => {
     const configured = ["101", "102", "501", "502", "503", "504"].includes(flat);
@@ -463,16 +478,30 @@ test("Admin dashboard requires sign-in when the session is missing", async ({ pa
 });
 
 test("Admin Login from the public page requires a fresh password even with an active session", async ({ page }) => {
-  await page.route("**/api/admin/maintenance**", route => route.fulfill({
-    json: { month: "2026-12", apartmentName: "MY ABODE THE SIRIUS", userId: "admin-1", flats: [] },
-  }));
+  let releaseMaintenance = () => {};
+  let markMaintenanceStarted = () => {};
+  const maintenanceStarted = new Promise<void>(resolve => { markMaintenanceStarted = resolve; });
+  const pendingMaintenance = new Promise<void>(resolve => { releaseMaintenance = resolve; });
+  await page.route("**/api/admin/maintenance**", async route => {
+    if (route.request().method() !== "GET") return route.continue();
+    markMaintenanceStarted();
+    await pendingMaintenance;
+    return route.fulfill({
+      json: { month: "2026-12", apartmentName: "MY ABODE THE SIRIUS", userId: "admin-1", flats: [] },
+    });
+  });
   await page.goto("/");
   await page.getByRole("button", { name: "Admin Login" }).first().click();
-  await expect(page).toHaveURL(/\/admin\?reauth=1$/);
-  await expect(page.getByRole("heading", { name: "Admin Login" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Password" })).toBeVisible();
-  await expect(page.getByRole("alert").filter({ hasText: "Enter your password to start a fresh admin session." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Dashboard Select Month" })).toHaveCount(0);
+  try {
+    await expect(page).toHaveURL(/\/admin\?reauth=1$/);
+    await maintenanceStarted;
+    await expect(page.getByRole("heading", { name: "Admin Login" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Password" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Enter your password to start a fresh admin session." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dashboard Select Month" })).toHaveCount(0);
+  } finally {
+    releaseMaintenance();
+  }
 });
 
 test("Dark mode keeps mobile quick action labels readable", async ({ page }) => {
@@ -485,19 +514,44 @@ test("Dark mode keeps mobile quick action labels readable", async ({ page }) => 
 
   for (const actionName of ["Add Water Tanker", "Pay Watchman"]) {
     const action = page.getByRole("button", { name: actionName });
-    const contrast = await action.evaluate(button => {
+    const colors = await action.evaluate(button => {
       const label = button.querySelector("span");
       if (!label) throw new Error("Quick action label is missing.");
-      const channels = (color: string) => color.match(/\d+/g)?.slice(0, 3).map(Number) ?? [];
-      const luminance = (color: string) => channels(color)
-        .map(channel => channel / 255)
-        .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
-        .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
-      const foreground = luminance(getComputedStyle(label).color);
-      const background = luminance(getComputedStyle(button).backgroundColor);
-      return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+      return { foreground: getComputedStyle(label).color, background: getComputedStyle(button).backgroundColor };
     });
-    expect(contrast, `${actionName} label contrast`).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(colors.foreground, colors.background), `${actionName} label contrast`).toBeGreaterThanOrEqual(4.5);
+  }
+
+  const reportingPeriod = page.getByRole("button", { name: "Reporting period" });
+  const periodButtonColors = await reportingPeriod.evaluate(button => ({
+    foreground: getComputedStyle(button).color,
+    background: getComputedStyle(button).backgroundColor,
+  }));
+  expect(contrastRatio(periodButtonColors.foreground, periodButtonColors.background)).toBeGreaterThanOrEqual(4.5);
+  await reportingPeriod.click();
+  const monthSelect = page.getByLabel("Reporting month", { exact: true });
+  await expect(monthSelect).toBeVisible();
+  const monthSelectColors = await monthSelect.evaluate(select => ({
+    foreground: getComputedStyle(select).color,
+    background: getComputedStyle(select).backgroundColor,
+  }));
+  expect(contrastRatio(monthSelectColors.foreground, monthSelectColors.background)).toBeGreaterThanOrEqual(4.5);
+
+  const selectorBounds = await page.locator("#reporting-period-selects").boundingBox();
+  const balanceCardBounds = await page.getByRole("region", { name: "Financial summary" })
+    .getByRole("article").filter({ hasText: "Overall Available Balance" }).boundingBox();
+  expect(selectorBounds).not.toBeNull();
+  expect(balanceCardBounds).not.toBeNull();
+  expect(selectorBounds!.y + selectorBounds!.height).toBeLessThanOrEqual(balanceCardBounds!.y);
+
+  for (const width of [768, 1366, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.getByRole("region", { name: "Financial summary" }).getByRole("article")).toHaveCount(5);
+    if (width > 760) {
+      await expect(page.getByLabel("Reporting month", { exact: true })).toBeVisible();
+    } else {
+      await expect(page.getByRole("button", { name: "Reporting period" })).toBeVisible();
+    }
   }
 });
 
