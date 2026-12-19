@@ -97,29 +97,22 @@ test("Public Page quick reports open, navigate, share, and download as expected"
   }));
   await page.goto("/");
   await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
-  await page.evaluate(() => {
-    window.print = () => window.sessionStorage.setItem("quick-report-print-called", "yes");
-  });
-
   await page.getByRole("button", { name: "Monthly Statement", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.sessionStorage.getItem("quick-report-print-called"))).toBe("yes");
+  await expect(page).toHaveURL(/\/financial\/2026-12$/);
+  await expect(page.getByRole("heading", { name: "Monthly Financial Statement" })).toBeVisible();
+  await expect(page.getByText("₹62,500.00", { exact: true })).toBeVisible();
+  await page.goto("/");
 
   await page.getByRole("button", { name: "Annual Accounts", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("December 2026");
   await page.getByRole("button", { name: "Close information" }).click();
 
-  await page.getByRole("button", { name: "Expenditure Details", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("water tankers");
-  await page.getByRole("button", { name: "Close information" }).click();
+  await expect(page.getByRole("button", { name: "Expenditure Details", exact: true })).toBeDisabled();
 
   await page.getByRole("button", { name: "Past Months", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Reporting month" })).toBeFocused();
 
-  const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download Reports (PDF)", exact: true }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("sirius-financial-statement-2026-12.pdf");
-  expect(await download.path()).not.toBeNull();
+  await expect(page.getByRole("button", { name: "Download Reports (PDF)", exact: true })).toBeDisabled();
 
   await page.getByRole("button", { name: "Share Statement", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("/financial/2026-12");
@@ -201,7 +194,7 @@ test("the public finance row refreshes saved totals automatically", async ({ pag
   await expect(page.getByText("₹75,000", { exact: true })).toBeVisible();
 });
 
-test("mobile dashboard keeps the same five finance cards in a clear vertical layout", async ({ page }) => {
+test("mobile dashboard highlights the overall balance above a compact two-column finance grid", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const building = page.getByRole("img", { name: "Photograph of My Abode The Sirius residential building" });
@@ -212,8 +205,20 @@ test("mobile dashboard keeps the same five finance cards in a clear vertical lay
   const metrics = page.locator("#financial-transparency [class*='metrics']");
   const cards = metrics.locator("article");
   await expect(cards).toHaveCount(5);
-  const positions = await cards.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
-  expect(positions.every((top, index) => index === 0 || top > positions[index - 1])).toBe(true);
+  const positions = await cards.evaluateAll(elements => elements.map(element => {
+    const bounds = element.getBoundingClientRect();
+    return { top: bounds.top, left: bounds.left, width: bounds.width };
+  }));
+  const metricsBounds = await metrics.boundingBox();
+  if (!metricsBounds) throw new Error("Financial summary grid is missing.");
+  expect(positions[4].top).toBeLessThan(positions[0].top);
+  expect(positions[4].left).toBeCloseTo(metricsBounds.x, 0);
+  expect(positions[4].width).toBeCloseTo(metricsBounds.width, 0);
+  expect(positions[0].top).toBeCloseTo(positions[1].top, 0);
+  expect(positions[2].top).toBeCloseTo(positions[3].top, 0);
+  expect(positions[2].top).toBeGreaterThan(positions[0].top);
+  expect(positions[0].left).toBeLessThan(positions[1].left);
+  expect(positions[2].left).toBeLessThan(positions[3].left);
   await expect(page.getByRole("heading", { name: "Welcome to MY ABODE THE SIRIUS" })).toBeVisible();
   await expect(page.getByText("A Transparent & Smart Apartment Management System for our 20 Flats Community.", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Reports", exact: true })).toBeVisible();
@@ -288,20 +293,6 @@ test("English and Telugu dashboards fit phone screens and preserve the language 
   await expect(page.getByRole("heading", { name: "ఆర్థిక సంగ్రహం" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/dashboard-published-telugu-mobile.png", fullPage: true });
-  await page.route("**/api/public/expenditure*", route => route.fulfill({ json: {
-    rows: [
-      { billing_month: "2026-12-01", category: "water_tankers", amount_paise: "900000" },
-      { billing_month: "2026-12-01", category: "security", amount_paise: "800000" },
-    ],
-  } }));
-  const expenditureRequest = page.waitForRequest("**/api/public/expenditure?period=2026-12");
-  await page.getByRole("button", { name: "ఖర్చుల వివరాలు", exact: true }).click();
-  await expenditureRequest;
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "ఖర్చుల వివరాలు", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "నీటి ట్యాంకర్లు" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "భద్రత" })).toBeVisible();
-  await expect(page.getByRole("dialog")).toContainText("₹17,000");
   await page.screenshot({ path: "test-results/expenditure-details-mobile.png" });
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -322,11 +313,9 @@ test("short desktop windows scroll through the full dashboard instead of clippin
 });
 
 test("expenditure dialog distinguishes a failed request from an empty statement", async ({ page }) => {
-  await page.route("**/api/public/expenditure*", route => route.fulfill({ status: 503, json: { error: "unavailable" } }));
   await page.goto("/");
   await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Expenditure Details", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("Unable to load live expenditure totals. Please try again.");
+  await expect(page.getByRole("button", { name: "Expenditure Details", exact: true })).toBeDisabled();
 });
 
 test("a financial outage shows a translated safe empty state", async ({ page }) => {

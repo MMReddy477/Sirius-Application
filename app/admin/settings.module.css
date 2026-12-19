@@ -1,35 +1,34 @@
 .settingsPage {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  padding: 2px 0 18px;
+  padding: 2px 0 0;
   font-family: Arial, "Noto Sans Telugu", sans-serif;
 }
 
 .tabs {
-  display: flex;
+  display: grid;
   min-width: 0;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 1px 1px 4px;
-  scrollbar-width: thin;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  padding: 1px 0 4px;
 }
 
 .tabs button {
-  display: inline-flex;
+  display: flex;
   min-width: 0;
-  min-height: 41px;
-  flex: 1 0 auto;
+  min-height: 56px;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 0 13px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 8px;
   color: #15241f;
   background: var(--admin-surface);
   border: 1px solid #dfe6e2;
   border-radius: 8px;
   box-shadow: 0 1px 3px #183d320b;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -40,12 +39,26 @@
 .tabs .activeTab { color: #fff; background: linear-gradient(110deg, #17604b, #064334); border-color: #17604b; }
 .tabs .activeTab svg { color: #fff; }
 
+.settingsSectionHeading { display: flex; min-width: 0; align-items: center; gap: 11px; padding: 3px 4px 8px; color: #c79200; }
+.settingsSectionHeading > svg { flex: 0 0 27px; }
+.settingsSectionHeading h2 { margin: 0; color: var(--admin-text); font-size: 19px; line-height: 1.2; }
+.settingsSectionHeading p { margin: 3px 0 0; color: var(--admin-muted); font-size: 10px; line-height: 1.4; }
+.settingsTabPanel { min-width: 0; }
+
 .settingsGrid {
   display: grid;
   min-width: 0;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 11px;
 }
+.settingsGridGeneral { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 11px; }
+.settingsGridGeneral > .apartmentCard { grid-column: 1 / span 6; }
+.settingsGridGeneral > .financialYearCard { grid-column: 1 / span 6; }
+.settingsGridGeneral > .flatCard { grid-column: 7 / span 6; grid-row: 1 / span 2; }
+.settingsGridFocused { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.settingsGridFocused > .maintenanceCard,.settingsGridFocused > .corpusSettingsCard { grid-column: span 1; }
+.settingsGridFocused > .usersCard { grid-column: 1 / -1; }
+.settingsGridBackup > .backupCard,.settingsGridBackup > .publicPageCard { grid-column: span 1; }
 
 .card {
   min-width: 0;
@@ -59,14 +72,9 @@
 .apartmentCard,.flatCard,.maintenanceCard { min-height: 218px; grid-column: span 4; }
 .financialYearCard,.usersCard,.notificationsCard,.whatsappCard { min-height: 199px; grid-column: span 3; }
 .backupCard,.publicPageCard { min-height: 124px; grid-column: span 6; }
-.settingsGridFocused > .flatCard,
-.settingsGridFocused > .maintenanceCard,
-.settingsGridFocused > .notificationsCard,
-.settingsGridFocused > .whatsappCard { grid-column: span 6; }
-.settingsGridFocused > .corpusSettingsCard { grid-column: 1/-1; }
-.settingsGridFocused > .usersCard,
-.settingsGridFocused > .publicPageCard { grid-column: 1/-1; }
-.settingsGridBackup > .backupCard { grid-column: span 6; }
+.settingsGridFocused > .maintenanceCard,.settingsGridFocused > .corpusSettingsCard { grid-column: auto; }
+.settingsGridFocused > .usersCard { grid-column: 1/-1; }
+.settingsGridBackup > .backupCard,.settingsGridBackup > .publicPageCard { grid-column: auto; }
 
 .cardHeader,.cardHeaderRow {
   display: flex;
@@ -271,6 +279,9 @@
   cursor: pointer;
 }
 .iconAction:hover { background: #eff8f3; border-color: #c6dfd4; }
+.iconAction:disabled { opacity: .55; cursor: wait; }
+.spinning { animation: settingsSpin 1s linear infinite; }
+@keyframes settingsSpin { to { transform: rotate(360deg); } }
 .backupTiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .backupTile { display: flex; min-width: 0; min-height: 60px; align-items: flex-start; gap: 7px; padding: 8px; color: #17604b; background: #f6f9f7; border: 1px solid #e6eee9; border-radius: 8px; }
 .backupTile > svg { flex: 0 0 20px; margin-top: 2px; }
@@ -300,6 +311,25 @@
 .errorNotice button { flex: 0 0 auto; padding: 5px 9px; color: #7d2420; background: #fff; border: 1px solid #e6c6c3; border-radius: 5px; font-size: 9px; font-weight: 700; cursor: pointer; }
 .footerSave { display: flex; justify-content: flex-end; padding-top: 2px; }
 .footerSave .saveButton { min-width: 174px; min-height: 37px; font-size: 11px; }
+.settingsFooter {
+  position: sticky;
+  z-index: 18;
+  bottom: 0;
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -14px;
+  padding: 7px 14px;
+  background: color-mix(in srgb, var(--admin-bg) 94%, transparent);
+  border-top: 1px solid var(--admin-line);
+  backdrop-filter: blur(8px);
+}
+.settingsSavedStatus { display: flex; min-width: 0; align-items: center; gap: 7px; color: var(--admin-muted); font-size: 10px; }
+.settingsSavedStatus svg { flex: 0 0 18px; color: #18833b; }
+.settingsFooter .footerSave { padding-top: 0; }
+.settingsFooter .saveButton { min-height: 37px; }
 
 @media (max-width: 1120px) and (min-width: 761px) {
   .apartmentCard,.flatCard,.maintenanceCard,.financialYearCard,.usersCard,
@@ -308,16 +338,22 @@
   .maintenanceCard { grid-column: 1/-1; }
   .financialYearCard,.usersCard,.notificationsCard,.whatsappCard { grid-column: span 6; }
   .backupCard,.publicPageCard { grid-column: 1/-1; }
-  .settingsGridFocused > .flatCard,.settingsGridFocused > .maintenanceCard,
-  .settingsGridFocused > .notificationsCard,.settingsGridFocused > .whatsappCard { grid-column: span 6; }
-  .settingsGridFocused > .backupCard { grid-column: span 6; }
+  .settingsGridGeneral { grid-template-columns: repeat(12, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
-  .settingsPage { gap: 9px; }
-  .tabs { gap: 6px; }
-  .tabs button { min-height: 39px; padding: 0 10px; font-size: 10px; }
-  .settingsGrid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .settingsPage { gap: 8px; padding-bottom: 5px; }
+  .tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .tabs button { min-height: 49px; gap: 3px; padding: 4px 2px; font-size: 8px; }
+  .tabs button svg { width: 16px; height: 16px; }
+  .settingsSectionHeading { gap: 8px; padding: 2px 2px 4px; }
+  .settingsSectionHeading > svg { width: 23px; height: 23px; flex-basis: 23px; }
+  .settingsSectionHeading h2 { font-size: 16px; }
+  .settingsSectionHeading p { font-size: 9px; }
+  .settingsGrid,.settingsGridGeneral,.settingsGridFocused { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .settingsGridGeneral > .apartmentCard,.settingsGridGeneral > .financialYearCard,.settingsGridGeneral > .flatCard,
+  .settingsGridFocused > .maintenanceCard,.settingsGridFocused > .corpusSettingsCard,
+  .settingsGridBackup > .backupCard,.settingsGridBackup > .publicPageCard { grid-column: 1; grid-row: auto; }
   .apartmentCard,.flatCard,.maintenanceCard,.financialYearCard,.usersCard,
   .notificationsCard,.whatsappCard,.backupCard,.publicPageCard,
   .settingsGridFocused > .flatCard,.settingsGridFocused > .maintenanceCard,
@@ -332,9 +368,13 @@
   .backupTiles { grid-template-columns: 1fr; }
   .backupTile { min-height: 53px; }
   .corpusAreaList { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 420px; }
+  .settingsFooter { bottom: 70px; margin: 0 -10px; padding: 7px 10px; }
+  .settingsFooter .saveButton { min-width: 142px; }
 }
 
 @media (max-width: 420px) {
+  .tabs { gap: 3px; }
+  .tabs button { font-size: 7px; }
   .apartmentBody { grid-template-columns: 1fr; }
   .buildingImage { min-height: 96px; }
   .buildingImage svg { width: 45px; }

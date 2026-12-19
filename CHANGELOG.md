@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-19
+- Fixed Admin month selection: phone cards now name the previous balance month and selected maintenance/expense month, including December-to-January year changes.
+- Added an apartment-scoped, authenticated financial-summary endpoint using verified receipts, posted/approved expenses, approved income and ledger reversals. Balances carry all earlier saved cash flows forward using exact paise and Asia/Kolkata receipt dates; all database pages are read. Successfully loaded empty totals show zero; read failures show a retry action.
+- Admin totals refresh after maintenance updates, returning from modules, window focus and every 30 seconds while visible. Month changes cancel older requests so stale responses cannot overwrite the current selection. Verified 29 unit/API tests and focused browser coverage for month changes, errors/retry, stale responses and responsive navigation.
+- Renamed the Admin dashboard's Other Income card to Bank Interest Received, with a Telugu translation, retaining the existing published income amount and balance calculations.
+- Fixed overlapping mobile module headers on Expenses & Bills and Corpus Fund by separating branding/account controls from the page title, keeping the full brand legible on narrow phones and moving the theme toggle into the account menu. Added geometry checks and screenshots at 320, 362, 390 and 760px in English and Telugu.
+- Refined the mobile Admin dashboard against the supplied reference: building logo, green balance card, two-column totals, roomier quick actions, flat search/status grid, recent expenses, and fixed bottom navigation. Kept Pay Watchman and AMC Payment in the second quick-action row and verified both open their existing forms.
+- Verified six focused dashboard/mobile/payment-navigation browser checks, including the 362px layout, tablet layout, financial calculations, and Telugu navigation. Disabled motion in layout assertions to avoid measuring the entrance animation.
+- Fixed the public Monthly Statement shortcut to open a selected-period financial statement with approved balance, income, expense-category and collection totals, plus print/PDF.
+- Added the local `127.0.0.1` Next.js development origin so browser hydration and client-side controls work when using the documented address.
+- Disabled public Expenditure Details and PDF download shortcuts so sensitive/complete expenditure details remain administrator-only.
+- Added a current-snapshot fallback for Annual Accounts and made the report month label available even when history is temporarily empty.
+
 ## 2026-12-08
 - Flat cards now open a compact, scrollable maintenance editor with a permanently visible save action and Payment received / Yet to receive choices. Payment uses the protected maintenance API; live Supabase persistence remains unverified because project credentials and migrations are not configured.
 - Maintenance month/year filters and flat dialogs default to the current local month/year; earlier sample months remain selectable. Added regression coverage for current-period defaults, in-session updates, and mobile dialog controls.

@@ -10,12 +10,13 @@ import {
   ChevronRight, CreditCard, Eye, EyeOff, FileText,
   House, Menu, Megaphone, MessageSquareWarning, Minus,
   LockKeyhole, LogIn, Mail, Moon, MoreHorizontal, ReceiptText, Search, Settings, ShieldCheck,
-  Sun, Users, Wallet, Wrench, X, Truck, CloudUpload, FileSpreadsheet, Droplet, Zap,
+  Sun, UserRound, Users, Wallet, Wrench, X, Truck, CloudUpload, FileSpreadsheet, Droplet, Zap, Landmark,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { FinancialSnapshot } from "@/src/lib/finance/public-transparency";
-import { availableBalancePaise, formatInr, paise } from "@/src/lib/finance/public-transparency";
-import { selectAdminDashboardData, type PublishedHistoryRow } from "@/src/lib/finance/admin-dashboard";
+import { formatInr, paise } from "@/src/lib/finance/public-transparency";
+import type { PublishedHistoryRow } from "@/src/lib/finance/admin-dashboard";
+import { isAdminFinancialSummary, type AdminFinancialSummary } from "@/src/lib/finance/admin-summary";
 import { formatBillingMonth, previousBillingMonth } from "@/src/lib/finance/reporting-period";
 import { apartmentFlats } from "@/src/lib/apartment/flat-layout";
 import { useMaintenanceRegister } from "@/src/lib/finance/maintenance-client";
@@ -111,12 +112,12 @@ const moduleDescriptions: Partial<Record<ModuleKey, string>> = {
   documents: "Manage apartment documents and records",
 };
 
-const quickActions: { key: string; label: string; icon: LucideIcon; tone: string }[] = [
-  { key: "expense", label: "Add Expense", icon: ReceiptText, tone: "quickActionRed" },
-  { key: "water", label: "Add Water Tanker", icon: Droplet, tone: "quickActionBlue" },
+const quickActions: { key: string; label: string; icon: LucideIcon; tone: string; mobile?: boolean }[] = [
+  { key: "expense", label: "Add Expense", icon: ReceiptText, tone: "quickActionRed", mobile: true },
+  { key: "water", label: "Add Water Tanker", icon: Droplet, tone: "quickActionBlue", mobile: true },
   { key: "income", label: "Add Other Income", icon: HandCoins, tone: "quickActionMint" },
-  { key: "salary", label: "Pay Watchman", icon: Users, tone: "quickActionGold" },
-  { key: "amc", label: "AMC Payment", icon: Wrench, tone: "quickActionPurple" },
+  { key: "salary", label: "Pay Watchman", icon: Users, tone: "quickActionGold", mobile: true },
+  { key: "amc", label: "AMC Payment", icon: Wrench, tone: "quickActionPurple", mobile: true },
   { key: "missing-bill", label: "Upload Missing Bill", icon: CloudUpload, tone: "quickActionBlue" },
   { key: "reports", label: "Download Excel", icon: FileSpreadsheet, tone: "quickActionGreen" },
   { key: "publish", label: "Publish Accounts", icon: House, tone: "quickActionMint" },
@@ -177,9 +178,14 @@ export default function AdminDashboard() {
   const [quickAction, setQuickAction] = useState<string | null>(null);
   const [selectedMonthNumber, setSelectedMonthNumber] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
+  const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [darkMode, setDarkMode] = useState(false);
   const [financialResponse, setFinancialResponse] = useState<FinancialResponse | null>(null);
+  const [adminSummaryResponse, setAdminSummaryResponse] = useState<{
+    month: string; status: "ready" | "error"; summary: AdminFinancialSummary | null;
+  } | null>(null);
+  const [summaryRefresh, setSummaryRefresh] = useState(0);
   const [expenseResponse, setExpenseResponse] = useState<{ month: string; records: ExpenseApiRecord[] } | null>(null);
   const [expenseLoadError, setExpenseLoadError] = useState<{ month: string; message: string } | null>(null);
   const selectedMonth = selectedMonthNumber && selectedYear
@@ -286,6 +292,41 @@ export default function AdminDashboard() {
   }, [query]);
 
   useEffect(() => {
+    if (activeModule !== "dashboard" || !selectedMonth || !maintenance.userId) return;
+    let active = true;
+    let controller: AbortController | null = null;
+    async function refreshSummary() {
+      if (document.visibilityState !== "visible") return;
+      controller?.abort();
+      controller = new AbortController();
+      try {
+        const response = await fetch(`/api/admin/financial-summary?month=${selectedMonth}`, {
+          cache: "no-store", signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Dashboard totals could not be loaded.");
+        const body = await response.json() as { summary?: unknown };
+        if (!isAdminFinancialSummary(body.summary, selectedMonth)) throw new Error("Invalid dashboard totals.");
+        if (active) setAdminSummaryResponse({ month: selectedMonth, status: "ready", summary: body.summary });
+      } catch (error) {
+        if (!active || error instanceof Error && error.name === "AbortError") return;
+        setAdminSummaryResponse({ month: selectedMonth, status: "error", summary: null });
+      }
+    }
+    void refreshSummary();
+    const refreshTimer = window.setInterval(() => void refreshSummary(), 30000);
+    const refreshOnFocus = () => void refreshSummary();
+    window.addEventListener("focus", refreshOnFocus);
+    document.addEventListener("visibilitychange", refreshOnFocus);
+    return () => {
+      active = false;
+      controller?.abort();
+      window.clearInterval(refreshTimer);
+      window.removeEventListener("focus", refreshOnFocus);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+    };
+  }, [activeModule, selectedMonth, maintenance.userId, maintenance.records, summaryRefresh]);
+
+  useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSelectedFlat(null);
@@ -301,26 +342,17 @@ export default function AdminDashboard() {
     ? financialResponse?.query === query ? financialResponse.status : "loading"
     : "ready";
   const publishedSnapshot = query && financialResponse?.query === query ? financialResponse.snapshot : null;
-  const publishedHistory = query && financialResponse?.query === query ? financialResponse.history : [];
-  const dashboardData = selectAdminDashboardData(
-    publishedSnapshot,
-    publishedHistory,
-    fetchStatus,
-  );
-  const snapshot = dashboardData.snapshot;
-  const monthlyMetrics = snapshot ? {
-    opening: paise(snapshot.opening_available_paise),
-    received: paise(snapshot.maintenance_received_paise),
-    otherIncome: paise(snapshot.other_income_paise),
-    expenditure: paise(snapshot.total_expenditure_paise),
-    closing: availableBalancePaise(
-      snapshot.opening_available_paise,
-      snapshot.maintenance_received_paise,
-      snapshot.other_income_paise,
-      snapshot.total_expenditure_paise,
-    ),
+  const adminSummaryStatus = !selectedMonth ? "ready"
+    : adminSummaryResponse?.month === selectedMonth ? adminSummaryResponse.status : "loading";
+  const summary = adminSummaryResponse?.month === selectedMonth && adminSummaryResponse.status === "ready"
+    ? adminSummaryResponse.summary : null;
+  const dashboardFigures = summary ? {
+    opening: paise(summary.openingPaise),
+    received: paise(summary.maintenanceReceivedPaise),
+    otherIncome: paise(summary.otherIncomePaise),
+    expenditure: paise(summary.expensesPaise),
+    closing: paise(summary.closingPaise),
   } : null;
-  const dashboardFigures = monthlyMetrics;
 
   const visibleFlats = flats.filter(flat => flat.number.includes(search.trim()));
   const currentMaintenanceBillingMonth = activeModule === "dashboard"
@@ -341,10 +373,11 @@ export default function AdminDashboard() {
     if (Number(value) === currentYear && Number(selectedMonthNumber) > currentMonth) {
       setSelectedMonthNumber("");
     }
+    if (value && selectedMonthNumber) setPeriodPickerOpen(false);
   }
   const maintenanceMonthLabel = selectedMonth ? formatBillingMonth(selectedMonth, locale) : "";
   const dashboardMoney = (value: bigint | null | undefined) =>
-    fetchStatus === "loading" ? "…" : optionalMoney(value).replace(/\.00$/, "");
+    adminSummaryStatus === "loading" ? "…" : optionalMoney(value).replace(/\.00$/, "");
   function flatPaymentStatus(flatNumber: string): "paid" | "partial" | "pending" | "unbilled" {
     if (activeModule === "dashboard" && !selectedMonth) return "unbilled";
     const record = maintenanceRecords.find(item =>
@@ -401,11 +434,7 @@ export default function AdminDashboard() {
     ? "Expenses & Bills"
     : [...primaryNavigation, ...additionalNavigation].find(item => item.key === activeModule)?.label ?? "Dashboard";
   const authenticationError = maintenance.error;
-  const requiresAdminAuthentication = authenticationError !== null && (
-    authenticationError.status === 401
-    || authenticationError.status === 403
-    || ["supabase_not_configured", "authentication_unavailable", "admin_authorization_unavailable"].includes(authenticationError.code)
-  );
+  const requiresAdminAuthentication = authenticationError !== null || !maintenance.userId;
 
   function activateModule(module: ModuleKey, initialAction: string | null = null) {
     setActiveModule(module);
@@ -494,12 +523,15 @@ export default function AdminDashboard() {
     return <main className={styles.authGate} lang={language}><p role="status">{t("Checking admin access…")}</p></main>;
   }
 
-  if (requiresAdminAuthentication && authenticationError) {
-    const supabaseUnavailable = authenticationError.code === "supabase_not_configured";
-    const authNotice = signInError
-      || (authenticationError.status === 403
-        ? t("This account does not have Admin access.")
-        : supabaseUnavailable ? authenticationError.message : "");
+  if (requiresAdminAuthentication) {
+    const supabaseUnavailable = authenticationError?.code === "supabase_not_configured";
+    const authNotice = signInError || (
+      !authenticationError
+        ? t("Admin access could not be verified.")
+        : authenticationError.status === 403
+          ? t("This account does not have Admin access.")
+          : authenticationError.status === 401 ? "" : authenticationError.message
+    );
     return (
       <main className={styles.authGate} lang={language}>
         <section className={styles.authPromo}>
@@ -544,6 +576,7 @@ export default function AdminDashboard() {
               <ArrowLeft size={16} aria-hidden="true" />
               {t("Back to public page")}
             </Link>
+            <p className={styles.authEyebrow}>{t("Authentication")}</p>
             <header className={styles.authHeading}>
               <span><ShieldCheck size={34} aria-hidden="true" /></span>
               <div><h1>{t("Admin Login")}</h1><p>{t("Sign in to manage society operations")}</p></div>
@@ -606,7 +639,12 @@ export default function AdminDashboard() {
         <header className={`${styles.topbar} ${activeModule === "dashboard" ? styles.dashboardTopbar : activeModule === "maintenance" ? styles.maintenanceTopbar : activeModule === "expenditure" ? styles.expenseTopbar : ""}`}>
           <button className={styles.menuButton} onClick={() => setMobileMenuOpen(true)} aria-label={t("Open navigation")}><Menu size={21} /></button>
           <Link className={styles.mobileBrand} href="/" aria-label={t("My Abode The Sirius home")}>
-            <Building2 size={38} aria-hidden="true" />
+            <svg viewBox="0 0 80 66" fill="none" aria-hidden="true">
+              <g stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round">
+                <path d="M2 62h76M13 61V31l13-7v37M26 61V17L41 6l13 9v46M41 7v54M54 28l13 8v25" />
+                <path d="M18 35v5m0 6v5m14-30v5m0 5v5m0 5v5m0 5v5m15-37v6m0 5v5m0 5v5m0 5v5m13-16v5m0 6v5" />
+              </g>
+            </svg>
             <span><b>MY ABODE</b><strong>THE SIRIUS</strong><small>{t("Residence Management")}</small></span>
           </Link>
           {activeModule === "dashboard" ? (
@@ -620,22 +658,40 @@ export default function AdminDashboard() {
             </h1>
           )}
           {activeModule === "dashboard" && (
-            <div className={styles.periodTools}>
-              <select
-                aria-label={t("Reporting month")}
-                value={selectedMonthNumber}
-                onChange={event => setSelectedMonthNumber(event.target.value)}
+            <div className={`${styles.periodTools} ${styles.reportingPeriodTools}`}>
+              <button
+                type="button"
+                className={styles.mobilePeriodButton}
+                aria-label={t("Reporting period")}
+                aria-expanded={periodPickerOpen}
+                aria-controls="reporting-period-selects"
+                onClick={() => setPeriodPickerOpen(open => !open)}
               >
-                <option value="">{t("Select Month")}</option>
-                {reportingMonths.map((monthName, index) => {
-                  const month = index + 1;
-                  return <option value={month} key={monthName} disabled={Number(selectedYear || currentYear) === currentYear && month > currentMonth}>{t(monthName)}</option>;
-                })}
-              </select>
-              <select aria-label={t("Reporting year")} value={selectedYear} onChange={event => updateReportingYear(event.target.value)}>
-                <option value="">{t("Select Year")}</option>
-                {reportingYears.map(reportingYear => <option value={reportingYear} key={reportingYear}>{reportingYear}</option>)}
-              </select>
+                <CalendarDays size={18} aria-hidden="true" />
+                <span>{selectedMonthLabel || t("Select month & year")}</span>
+                <ChevronDown size={18} aria-hidden="true" />
+              </button>
+              <div id="reporting-period-selects" className={`${styles.periodSelects} ${periodPickerOpen ? styles.periodSelectsOpen : ""}`}>
+                <select
+                  aria-label={t("Reporting month")}
+                  value={selectedMonthNumber}
+                  onChange={event => {
+                    const month = event.target.value;
+                    setSelectedMonthNumber(month);
+                    if (month && selectedYear) setPeriodPickerOpen(false);
+                  }}
+                >
+                  <option value="">{t("Select Month")}</option>
+                  {reportingMonths.map((monthName, index) => {
+                    const month = index + 1;
+                    return <option value={month} key={monthName} disabled={Number(selectedYear || currentYear) === currentYear && month > currentMonth}>{t(monthName)}</option>;
+                  })}
+                </select>
+                <select aria-label={t("Reporting year")} value={selectedYear} onChange={event => updateReportingYear(event.target.value)}>
+                  <option value="">{t("Select Year")}</option>
+                  {reportingYears.map(reportingYear => <option value={reportingYear} key={reportingYear}>{reportingYear}</option>)}
+                </select>
+              </div>
             </div>
           )}
           {activeModule === "maintenance" && (
@@ -665,7 +721,8 @@ export default function AdminDashboard() {
           )}
           <div className={styles.topActions}>
             <button className={styles.languageButton} onClick={() => setLanguage(language === "en" ? "te" : "en")} aria-label={t("Switch language")}>
-              {language === "en" ? "తెలుగు" : "English"}
+              <span className={styles.desktopLanguageLabel}>{language === "en" ? "తెలుగు" : "English"}</span>
+              <span className={styles.mobileLanguageLabel} aria-hidden="true"><b>EN</b><i>|</i><b>తెలుగు</b></span>
             </button>
             <button className={styles.iconButton} onClick={() => setDarkMode(value => !value)} aria-label={darkMode ? t("Switch to light mode") : t("Switch to dark mode")}>
               {darkMode ? <Sun size={18} /> : <Moon size={18} />}
@@ -674,15 +731,19 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 className={styles.profileButton}
+                aria-label={t("Admin account")}
                 aria-expanded={profileOpen}
                 aria-haspopup="menu"
                 onClick={() => {
                   setProfileOpen(open => !open);
                   setProfileError("");
                 }}
-              ><Users size={18} /><span>{t("Admin")}</span><ChevronDown size={14} /></button>
+              ><UserRound size={25} /><span>{t("Admin")}</span><ChevronDown size={14} /></button>
               {profileOpen && <section className={styles.profilePopover} role="menu" aria-label={t("Admin account")}>
                 <strong className={styles.profilePopoverTitle}>{t("Admin account")}</strong>
+                <button type="button" role="menuitem" className={styles.mobileThemeMenuItem} onClick={() => setDarkMode(value => !value)}>
+                  {t(darkMode ? "Switch to light mode" : "Switch to dark mode")}
+                </button>
                 <button type="button" role="menuitem" onClick={() => activateModule("settings")}>{t("Settings")}</button>
                 <button type="button" role="menuitem" onClick={() => void signOut()} disabled={signingOut}>
                   {signingOut ? t("Signing out…") : t("Sign out")}
@@ -705,22 +766,29 @@ export default function AdminDashboard() {
               {!query && (
                 <p className={styles.periodNotice} role="status">{t("Select a month and year to view dashboard financial data.")}</p>
               )}
+              {adminSummaryStatus === "error" && <div className={styles.summaryError} role="alert">
+                <span>{t("Dashboard totals could not be loaded. Please retry.")}</span>
+                <button type="button" onClick={() => {
+                  setAdminSummaryResponse(null);
+                  setSummaryRefresh(value => value + 1);
+                }}>{t("Retry")}</button>
+              </div>}
 
               <section className={styles.dashboardSummaryGrid} aria-label={t("Financial summary")}>
                 <article className={`${styles.summaryCard} ${styles.summaryBalance}`}>
-                  <div className={styles.summaryCardHeading}><span><Wallet size={25} /></span><div><b>{previousBalanceMonth ? t("{month} Balance", { month: previousBalanceMonth }) : t("Previous Month Balance")}</b></div></div>
+                  <div className={styles.summaryCardHeading}><span><CalendarDays size={25} /></span><div><b>{previousBalanceMonth ? t("{month} Balance", { month: previousBalanceMonth }) : t("Previous Month Balance")}</b></div></div>
                   <strong>{dashboardMoney(dashboardFigures?.opening)}</strong>
                 </article>
                 <article className={`${styles.summaryCard} ${styles.summaryMaintenance}`}>
-                  <div className={styles.summaryCardHeading}><span><ArrowDownLeft size={25} /></span><div><b>{selectedMonthName ? t("{month} Maintenance Received", { month: selectedMonthName }) : t("Current Month Maintenance Received")}</b></div></div>
+                  <div className={styles.summaryCardHeading}><span><Coins size={25} /></span><div><b>{selectedMonthName ? t("{month} Maintenance Received", { month: selectedMonthName }) : t("Maintenance Received")}</b></div></div>
                   <strong>{dashboardMoney(dashboardFigures?.received)}</strong>
                 </article>
                 <article className={`${styles.summaryCard} ${styles.summaryOtherIncome}`}>
-                  <div className={styles.summaryCardHeading}><span><HandCoins size={25} /></span><div><b>{t("Other Income")}</b></div></div>
+                  <div className={styles.summaryCardHeading}><span><Landmark size={25} /></span><div><b>{t("Bank Interest Received")}</b></div></div>
                   <strong>{dashboardMoney(dashboardFigures?.otherIncome)}</strong>
                 </article>
                 <article className={`${styles.summaryCard} ${styles.summaryExpenses}`}>
-                  <div className={styles.summaryCardHeading}><span><ChartNoAxesCombined size={25} /></span><div><b>{selectedMonthName ? t("{month} Expenses", { month: selectedMonthName }) : t("Current Month Expenses")}</b></div></div>
+                  <div className={styles.summaryCardHeading}><span><ReceiptText size={25} /></span><div><b>{selectedMonthName ? t("{month} Expenses", { month: selectedMonthName }) : t("Total Expenses")}</b></div></div>
                   <strong>{dashboardMoney(dashboardFigures?.expenditure)}</strong>
                 </article>
                 <article className={`${styles.summaryCard} ${styles.summaryOverall}`}>
@@ -734,21 +802,18 @@ export default function AdminDashboard() {
                   <div className={styles.dashboardPanelHeading}>
                     <div className={styles.dashboardPanelTitle}><Building2 size={21} /><div>
                       <h2>{t("Flat-wise Maintenance Status")}{maintenanceMonthLabel && <span className={styles.inlineHeadingPeriod}> – {maintenanceMonthLabel}</span>}</h2>
-                      {dashboardMaintenanceRate !== null && dashboardMaintenanceRate !== undefined && (
-                        <p>{t("Monthly Maintenance")}: <strong>{formatInr(dashboardMaintenanceRate)}</strong> {t("per flat")}</p>
-                      )}
-                      {(!dashboardMaintenanceRate || dashboardMaintenanceRate === 0n) && <p>{t("Monthly Maintenance")}: <strong>—</strong> {t("per flat")}</p>}
                     </div></div>
                     <label className={styles.flatSearch}>
                       <Search size={14} aria-hidden="true" />
-                      <input value={search} onChange={event => setSearch(event.target.value)} placeholder={t("Search flats")} aria-label={t("Search flats")} />
+                      <input value={search} onChange={event => setSearch(event.target.value)} placeholder={t("Search by flat number (e.g., 302)")} aria-label={t("Search flats")} />
                     </label>
                   </div>
+                  <p className={styles.monthlyMaintenanceRate}>{t("Monthly Maintenance")}: <strong>{dashboardMaintenanceRate ? formatInr(dashboardMaintenanceRate) : "—"}</strong> {t("per flat")}</p>
                   <div className={styles.flatLegend} aria-label={t("Maintenance payment status counts")}>
-                    <span><i className={styles.legendGreen} />{t("Paid")} ({flatPaymentCounts.paid})</span>
-                    <span><i className={styles.legendOrange} />{t("Partial")} ({flatPaymentCounts.partial})</span>
-                    <span><i className={styles.legendRed} />{t("Pending")} ({flatPaymentCounts.pending})</span>
-                    {flatPaymentCounts.unbilled > 0 && <span><i className={styles.legendGrey} />{t("Not Billed")} ({flatPaymentCounts.unbilled})</span>}
+                    <span className={styles.flatCountPaid}><i className={styles.legendGreen} />{t("Paid")}<strong>{flatPaymentCounts.paid}</strong></span>
+                    <span className={styles.flatCountPartial}><i className={styles.legendOrange} />{t("Partial")}<strong>{flatPaymentCounts.partial}</strong></span>
+                    <span className={styles.flatCountPending}><i className={styles.legendRed} />{t("Pending")}<strong>{flatPaymentCounts.pending}</strong></span>
+                    {flatPaymentCounts.unbilled > 0 && <span className={styles.flatCountUnbilled}><i className={styles.legendGrey} />{t("Not Billed")}<strong>{flatPaymentCounts.unbilled}</strong></span>}
                   </div>
                   <div className={styles.floorList}>
                     {[5, 4, 3, 2, 1].map(floor => (
@@ -799,7 +864,7 @@ export default function AdminDashboard() {
                       const Icon = action.icon;
                       return <button
                         key={action.key}
-                        className={`${styles.quickAction} ${styles[action.tone as keyof typeof styles]}`}
+                        className={`${styles.quickAction} ${styles[action.tone as keyof typeof styles]} ${action.mobile ? styles.mobileQuickAction : ""}`}
                         onClick={() => {
                           const targetModule = actionModule[action.key];
                           if (targetModule) activateModule(targetModule, isAccountingModule(targetModule) ? action.key : null);
@@ -820,7 +885,7 @@ export default function AdminDashboard() {
                     <button className={styles.textButton} onClick={() => activateModule("expenditure")}>{t("View All")}<ArrowRight size={15} /></button>
                   </div>
                   {!selectedMonth
-                    ? <p className={styles.expenseEmpty}>{t("Select a month and year to view expense records.")}</p>
+                    ? <p className={styles.expenseEmpty}>{t("Select a month to view expenses.")}</p>
                     : expensesLoading
                       ? <p className={styles.expenseEmpty} role="status">{t("Loading saved expenses…")}</p>
                       : currentExpenseError

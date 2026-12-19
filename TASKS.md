@@ -1,6 +1,10 @@
 # Tasks
 
 ## Complete
+- Fix Admin month-dependent financial labels and totals with a protected apartment-scoped summary, exact-paise previous-balance carry-forward, India-time boundaries, complete pagination, refresh and stale-response protection, empty zeros and retry errors; verify calculation/API and month-switching browser regressions
+- Rename the Admin income summary to Bank Interest Received in English/Telugu and fix mobile module-header overlap; verify Expenses & Bills and Corpus Fund at four widths in both languages, plus the existing dashboard, account and payment shortcut checks
+- Refine the supplied mobile Admin dashboard design and retain Pay Watchman and AMC Payment beneath the expense/tanker quick actions; verify both forms, phone widths, tablet layout, and Telugu navigation with six focused browser checks
+- Repair public Quick Reports: use the selected period for Monthly Statement and sharing, render a sanitized approved monthly statement with print/PDF, keep detailed expenditure/PDF shortcuts disabled, and allow the documented 127.0.0.1 development origin
 - Initialize Next.js and TypeScript
 - Build responsive public homepage
 - Build resident dashboard preview

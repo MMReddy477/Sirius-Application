@@ -1,4 +1,4 @@
-import ExpenditureClient from "./ExpenditureClient";
+import MonthlyStatementClient from "./MonthlyStatementClient";
 
 export const instant = false;
 
@@ -8,5 +8,5 @@ export default async function PublicExpenditurePage({
   params: Promise<{ period: string }>;
 }) {
   const { period } = await params;
-  return <ExpenditureClient period={period} />;
+  return <MonthlyStatementClient period={period} />;
 }

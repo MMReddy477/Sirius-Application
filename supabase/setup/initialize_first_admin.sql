@@ -44,6 +44,10 @@ begin
     raise exception 'More than one MY ABODE THE SIRIUS apartment exists; resolve duplicates before provisioning.';
   end if;
 
+  update public.apartments
+    set location = 'Suryodhaya colony,Bandlaguda Jagir Hyderabad'
+    where id = v_apartment_id;
+
   insert into public.apartment_memberships (apartment_id, user_id, role, is_active)
     values (v_apartment_id, v_auth_user_id, 'admin', true)
     on conflict (apartment_id, user_id)

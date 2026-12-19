@@ -10,7 +10,7 @@ import { useLanguage } from "@/src/lib/language";
 import { getFlatSeriesDetails } from "@/src/lib/apartment/flat-layout";
 import styles from "./settings.module.css";
 
-type SettingsTab = "General" | "Flats & Maintenance" | "Users & Access" | "Notifications" | "Backup & Data" | "Public Page";
+type SettingsTab = "General" | "Maintenance" | "Notifications" | "Users & Access" | "System";
 type NotificationPreferences = {
   maintenanceDue: boolean;
   amcRenewal: boolean;
@@ -54,11 +54,10 @@ type ApiError = { error?: { message?: string } };
 
 const tabs: { label: SettingsTab; icon: typeof Settings }[] = [
   { label: "General", icon: Settings },
-  { label: "Flats & Maintenance", icon: Building2 },
-  { label: "Users & Access", icon: Users },
+  { label: "Maintenance", icon: Coins },
   { label: "Notifications", icon: Bell },
-  { label: "Backup & Data", icon: Database },
-  { label: "Public Page", icon: Globe },
+  { label: "Users & Access", icon: Users },
+  { label: "System", icon: Database },
 ];
 
 const defaultPreferences: NotificationPreferences = {
@@ -67,6 +66,7 @@ const defaultPreferences: NotificationPreferences = {
   monthlyAccount: true,
   generalNotices: true,
 };
+const defaultApartmentLocation = "Suryodhaya colony,Bandlaguda Jagir Hyderabad";
 
 function financialYearStart() {
   const now = new Date();
@@ -100,7 +100,7 @@ function corpusContributionLabel(rateRupees: string, areaSqFt: string) {
 function defaultDraft(): SettingsDraft {
   return {
     name: "MY ABODE THE SIRIUS",
-    location: "Bandlaguda Jagir, Hyderabad",
+    location: defaultApartmentLocation,
     monthlyRate: "",
     effectiveFrom: new Date().toISOString().slice(0, 7),
     autoCreateMonthlyBills: true,
@@ -170,6 +170,7 @@ export default function SettingsModule() {
   const [userDirectoryMessage, setUserDirectoryMessage] = useState<string | null>(null);
   const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
   const [backupMessage, setBackupMessage] = useState("");
+  const [refreshingBackups, setRefreshingBackups] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -224,6 +225,7 @@ export default function SettingsModule() {
       const payload = await response.json() as SettingsResponse;
       const loadedDraft = {
         ...payload.settings,
+        location: payload.settings.location.trim() || defaultApartmentLocation,
         monthlyRate: rupeesFromPaise(payload.settings.monthlyRatePaise),
       };
       if (requestId !== settingsRequestId.current
@@ -294,6 +296,7 @@ export default function SettingsModule() {
   }, []);
 
   const loadBackups = useCallback(async () => {
+    setRefreshingBackups(true);
     setBackupMessage("");
     try {
       const response = await fetch("/api/admin/settings/backups", { cache: "no-store" });
@@ -302,6 +305,8 @@ export default function SettingsModule() {
     } catch (error) {
       setBackupStatus(null);
       setBackupMessage(error instanceof Error ? error.message : "Backup status could not be loaded.");
+    } finally {
+      setRefreshingBackups(false);
     }
   }, []);
 
@@ -479,6 +484,13 @@ export default function SettingsModule() {
   }, []);
   const selectedFinancialYear = Number(draft.financialYearStart.slice(0, 4));
   const saveDisabled = !connected || loading || saving;
+  const savedStatusLabel = loading
+    ? "Loading settings"
+    : !connected
+      ? "Settings unavailable"
+      : savedDraftJson !== null && JSON.stringify(draft) === savedDraftJson
+        ? "Changes saved"
+        : "Unsaved changes";
 
   function renderApartmentCard() {
     return <article className={`${styles.card} ${styles.apartmentCard}`}>
@@ -501,8 +513,13 @@ export default function SettingsModule() {
   function renderFlatCard() {
     return <article className={`${styles.card} ${styles.flatCard}`}>
       <CardHeader icon={Building2} gold>{t("Flat Configuration (20 Flats)")}</CardHeader>
+      <div className={styles.apartmentStats}>
+        <div><span>{t("Total Floors")}</span><strong>5</strong></div>
+        <div><span>{t("Flats per Floor")}</span><strong>4</strong></div>
+        <div className={styles.totalFlats}><span>{t("Total Flats")}</span><strong>20</strong></div>
+      </div>
       <div className={styles.flatGrid}>
-        <div className={styles.flatGridHeader}><b>{t("Floor")}</b><b>{t("Flats (4 per floor)")}</b></div>
+        <div className={styles.flatGridHeader}><b>{t("Floor")}</b><b>{t("Flat Numbers")}</b></div>
         {[5, 4, 3, 2, 1].map(floor => <div className={styles.flatGridRow} key={floor}>
           <b>{t("Floor")} {floor}</b>
           <div>{[1, 2, 3, 4].map(number => <span key={number}>{floor}0{number}</span>)}</div>
@@ -514,11 +531,11 @@ export default function SettingsModule() {
 
   function renderMaintenanceCard() {
     return <article className={`${styles.card} ${styles.maintenanceCard}`}>
-      <CardHeader icon={Coins} gold>{t("Maintenance Settings")}</CardHeader>
+      <CardHeader icon={Coins} gold>{t("Billing Configuration")}</CardHeader>
       <label className={styles.stackedField}><span>{t("Monthly Maintenance Amount (₹)")} *</span><input type="number" min="0" step="0.01" value={draft.monthlyRate} onChange={event => updateDraft({ monthlyRate: event.target.value })} disabled={!connected} /></label>
       <label className={styles.stackedField}><span>{t("Effective From")}</span><input type="month" value={draft.effectiveFrom} onChange={event => updateDraft({ effectiveFrom: event.target.value })} disabled={!connected} /></label>
-      <div className={styles.settingRow}><span>{t("Auto-create monthly bills")}<small>{t("When an authorized admin opens a month")}</small></span><Toggle label={t("Auto-create monthly bills")} checked={draft.autoCreateMonthlyBills} onChange={autoCreateMonthlyBills => updateDraft({ autoCreateMonthlyBills })} disabled={!connected} /></div>
-      <div className={styles.cardSave}><SaveButton onClick={() => void saveSettings()} disabled={saveDisabled} /></div>
+      <div className={styles.settingRow}><span>{t("Bill generation")}<small>{t("Create monthly bills automatically when an authorized admin opens that month.")}</small></span><Toggle label={t("Auto-create monthly bills")} checked={draft.autoCreateMonthlyBills} onChange={autoCreateMonthlyBills => updateDraft({ autoCreateMonthlyBills })} disabled={!connected} /></div>
+      <p className={styles.helperText}>{t("Carry-forward dues, partial payments and advance payments are applied by the maintenance ledger.")}</p>
     </article>;
   }
 
@@ -598,7 +615,6 @@ export default function SettingsModule() {
         disabled={!connected}
       >{years.map(year => <option value={year} key={year}>Apr {year} – Mar {year + 1}</option>)}</select><ChevronDown size={16} /></span></label>
       <div className={styles.tip}><Info size={16} />{t("Used for annual reports and summaries.")}</div>
-      <div className={styles.cardSave}><SaveButton onClick={() => void saveSettings()} disabled={saveDisabled} /></div>
     </article>;
   }
 
@@ -656,7 +672,7 @@ export default function SettingsModule() {
       ["generalNotices", "General notices & updates", Bell],
     ];
     return <article className={`${styles.card} ${styles.notificationsCard}`}>
-      <CardHeader icon={Bell} gold>{t("Notification Preferences")}</CardHeader>
+      <CardHeader icon={Bell} gold>{t("Maintenance Notifications")}</CardHeader>
       <div className={styles.preferenceList}>{entries.map(([key, label, Icon]) => <div className={styles.preferenceRow} key={key}>
         <Icon size={16} /><span>{t(label)}</span><Toggle
           label={t(label)}
@@ -690,7 +706,7 @@ export default function SettingsModule() {
     return <article className={`${styles.card} ${styles.backupCard}`}>
       <div className={styles.cardHeaderRow}>
         <CardHeader icon={Database} gold>{t("Database & Backup Status")}</CardHeader>
-        <button type="button" className={styles.iconAction} aria-label={t("Refresh backup status")} onClick={() => void loadBackups()}><RefreshCw size={15} /></button>
+        <button type="button" className={styles.iconAction} aria-label={t("Refresh backup status")} onClick={() => void loadBackups()} disabled={refreshingBackups}><RefreshCw size={15} className={refreshingBackups ? styles.spinning : ""} /></button>
       </div>
       <div className={styles.backupTiles}>
         <div className={`${styles.backupTile} ${connected ? styles.backupGood : styles.backupWarning}`}>
@@ -713,48 +729,81 @@ export default function SettingsModule() {
   function renderPublicPageCard() {
     return <article className={`${styles.card} ${styles.publicPageCard}`}>
       <CardHeader icon={Globe} gold>{t("Public Page")}</CardHeader>
-      <p className={styles.helperText}>{t("Authorized Admins publish public financial updates immediately when they save.")}</p>
+      <p className={styles.helperText}>{t("Publish financial summaries and approved notices for residents. Public information remains limited to approved, non-sensitive data.")}</p>
+      <a className={styles.outlineButton} href="/" target="_blank" rel="noreferrer"><Globe size={15} />{t("View Public Page")}</a>
     </article>;
   }
 
-  const tabContent = () => {
-    const focused = `${styles.settingsGrid} ${styles.settingsGridFocused}`;
-    if (activeTab === "Flats & Maintenance") return <div className={focused}>{renderFlatCard()}{renderMaintenanceCard()}{renderCorpusSettingsCard()}</div>;
-    if (activeTab === "Users & Access") return <div className={focused}>{renderUsersCard()}</div>;
-    if (activeTab === "Notifications") return <div className={focused}>{renderNotificationsCard()}{renderWhatsAppCard()}</div>;
-    if (activeTab === "Backup & Data") return <div className={`${focused} ${styles.settingsGridBackup}`}>{renderBackupCard()}{renderMaintenanceCard()}</div>;
-    if (activeTab === "Public Page") return <div className={focused}>{renderPublicPageCard()}</div>;
-    return <div className={styles.settingsGrid}>
-      {renderApartmentCard()}
-      {renderFlatCard()}
-      {renderMaintenanceCard()}
-      {renderFinancialYearCard()}
-      {renderUsersCard()}
-      {renderNotificationsCard()}
-      {renderWhatsAppCard()}
-      {renderBackupCard()}
-      {renderPublicPageCard()}
-    </div>;
+  const tabHeading: Record<SettingsTab, string> = {
+    General: "General Settings",
+    Maintenance: "Maintenance Settings",
+    Notifications: "Notification Settings",
+    "Users & Access": "Users & Access",
+    System: "System Settings",
   };
+  const tabDescription: Record<SettingsTab, string> = {
+    General: "Apartment details, flat configuration and financial year.",
+    Maintenance: "Configure monthly maintenance, billing and payment options.",
+    Notifications: "Configure email notifications and WhatsApp reminders.",
+    "Users & Access": "Manage admin users, roles and permissions.",
+    System: "Database, backup status and public page.",
+  };
+  const tabContent = activeTab === "General"
+    ? <div className={`${styles.settingsGrid} ${styles.settingsGridGeneral}`}>{renderApartmentCard()}{renderFlatCard()}{renderFinancialYearCard()}</div>
+    : activeTab === "Maintenance"
+      ? <div className={`${styles.settingsGrid} ${styles.settingsGridFocused}`}>{renderMaintenanceCard()}{renderCorpusSettingsCard()}</div>
+      : activeTab === "Notifications"
+        ? <div className={`${styles.settingsGrid} ${styles.settingsGridFocused}`}>{renderNotificationsCard()}{renderWhatsAppCard()}</div>
+        : activeTab === "Users & Access"
+          ? <div className={`${styles.settingsGrid} ${styles.settingsGridFocused}`}>{renderUsersCard()}</div>
+          : <div className={`${styles.settingsGrid} ${styles.settingsGridFocused} ${styles.settingsGridBackup}`}>{renderBackupCard()}{renderPublicPageCard()}</div>;
 
   return <section className={styles.settingsPage} aria-label={t("Settings")}>
     <div className={styles.tabs} role="tablist" aria-label={t("Settings sections")}>
       {tabs.map(({ label, icon: Icon }) => <button
         type="button"
         role="tab"
+        id={`settings-tab-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`}
+        aria-controls="settings-tab-panel"
         aria-selected={activeTab === label}
+        tabIndex={activeTab === label ? 0 : -1}
         className={activeTab === label ? styles.activeTab : ""}
         key={label}
         onClick={() => setActiveTab(label)}
+        onKeyDown={event => {
+          const currentIndex = tabs.findIndex(tab => tab.label === label);
+          const nextIndex = event.key === "ArrowRight" ? (currentIndex + 1) % tabs.length
+            : event.key === "ArrowLeft" ? (currentIndex + tabs.length - 1) % tabs.length
+              : event.key === "Home" ? 0
+                : event.key === "End" ? tabs.length - 1
+                  : -1;
+          if (nextIndex < 0) return;
+          event.preventDefault();
+          const nextTab = tabs[nextIndex];
+          setActiveTab(nextTab.label);
+          event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus();
+        }}
       ><Icon size={17} /><span>{t(label)}</span></button>)}
+    </div>
+    <div className={styles.settingsSectionHeading}>
+      <Settings size={27} aria-hidden="true" />
+      <div><h2>{t(tabHeading[activeTab])}</h2><p>{t(tabDescription[activeTab])}</p></div>
     </div>
     {loadError && <div className={styles.errorNotice} role="alert">
       <span>{loadError} {t("Displayed values are reference defaults and have not been saved.")}</span>
       <button type="button" onClick={() => { void loadSettings(); void loadBackups(); }}>{t("Retry")}</button>
     </div>}
     {notice && <p className={notice.includes("could not") || notice.includes("not saved") ? styles.errorNotice : styles.successNotice} role="status">{notice}</p>}
-    {tabContent()}
-    <div className={styles.footerSave}><SaveButton onClick={() => void saveSettings()} disabled={saveDisabled}>{saving ? t("Saving…") : t("Save All Changes")}</SaveButton></div>
+    <div id="settings-tab-panel" role="tabpanel" aria-labelledby={`settings-tab-${activeTab.toLowerCase().replace(/[^a-z]+/g, "-")}`} className={styles.settingsTabPanel}>
+      {tabContent}
+    </div>
+    <div className={styles.settingsFooter}>
+      <div className={styles.settingsSavedStatus} role="status">
+        <CheckCircle2 size={18} />
+        <span>{t(savedStatusLabel)}</span>
+      </div>
+      <div className={styles.footerSave}><SaveButton onClick={() => void saveSettings()} disabled={saveDisabled}>{saving ? t("Saving…") : t("Save Changes")}</SaveButton></div>
+    </div>
   </section>;
 }
 
