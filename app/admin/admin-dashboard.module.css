@@ -394,6 +394,10 @@
 @media (max-width: 1100px) {
   .sidebar { flex-basis: 218px; width: 218px; }
   .collapsed { flex-basis: 76px; width: 76px; }
+  .brandLink { gap: 7px; }
+  .brandLink b,.brandLink small { font-size: 11px; }
+  .brandMark { flex-basis: 36px; width: 36px; }
+  .brandMark svg { width: 34px; height: 34px; }
   .content { padding: 14px; }
   .topbar { padding: 0 12px; }
   .dashboardTopbar { gap: 8px; }
@@ -417,6 +421,10 @@
 }
 
 @media (max-width: 900px) and (min-width: 761px) {
+  .topbar { display: grid; height: auto; min-height: 74px; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title actions" "period period"; grid-template-rows: auto auto; gap: 7px 10px; padding: 8px 12px; }
+  .topbar .topbarTitle { grid-area: title; min-width: 0; margin: 0; }
+  .topbar .topActions { grid-area: actions; margin-left: 0; }
+  .topbar .periodTools { grid-area: period; justify-self: end; }
   .dashboardSummaryGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dashboardBodyGrid { grid-template-columns: minmax(0, 1.1fr) minmax(270px, .9fr); }
 }

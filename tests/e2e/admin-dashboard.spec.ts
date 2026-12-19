@@ -547,10 +547,25 @@ test("Dark mode keeps mobile quick action labels readable", async ({ page }) => 
   for (const width of [768, 1366, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.getByRole("region", { name: "Financial summary" }).getByRole("article")).toHaveCount(5);
+    const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(hasHorizontalOverflow, `${width}px viewport should not overflow horizontally`).toBe(false);
     if (width > 760) {
       await expect(page.getByLabel("Reporting month", { exact: true })).toBeVisible();
     } else {
       await expect(page.getByRole("button", { name: "Reporting period" })).toBeVisible();
+    }
+    if (width === 768) {
+      const title = await page.getByRole("heading", { name: "Dashboard Select Month" }).boundingBox();
+      const account = await page.getByRole("button", { name: "Admin account" }).boundingBox();
+      const month = await page.getByLabel("Reporting month", { exact: true }).boundingBox();
+      const brand = await page.getByRole("complementary").getByRole("link", { name: "My Abode The Sirius home" })
+        .evaluate(element => element.scrollWidth > element.clientWidth);
+      expect(title).not.toBeNull();
+      expect(account).not.toBeNull();
+      expect(month).not.toBeNull();
+      expect(brand, "tablet sidebar brand should fit without clipping").toBe(false);
+      expect(title!.x + title!.width).toBeLessThanOrEqual(account!.x);
+      expect(month!.y).toBeGreaterThan(title!.y);
     }
   }
 });
