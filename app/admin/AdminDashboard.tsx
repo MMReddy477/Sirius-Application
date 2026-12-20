@@ -29,6 +29,8 @@ import SettingsModule from "./SettingsModule";
 import AdminLogin, { type LoginResult, type LoginStyle } from "./AdminLogin";
 import { signInErrorMessage } from "@/src/lib/forms/auth-errors";
 import { financeUpdatedEvent } from "@/src/lib/finance/updates";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import AccountingModules, {
   FlatMaintenanceDialog,
   type AccountingModuleKey,
@@ -158,6 +160,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
   const [activeModule, setActiveModule] = useState<ModuleKey>("dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuReturnFocusRef = useRef<HTMLElement | null>(null);
   const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
   const [showPaymentHistory, setShowPaymentHistory] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -334,11 +337,46 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
   }, [activeModule, selectedMonth, maintenance.userId, maintenance.records, summaryRefresh]);
 
   useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const navigation = document.getElementById("admin-navigation-drawer");
+    const focusableControls = () => Array.from(
+      navigation?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)') ?? [],
+    ).filter(control => control.getClientRects().length > 0);
+    navigation?.querySelector<HTMLElement>("[data-drawer-close]")?.focus();
+
+    const handleMenuKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const controls = focusableControls();
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    document.addEventListener("keydown", handleMenuKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleMenuKeyDown);
+      if (mobileMenuReturnFocusRef.current?.isConnected) {
+        mobileMenuReturnFocusRef.current.focus({ preventScroll: true });
+      }
+      mobileMenuReturnFocusRef.current = null;
+    };
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSelectedFlat(null);
         setQuickAction(null);
-        setMobileMenuOpen(false);
       }
     };
     window.addEventListener("keydown", closeOnEscape);
@@ -456,6 +494,13 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
     setProfileOpen(false);
   }
 
+  function openMobileMenu() {
+    mobileMenuReturnFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    setMobileMenuOpen(true);
+  }
+
   async function signOut() {
     if (signingOut) return;
     setProfileError("");
@@ -518,7 +563,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
     setSignInHelp(t("Contact your apartment administrator to reset your password."));
   }
 
-  function renderNavigationItem(item: NavItem) {
+  function renderNavigationItem(item: NavItem, forceLabels = false) {
     const Icon = item.icon;
     return (
       <button
@@ -526,12 +571,43 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
         className={`${styles.navItem} ${activeModule === item.key ? styles.navItemActive : ""}`}
         key={item.key}
         onClick={() => activateModule(item.key)}
-        title={sidebarCollapsed ? t(item.label) : undefined}
+        title={sidebarCollapsed && !forceLabels ? t(item.label) : undefined}
       >
         <Icon size={18} aria-hidden="true" />
-        {!sidebarCollapsed && <span>{t(item.label)}</span>}
+        {(!sidebarCollapsed || forceLabels) && <span>{t(item.label)}</span>}
         {activeModule === item.key && <i aria-hidden="true" />}
       </button>
+    );
+  }
+
+  function renderSidebarContents(isMobile = false) {
+    return (
+      <>
+        <div className={styles.brand}>
+          <Link className={styles.brandLink} href="/" aria-label={t("My Abode The Sirius home")}>
+            <span className={styles.brandMark}><Building2 size={20} /></span>
+            {(!sidebarCollapsed || isMobile) && <span><b>MY ABODE</b><small>THE SIRIUS</small><em>{t("Admin Dashboard")}</em></span>}
+          </Link>
+          {!isMobile && (
+            <button className={styles.collapseButton} onClick={() => setSidebarCollapsed(value => !value)} aria-label={t("Collapse sidebar")}>
+              {sidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
+            </button>
+          )}
+          {isMobile && (
+            <button
+              className={styles.mobileCloseButton}
+              data-drawer-close
+              type="button"
+              aria-label={t("Close menu")}
+              onClick={() => setMobileMenuOpen(false)}
+            ><X size={20} aria-hidden="true" /></button>
+          )}
+        </div>
+        <div className={styles.navScroll}>
+          <nav aria-label={t("Admin navigation")}>{primaryNavigation.map(item => renderNavigationItem(item, isMobile))}</nav>
+        </div>
+        {(!sidebarCollapsed || isMobile) && <div className={styles.sidebarStats}><Building2 size={26} /><div><b>{t("20 Flats")}</b><span>{t("5 Floors")} · {t("4 Flats per Floor")}</span></div></div>}
+      </>
     );
   }
 
@@ -567,27 +643,44 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
   }
 
   return (
-    <div className={`${styles.app} ${darkMode ? styles.dark : ""}`} lang={language}>
-      <aside className={`${styles.sidebar} ${sidebarCollapsed ? styles.collapsed : ""}`}>
-        <div className={styles.brand}>
-          <Link className={styles.brandLink} href="/" aria-label={t("My Abode The Sirius home")}>
-            <span className={styles.brandMark}><Building2 size={20} /></span>
-            {!sidebarCollapsed && <span><b>MY ABODE</b><small>THE SIRIUS</small><em>{t("Admin Dashboard")}</em></span>}
-          </Link>
-          <button className={styles.collapseButton} onClick={() => setSidebarCollapsed(value => !value)} aria-label={t("Collapse sidebar")}>
-            {sidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
-          </button>
-        </div>
-        <div className={styles.navScroll}>
-          <nav aria-label={t("Admin navigation")}>{primaryNavigation.map(renderNavigationItem)}</nav>
-        </div>
-        {!sidebarCollapsed && <div className={styles.sidebarStats}><Building2 size={26} /><div><b>{t("20 Flats")}</b><span>{t("5 Floors")} · {t("4 Flats per Floor")}</span></div></div>}
-      </aside>
-
-      {mobileMenuOpen && <button className={styles.mobileScrim} aria-label={t("Close menu")} onClick={() => setMobileMenuOpen(false)} />}
-      <div className={styles.main}>
+    <SidebarProvider
+      open={!sidebarCollapsed}
+      onOpenChange={open => setSidebarCollapsed(!open)}
+      className={`${styles.app} ${darkMode ? `${styles.dark} dark` : ""}`}
+      lang={language}
+    >
+      <Sidebar
+        collapsible="none"
+        className={`${styles.sidebar} ${sidebarCollapsed ? styles.collapsed : ""}`}
+        role="complementary"
+        aria-label={t("Admin navigation")}
+      >
+        {renderSidebarContents()}
+      </Sidebar>
+      {mobileMenuOpen && (
+        <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+          <SheetContent
+            id="admin-navigation-drawer"
+            side="left"
+            className={styles.mobileDrawerContent}
+            showCloseButton={false}
+          >
+            <SheetTitle className="sr-only">{t("Admin navigation")}</SheetTitle>
+            <aside className={styles.mobileDrawerSidebar} aria-label={t("Admin navigation")}>
+              {renderSidebarContents(true)}
+            </aside>
+          </SheetContent>
+        </Sheet>
+      )}
+      <div className={styles.main} inert={mobileMenuOpen}>
         <header className={`${styles.topbar} ${activeModule === "dashboard" ? styles.dashboardTopbar : activeModule === "maintenance" ? styles.maintenanceTopbar : activeModule === "expenditure" ? styles.expenseTopbar : ""}`}>
-          <button className={styles.menuButton} onClick={() => setMobileMenuOpen(true)} aria-label={t("Open navigation")}><Menu size={21} /></button>
+          <button
+            className={styles.menuButton}
+            onClick={openMobileMenu}
+            aria-label={t("Open navigation")}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="admin-navigation-drawer"
+          ><Menu size={21} /></button>
           <Link className={styles.mobileBrand} href="/" aria-label={t("My Abode The Sirius home")}>
             <svg viewBox="0 0 80 66" fill="none" aria-hidden="true">
               <g stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round">
@@ -924,7 +1017,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
           <button className={activeModule === "expenditure" ? styles.mobileNavActive : ""} onClick={() => activateModule("expenditure")}><ReceiptText size={19} /><span>{t("Expenses")}</span></button>
           <button className={activeModule === "corpus" ? styles.mobileNavActive : ""} onClick={() => activateModule("corpus")}><Coins size={19} /><span>{t("Corpus Fund")}</span></button>
           <button className={activeModule === "reports" ? styles.mobileNavActive : ""} onClick={() => activateModule("reports")}><ChartNoAxesCombined size={19} /><span>{t("Reports")}</span></button>
-          <button onClick={() => setMobileMenuOpen(true)}><MoreHorizontal size={19} /><span>{t("More")}</span></button>
+          <button onClick={openMobileMenu} aria-expanded={mobileMenuOpen} aria-controls="admin-navigation-drawer"><MoreHorizontal size={19} /><span>{t("More")}</span></button>
         </nav>
       </div>
 
@@ -957,7 +1050,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
           </section>
         </div>
       )}
-    </div>
+    </SidebarProvider>
   );
 }
 

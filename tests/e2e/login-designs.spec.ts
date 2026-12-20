@@ -229,3 +229,52 @@ test("mobile Admin Login opens over the public page immediately and keeps Back a
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("dialog", { name: "Admin Login", exact: true })).toHaveCount(0);
 });
+
+test("combined mobile Sign In follows mouse and touch movement until the form is ready", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin?login=combined&reauth=1");
+  const submit = page.getByRole("button", { name: "Sign In", exact: true });
+  const track = page.getByTestId("signin-track");
+  await expect(submit).toBeVisible();
+  const initial = await submit.boundingBox();
+  const mobileTrack = await track.boundingBox();
+  expect(initial).not.toBeNull();
+  expect(mobileTrack).not.toBeNull();
+  expect(initial!.height).toBeGreaterThanOrEqual(44);
+  expect(initial!.width).toBeLessThan(mobileTrack!.width);
+  expect(initial!.x + initial!.width / 2).toBeCloseTo(mobileTrack!.x + mobileTrack!.width / 2, 0);
+
+  await page.mouse.move(mobileTrack!.x + 8, mobileTrack!.y + mobileTrack!.height / 2);
+  await page.waitForTimeout(300);
+  const mouseMoved = await submit.boundingBox();
+  expect(mouseMoved).not.toBeNull();
+  expect(mouseMoved!.x).toBeGreaterThan(initial!.x + 10);
+
+  await track.dispatchEvent("pointermove", {
+    pointerType: "touch",
+    clientX: mobileTrack!.x + mobileTrack!.width - 8,
+    clientY: mobileTrack!.y + mobileTrack!.height / 2,
+  });
+  await page.waitForTimeout(300);
+  const touchMoved = await submit.boundingBox();
+  expect(touchMoved).not.toBeNull();
+  expect(touchMoved!.x).toBeLessThan(initial!.x - 10);
+
+  await page.getByLabel("Email address", { exact: true }).fill("preview@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("Local-preview-only");
+  await expect(submit).toBeEnabled();
+  await expect(submit).toBeInViewport();
+  await expect(track).toHaveAttribute("data-ready", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect.poll(async () => {
+    const centeredWhenReady = await submit.boundingBox();
+    return centeredWhenReady ? Math.abs(centeredWhenReady.x - initial!.x) : Infinity;
+  }).toBeLessThan(2);
+
+  const mobileWidth = initial!.width;
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.waitForTimeout(100);
+  const desktop = await submit.boundingBox();
+  expect(desktop).not.toBeNull();
+  expect(Math.abs(desktop!.width - mobileWidth)).toBeLessThan(2);
+});

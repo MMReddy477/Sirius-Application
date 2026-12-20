@@ -774,6 +774,15 @@ test("admin mobile dashboard matches the reference and keeps reporting, actions 
   await expect(mobileNavigation.getByRole("button")).toHaveCount(5);
   await expect(mobileNavigation.getByRole("button", { name: "Expenses" })).toBeVisible();
   await mobileNavigation.getByRole("button", { name: "More" }).click();
+  const navigationDrawer = page.getByRole("dialog", { name: "Admin navigation" });
+  await expect(navigationDrawer).toBeVisible();
+  await expect(navigationDrawer.getByRole("button", { name: "Close menu" })).toBeFocused();
+  await navigationDrawer.getByRole("link", { name: "My Abode The Sirius home" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(navigationDrawer.getByRole("button", { name: "Settings", exact: true })).toBeFocused();
+  await navigationDrawer.getByRole("button", { name: "Close menu" }).click();
+  await expect(mobileNavigation.getByRole("button", { name: "More" })).toBeFocused();
+  await mobileNavigation.getByRole("button", { name: "More" }).click();
   const adminNavigation = page.getByRole("navigation", { name: "Admin navigation", exact: true });
   await expect(adminNavigation.getByRole("button")).toHaveCount(7);
   for (const item of ["Dashboard", "Maintenance", "Corpus Fund", "Expenses & Bills", "Water Tankers", "Reports", "Settings"]) {
@@ -915,7 +924,7 @@ test("admin workspace switches to Telugu", async ({ page }) => {
 test("admin sidebar contains only the seven primary sections", async ({ page }) => {
   await mockMaintenanceApi(page);
   await page.goto("/admin");
-  const brandName = page.locator('a[aria-label="My Abode The Sirius home"] > span:last-child');
+  const brandName = page.locator('[data-slot="sidebar"] a[aria-label="My Abode The Sirius home"] > span:last-child');
   await expect(brandName.locator("b")).toBeVisible();
   await expect(brandName.locator("small")).toBeVisible();
   const sections = [

@@ -245,11 +245,30 @@
   .combined .waveHero { margin-right: -23px; margin-left: -23px; height: clamp(52px, calc(100svh - 650px), 118px); padding: 18px 23px; }
   .combined .waves { height: 154px; }
   .combined .form { margin-top: 21px; }
-  .combined .submitTrack > .submit { left: 50%; width: calc(100% - 18px); }
+  .combined .submitTrack { touch-action: pan-y; }
+  .combined .submitTrack > .submit { min-height: 45px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .combined .submitTrack > .submit:hover,
+  .combined .submitTrack > .submit:active { transform: translateX(-50%); }
   .combined .keyboardHint > span { display: none; }
   .combined .keyboardHint p { margin-bottom: 0; }
   .combined .textButton { position: relative; }
   .combined .textButton::after { position: absolute; inset: -14px -3px; content: ""; }
+}
+@media (hover: none), (pointer: coarse) {
+  .combined .submitTrack > .submit,
+  .green .submitTrack > .submit,
+  .submitTrack > .submit {
+    transform: translateX(-50%);
+    transition: left .22s ease, background .2s, box-shadow .2s;
+  }
+  .combined .submitTrack > .submit:hover,
+  .green .submitTrack > .submit:hover,
+  .submitTrack > .submit:hover,
+  .combined .submitTrack > .submit:active,
+  .green .submitTrack > .submit:active,
+  .submitTrack > .submit:active {
+    transform: translateX(-50%);
+  }
 }
 @media (max-width: 350px) { .combined .center { padding-right: 12px; padding-left: 12px; } .combined .card { padding-right: 19px; padding-left: 19px; } .combined .waveHero { margin-right: -19px; margin-left: -19px; height: 102px; } .combined .waves { height: 135px; } .combined .heading h1 { font-size: 23px; } .combined .heading p { font-size: 11px; } }
 @media (max-width: 600px) and (max-height: 740px) {

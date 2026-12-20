@@ -1,5 +1,8 @@
 # Known Issues
 
+- `npm audit --omit=dev` reports 8 moderate/high vulnerabilities through ExcelJS transitive dependencies (`glob`, `unzipper`, and `uuid`). npm's forced remediation downgrades ExcelJS to 1.7.0; no forced fix was applied. Review a compatible upstream fix before using ExcelJS to process untrusted files.
+- ESLint 10.17.0 and the configured lint command pass, but nested `eslint-config-next` plugins declare peer ranges only through ESLint 9; npm reports the mismatch during dependency installation.
+- The full Playwright baseline before the current UI work had 14 failures out of 78 tests. The 8 targeted mobile/tablet/navigation/login checks pass; the remaining baseline failures need individual triage before being attributed to this work.
 - The simplified login fits the seven verified portrait phone sizes (320×568 through 430×932) in both languages with the keyboard closed. Zoom, an open keyboard or additional error/help text can require normal scrolling so fields remain accessible.
 
 - The requested Admin Bank Interest Received label displays approved other income and expense refunds from the protected summary; a dedicated bank-interest accounting field is not implemented. Carried balances include saved accounting cash flows and do not invent an initial bank balance.

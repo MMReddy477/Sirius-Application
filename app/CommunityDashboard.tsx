@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { BadgeIndianRupee, Bell, Building2, CalendarDays, ChartColumnIncreasing, ChartPie, Check, ChevronDown, Clock3, FileDown, FileText, HandCoins, Handshake, HeartHandshake, History as HistoryIcon, House, Landmark, Layers, Menu, Megaphone, PartyPopper, Phone, PiggyBank, ReceiptText, Share2, ShieldCheck, Users, UserRound, Wallet, X } from "lucide-react";
-import { availableBalancePaise, FinancialSummary, formatInr, paise } from "@/src/lib/finance/public-transparency";
+import { FinancialSummary, formatInr, paise } from "@/src/lib/finance/public-transparency";
 import { currentReportingMonth, formatBillingMonth, previousBillingMonth } from "@/src/lib/finance/reporting-period";
 import { useLanguage } from "@/src/lib/language";
+import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import styles from "./community-dashboard.module.css";
 
 type History = { billing_month: string; total_income_paise: string | number; total_expenditure_paise: string | number };
@@ -167,12 +168,7 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
   };
   const collection = snapshot ? snapshot.collection_percentage_basis_points / 100 : null;
   const availableBalance = snapshot
-    ? availableBalancePaise(
-      snapshot.opening_available_paise,
-      snapshot.maintenance_received_paise,
-      snapshot.other_income_paise,
-      snapshot.total_expenditure_paise,
-    )
+    ? snapshot.closing_available_paise
     : undefined;
   const categories = Object.entries(snapshot?.expenditure_categories ?? {});
   const categoryTotal = categories.reduce((sum, [, amount]) => sum + paise(amount), 0n);
@@ -222,17 +218,108 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
     }
     setInfo(`${t("Share Statement")}\n${statementUrl}`);
   };
+  const showExpenditureDetails = () => {
+    if (reportUrl) window.location.assign(reportUrl);
+    else setInfo(t("Select a reporting month first."));
+  };
+  const downloadPdf = async () => {
+    if (!snapshot) {
+      setInfo(t("No published financial statement is available for this period."));
+      return;
+    }
+
+    try {
+      const pdf = await PDFDocument.create();
+      const font = await pdf.embedFont(StandardFonts.Helvetica);
+      const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+      const page = pdf.addPage([595.28, 841.89]);
+      const { height } = page.getSize();
+      let y = height - 54;
+
+      const text = (value: string, options?: { bold?: boolean; size?: number; x?: number; y?: number; color?: ReturnType<typeof rgb> }) => {
+        page.drawText(value, {
+          x: options?.x ?? 48,
+          y: options?.y ?? y,
+          size: options?.size ?? 11,
+          font: options?.bold ? bold : font,
+          color: options?.color ?? rgb(0.12, 0.18, 0.16),
+        });
+        if (options?.y === undefined) y -= options?.size ? options.size + 9 : 20;
+      };
+      const formatPdfAmount = (amount: string | number | bigint | null | undefined) =>
+        money(amount).replace("₹", "Rs. ");
+
+      text("MY ABODE THE SIRIUS", { bold: true, size: 16, y });
+      y -= 26;
+      text("Monthly Financial Statement", { bold: true, size: 14, y });
+      y -= 22;
+      text(`Reporting period: ${monthLabel}`, { size: 10, y });
+      y -= 24;
+
+      const rows: Array<[string, string]> = [
+        ["Previous Month Balance", formatPdfAmount(snapshot.opening_available_paise)],
+        ["Maintenance Received", formatPdfAmount(snapshot.maintenance_received_paise)],
+        ["Bank Interest Amount", formatPdfAmount(snapshot.other_income_paise)],
+        ["Current Month Expenses", formatPdfAmount(snapshot.total_expenditure_paise)],
+        ["Monthly Surplus", formatPdfAmount(snapshot.monthly_surplus_paise)],
+        ["Closing Available Balance", formatPdfAmount(snapshot.closing_available_paise)],
+      ];
+      text("Financial Summary", { bold: true, size: 12, y });
+      y -= 14;
+      rows.forEach(([label, amount]) => {
+        text(label, { size: 10, y });
+        text(amount, { bold: true, size: 10, x: 390, y });
+        y -= 22;
+      });
+
+      y -= 10;
+      text("Expenditure by Category", { bold: true, size: 12, y });
+      y -= 14;
+      const categoriesForPdf = Object.entries(snapshot.expenditure_categories ?? {});
+      if (categoriesForPdf.length) {
+        categoriesForPdf.forEach(([category, amount]) => {
+          text(category.replaceAll("_", " "), { size: 10, y });
+          text(formatPdfAmount(amount), { bold: true, size: 10, x: 390, y });
+          y -= 22;
+        });
+      } else {
+        text("No expenditure has been recorded for this period.", { size: 10, y });
+        y -= 22;
+      }
+
+      text("Only approved summary totals are shown. Resident names and payment details are not included.", {
+        size: 8,
+        y: 48,
+        color: rgb(0.35, 0.42, 0.39),
+      });
+
+      const bytes = await pdf.save();
+      const buffer = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(buffer).set(bytes);
+      const blob = new Blob([buffer], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `Sirius-Financial-Statement-${selectedPeriod || "latest"}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setInfo(t("Unable to download the PDF. Please try again."));
+    }
+  };
   return <div className={styles.page} lang={language}>
     <header className={styles.header}>
       <a className={styles.brand} href="#home" aria-label={t("My Abode The Sirius home")}><BuildingMark/><span className={styles.brandCopy}><strong>{t("MY ABODE")}</strong><span>{t("THE SIRIUS")}</span><small>{t("Transparency")} • {t("Trust")} • {t("Togetherness")}</small></span></a>
-      <nav className={`${styles.nav} ${menuOpen ? styles.navOpen : ""}`} aria-label={t("Main navigation")}>
-        {navLinks.map(({ label, href, Icon }) => <a className={label === "Home" ? styles.active : ""} href={href} key={label}><Icon/><span>{t(label)}</span></a>)}
+      <nav id="community-main-navigation" className={`${styles.nav} ${menuOpen ? styles.navOpen : ""}`} aria-label={t("Main navigation")}>
+        {navLinks.map(({ label, href, Icon }) => <a className={label === "Home" ? styles.active : ""} href={href} key={label} onClick={() => setMenuOpen(false)}><Icon/><span>{t(label)}</span></a>)}
         {navActions.map(({ label, Icon }) => <button key={label} onClick={() => { setInfo(navInfo[label]); setMenuOpen(false); }}><Icon/><span>{t(label)}</span></button>)}
       </nav>
       <div className={styles.headerActions}>
         <div className={styles.language} role="group" aria-label={t("Language options")}><button lang="en" aria-label="English" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button><button lang="te" aria-label="తెలుగు" aria-pressed={language === "te"} onClick={() => setLanguage("te")}>తెలుగు</button></div>
         <button className={styles.login} aria-label={t("Admin Login")} onClick={onLogin}><UserRound fill="currentColor"/> <span>{t("Admin Login")}</span></button>
-        <button className={styles.menu} aria-label={t("Toggle navigation")} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X/> : <Menu/>}</button>
+        <button className={styles.menu} aria-label={t("Toggle navigation")} aria-expanded={menuOpen} aria-controls="community-main-navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X/> : <Menu/>}</button>
       </div>
       <svg className={styles.headerWave} viewBox="0 0 1672 42" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="header-wave-green"><stop stopColor="#002e27"/><stop offset=".48" stopColor="#005041"/><stop offset="1" stopColor="#1e856d"/></linearGradient></defs><path d="M0 0H1672V3H400Q340 3 286 19Q145 67 0 7Z" fill="url(#header-wave-green)"/><path d="M0 7Q145 67 286 19Q340 3 400 3H1672" fill="none" stroke="#fff" strokeWidth="11"/><path d="M0 4Q145 64 286 16Q340 0 400 0H1672" fill="none" stroke="#e9bd53" strokeWidth="5"/></svg>
     </header>
@@ -260,8 +347,8 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
         <div className={styles.financeHeading}>
           <div className={styles.financeTitle}><ChartColumnIncreasing/><h2 id="finance-heading"><span className={styles.desktopTitle}>{t("Financial Transparency")}</span><span className={styles.mobileTitle}>{t("Financial Overview")}</span></h2></div>
           <div className={styles.periodCard}>
-            <label className={`${styles.periodDropdown} ${styles.monthDropdown}`}><CalendarDays/><select id="reporting-month" aria-label={t("Reporting month")} value={selectedMonth} disabled={!currentPeriod} onChange={event => changeMonth(event.target.value)}>{availableMonths.map(month => <option key={month} value={month}>{new Date(Date.UTC(2000, Number(month) - 1, 1)).toLocaleDateString(locale, { month: "long" })}</option>)}</select><ChevronDown/></label>
-            <label className={`${styles.periodDropdown} ${styles.yearDropdown}`}><select id="reporting-year" aria-label={t("Reporting year")} value={selectedYear} disabled={!currentPeriod} onChange={event => changeYear(event.target.value)}>{availableYears.map(year => <option key={year} value={year}>{year}</option>)}</select><ChevronDown/></label>
+            <label className={`${styles.periodDropdown} ${styles.monthDropdown}`}><CalendarDays/><select id="reporting-month" aria-label={t("Reporting month")} value={selectedMonth} onChange={event => changeMonth(event.target.value)}>{availableMonths.map(month => <option key={month} value={month}>{new Date(Date.UTC(2000, Number(month) - 1, 1)).toLocaleDateString(locale, { month: "long" })}</option>)}</select><ChevronDown/></label>
+            <label className={`${styles.periodDropdown} ${styles.yearDropdown}`}><select id="reporting-year" aria-label={t("Reporting year")} value={selectedYear} onChange={event => changeYear(event.target.value)}>{availableYears.map(year => <option key={year} value={year}>{year}</option>)}</select><ChevronDown/></label>
             <div className={styles.published}><span>{t("Live totals")}</span><span aria-label={t("Saved totals update live. Flat-wise Corpus Fund areas and amounts are public; resident and payment details are not.")} title={t("Saved totals update live. Flat-wise Corpus Fund areas and amounts are public; resident and payment details are not.")} className={snapshot ? styles.status : styles.unpublished}>{loading ? t("Loading…") : snapshot ? t("Live") : t("No records")}</span></div>
           </div>
         </div>
@@ -305,13 +392,12 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
         {[
           { Icon: FileText, label: "Monthly Statement", action: showReport },
           { Icon: ChartColumnIncreasing, label: "Annual Accounts", action: () => setInfo(`${annualAccountsSummary}\n\n${festivalAccountsSummary}`) },
-          { Icon: ReceiptText, label: "Expenditure Details", action: () => setInfo(t("Expenditure Details are available only to authorized administrators.")) },
+          { Icon: ReceiptText, label: "Expenditure Details", action: showExpenditureDetails },
           { Icon: HistoryIcon, label: "Past Months", action: () => { const select = document.getElementById("reporting-month"); select?.focus(); select?.scrollIntoView({ behavior: "smooth", block: "center" }); } },
-          { Icon: FileDown, label: "Download Reports (PDF)", action: () => setInfo(t("Public PDF downloads are disabled. Authorized administrators can provide approved statements.")) },
+          { Icon: FileDown, label: "Download Reports (PDF)", action: () => { void downloadPdf(); } },
           { Icon: Share2, label: "Share Statement", action: shareStatement },
         ].map(({ Icon, label, action }) => {
-          const restricted = label === "Expenditure Details" || label === "Download Reports (PDF)";
-          return <button type="button" key={label} onClick={action} disabled={restricted} aria-disabled={restricted}><Icon/><strong>{t(label)}</strong></button>;
+          return <button type="button" key={label} onClick={action}><Icon/><strong>{t(label)}</strong></button>;
         })}
         </div>
       </section>

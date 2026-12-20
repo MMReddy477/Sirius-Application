@@ -1,6 +1,15 @@
 # Changelog
 
 ## 2026-12-20
+- Added shadcn/ui with the Radix Nova style and the requested Button, Card, Input, Table, Dialog, Sheet, Sidebar, Tabs, Select, Badge, Dropdown Menu, Tooltip, Skeleton and Switch primitives, plus Separator and the mobile breakpoint hook.
+- Connected shadcn semantic CSS tokens to the existing emerald/gold admin theme and dark-mode variables, and wrapped the application in the Tooltip provider without changing public routes or financial/authentication behavior.
+- Integrated the shadcn Sidebar shell for desktop and an accessible Sheet drawer for mobile admin navigation, preserving the existing seven permissions-aware navigation items, focus return and keyboard behavior. Enabled the desktop collapse control.
+- Matched the mobile Admin sign-in button to the desktop compact pill size and enabled mouse/touch pointer movement across its track; it recenters when credentials are ready and respects reduced-motion settings. Added focused pointer and desktop-size regression checks.
+- Updated compatible same-major packages (Next.js 16.5.3, Tailwind CSS/Turbopack 4.3.5 and corresponding Next ESLint config); added the shadcn CLI and its runtime dependencies.
+- Verified `npm run lint`, `npx tsc --noEmit`, `npm test` (33 tests), `npm run build`, and 8 focused mobile/tablet/login Playwright tests.
+- Production audit still reports 8 ExcelJS transitive vulnerabilities (6 moderate, 2 high); the suggested forced remediation downgrades ExcelJS to 1.7.0 and was not applied. The pre-existing full Playwright baseline had 14 failures out of 78; the 8 targeted responsive checks pass.
+
+## 2026-12-20
 - Rebuilt the mobile Public Page (`<= 650px`) in an obsidian-emerald floating-glass style aligned with the combined Admin login screen, keeping desktop (`> 650px`) and all live public API/security boundaries unchanged. Added sticky translucent header with pill language toggle, frosted glass navigation sheet, rounded architectural hero showcase, 2×2 community fact tiles, full-width Overall Available Balance hero card above a 2×2 metric bento grid, glowing maintenance progress bar and status pills, larger expenditure donut, 3×2 quick-reports grid, warm gold Community Updates card, floor-grouped 2×2 Corpus Fund flat cards, full-width Admin Login pill, floating glass bottom dock with active-tab state, and reduced-motion support.
 - Verified TypeScript, ESLint, 33 unit tests, 5 focused Playwright checks, zero horizontal overflow and zero header overlap at 320, 360, 390 and 430px in English and Telugu. Visual preview approved by the user.
 - Removed login contact, keyboard/readiness hints, tagline, module labels and society footer at the user's request. Adapted spacing and decorative waves to phone height so the actual fresh-login route fits one screen at seven portrait phone sizes in English and Telugu, keeping Back at the top. Verified thirteen focused browser checks, TypeScript and lint; rechecked the full phone matrix after tightening the smallest heading layout.

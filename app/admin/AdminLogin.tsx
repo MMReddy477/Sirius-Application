@@ -129,7 +129,9 @@ export default function AdminLogin(props: Props) {
             <div><h1 id="login-heading">{t(green ? "Welcome back" : "Admin Login")}</h1><p>{t("Sign in to manage society operations")}</p></div>
           </header>
           <ValidatedForm ref={formRef} className={styles.form} onSubmit={submit} onInput={() => {
-            setReady(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formRef.current?.querySelector<HTMLInputElement>('[name="email"]')?.value ?? "") && Boolean(passwordRef.current?.value));
+            const formIsReady = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formRef.current?.querySelector<HTMLInputElement>('[name="email"]')?.value ?? "") && Boolean(passwordRef.current?.value);
+            setReady(formIsReady);
+            if (formIsReady) setChase(0);
             props.onClearNotice();
           }} aria-busy={props.signingIn}>
             <div className={styles.field}>
@@ -160,7 +162,7 @@ export default function AdminLogin(props: Props) {
             {props.notice && <p id="login-notice" className={styles.error} role="alert">{props.notice}</p>}
             {props.help && <p className={styles.help} role="status">{props.help}</p>}
             <div className={`${styles.submitTrack} ${ready ? styles.ready : ""}`} data-testid="signin-track" data-ready={ready} style={{ "--chase": chase } as CSSProperties} onPointerMove={event => {
-              if (!playful || ready || props.signingIn || event.pointerType !== "mouse") return;
+              if (!playful || ready || props.signingIn) return;
               const bounds = event.currentTarget.getBoundingClientRect();
               setChase(event.clientX - bounds.left < bounds.width / 2 ? 1 : -1);
             }} onPointerLeave={() => setChase(0)}>

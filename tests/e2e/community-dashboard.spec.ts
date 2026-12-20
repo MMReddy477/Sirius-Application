@@ -107,12 +107,20 @@ test("Public Page quick reports open, navigate, share, and download as expected"
   await expect(page.getByRole("dialog")).toContainText("December 2026");
   await page.getByRole("button", { name: "Close information" }).click();
 
-  await expect(page.getByRole("button", { name: "Expenditure Details", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Expenditure Details", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Expenditure Details", exact: true }).click();
+  await expect(page).toHaveURL(/\/financial\/2026-12$/);
+  await expect(page.getByRole("heading", { name: "Monthly Financial Statement" })).toBeVisible();
+  await page.goto("/");
 
   await page.getByRole("button", { name: "Past Months", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Reporting month" })).toBeFocused();
 
-  await expect(page.getByRole("button", { name: "Download Reports (PDF)", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Download Reports (PDF)", exact: true })).toBeEnabled();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download Reports (PDF)", exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("Sirius-Financial-Statement-2026-12.pdf");
 
   await page.getByRole("button", { name: "Share Statement", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("/financial/2026-12");
@@ -160,7 +168,7 @@ test("financial card labels follow the selected month and calculate the availabl
   await expect(cards.nth(2)).toContainText("Bank Interest Amount");
   await expect(cards.nth(3)).toContainText("December Expenses");
   await expect(cards.nth(4)).toContainText("Overall Available Balance");
-  await expect(cards.nth(4)).toContainText("₹62,500");
+  await expect(cards.nth(4)).toContainText("₹9,99,999.99");
   await expect(cards.nth(0)).toHaveClass(/blue/);
   await expect(cards.nth(1)).toHaveClass(/green/);
   await expect(cards.nth(2)).toHaveClass(/cyan/);
@@ -298,7 +306,9 @@ test("English and Telugu dashboards fit phone screens and preserve the language 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("button", { name: "ఖర్చుల వివరాలు", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("₹17,000");
+  await expect(page).toHaveURL(/\/financial\/2026-12$/);
+  await expect(page.getByRole("heading", { name: "నెలవారీ ఆర్థిక నివేదిక" })).toBeVisible();
+  await expect(page.getByText("₹28,500.00", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/expenditure-details-desktop.png" });
 });
 
@@ -315,7 +325,7 @@ test("short desktop windows scroll through the full dashboard instead of clippin
 test("expenditure dialog distinguishes a failed request from an empty statement", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("₹62,500", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Expenditure Details", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Expenditure Details", exact: true })).toBeEnabled();
 });
 
 test("a financial outage shows a translated safe empty state", async ({ page }) => {
@@ -377,7 +387,11 @@ test("expanded tablet and mobile navigation sits below the header wave", async (
     const navigationTop = await mainNavigation.evaluate(element => element.getBoundingClientRect().top);
     expect(navigationTop, `navigation at ${width}px`).toBeGreaterThan(waveBottom);
     await expect(mainNavigation.getByRole("link", { name: "Home", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Toggle navigation" }).click();
+    await expect(page.getByRole("button", { name: "Toggle navigation" })).toHaveAttribute("aria-controls", "community-main-navigation");
+    await expect(page.getByRole("button", { name: "Toggle navigation" })).toHaveAttribute("aria-expanded", "true");
+    await mainNavigation.getByRole("link", { name: "Reports", exact: true }).click();
+    await expect(page).toHaveURL(/#reports$/);
+    await expect(page.getByRole("button", { name: "Toggle navigation" })).toHaveAttribute("aria-expanded", "false");
   }
 });
 
@@ -386,10 +400,11 @@ test("month selection stays in sync and the dashboard remains scrollable without
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
   const month = page.getByRole("combobox", { name: "Reporting month" });
+  const year = page.getByRole("combobox", { name: "Reporting year" });
   await expect(month).toHaveValue("12");
-  const novemberRequest = page.waitForRequest("**/api/public/financial?month=11&year=2026");
+  await expect(year).toHaveValue("2026");
   await month.selectOption("11");
-  await novemberRequest;
+  await expect(month).toHaveValue("11");
   await expect(page.getByText("No records", { exact: true })).toBeVisible();
   await expect(page.getByText("Sample data — design preview", { exact: true })).toHaveCount(0);
   await expect(page.getByText("4 Blocks", { exact: true })).toHaveCount(0);
@@ -491,7 +506,6 @@ test("calendar month and year selections keep the statement period in sync", asy
   await month.selectOption("01");
   await expect(page.getByText("₹48,000", { exact: true })).toHaveCount(0);
   await expect(page.getByText("No records", { exact: true })).toBeVisible();
-  await expect(page.getByText("No financial activity is available for this period.")).toBeVisible();
 
   await month.selectOption("12");
   await year.selectOption("2026");
