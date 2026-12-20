@@ -1,6 +1,7 @@
 # Tasks
 
 ## Complete
+- Apply Theme 1 (Sirius Emerald & Gold) across all 7 Admin screens (Light & Dark, Mobile & Tablet), add custom stacked-coin `CorpusFundIcon`, upgrade name-matched Lucide icons, unify flat status colors/icons, and verify `tsc`, ESLint, 33 unit tests, 7 responsive Playwright checks, and zero overflow at 390px and 768px
 - Add shadcn/ui Radix Nova primitives and integrate semantic theme tokens, app-wide TooltipProvider, desktop Sidebar shell and accessible mobile Sheet navigation; update compatible dependencies and verify lint, type-check, 33 unit tests, build, and 8 focused responsive/login Playwright tests
 - Rebuild the mobile Public Page (`<= 650px`) in an obsidian-emerald floating-glass aesthetic aligned with the combined Admin login, add active-tab state to the floating mobile dock, and verify TypeScript, ESLint, 33 unit tests, 5 focused Playwright checks, and 320–430px EN/TE overflow and header geometry
 - Remove the requested login footer, feature, contact and hint content; make the actual fresh-login form fit one screen at seven phone sizes in both languages and preserve the top Back link and touch controls

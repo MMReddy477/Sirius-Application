@@ -3,16 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { FormEvent } from "react";
+import type { ComponentType, FormEvent, SVGProps } from "react";
 import {
-  ArrowDownLeft, ArrowLeft, ArrowRight, Bell, Building2, Coins,
+  ArrowDownLeft, ArrowLeft, ArrowRight, BadgeIndianRupee, Bell, Building2, CalendarClock,
   CalendarDays, CarFront, ChartNoAxesCombined, Check, ChevronDown, ChevronLeft,
-  ChevronRight, CreditCard, FileText,
-  House, Menu, Megaphone, MessageSquareWarning, Minus,
+  ChevronRight, CircleCheck, CircleX, Clock3, CreditCard, Droplets, FileSpreadsheet,
+  FileText, CloudUpload, House, Landmark, Menu, Megaphone, MessageSquareWarning, Minus,
   Moon, MoreHorizontal, ReceiptText, Search, Settings, ShieldCheck,
-  Sun, UserRound, Users, Wallet, Wrench, X, Truck, CloudUpload, FileSpreadsheet, Droplet, Zap, Landmark,
+  Sun, UserRound, Wallet, Wrench, X, Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { CorpusFundIcon } from "@/components/icons/CorpusFundIcon";
 import type { FinancialSnapshot } from "@/src/lib/finance/public-transparency";
 import { formatInr, paise } from "@/src/lib/finance/public-transparency";
 import type { PublishedHistoryRow } from "@/src/lib/finance/admin-dashboard";
@@ -41,7 +42,8 @@ type ModuleKey =
   | "dashboard" | "flats" | "maintenance" | "income" | "expenditure" | "accounts" | "corpus"
   | "public" | "water" | "complaints" | "announcements" | "visitors" | "parking"
   | "staff" | "assets" | "events" | "reports" | "documents" | "settings";
-type NavItem = { key: ModuleKey; label: string; icon: LucideIcon };
+type NavIcon = LucideIcon | ComponentType<SVGProps<SVGSVGElement> & { size?: number | string; strokeWidth?: number | string }>;
+type NavItem = { key: ModuleKey; label: string; icon: NavIcon };
 type Status = "loading" | "ready" | "error";
 type FinancialResponse = {
   query: string;
@@ -78,9 +80,9 @@ function getServerRememberedAdminEmail() {
 const primaryNavigation: NavItem[] = [
   { key: "dashboard", label: "Dashboard", icon: House },
   { key: "maintenance", label: "Maintenance", icon: CreditCard },
-  { key: "corpus", label: "Corpus Fund", icon: Wallet },
+  { key: "corpus", label: "Corpus Fund", icon: CorpusFundIcon },
   { key: "expenditure", label: "Expenses & Bills", icon: ReceiptText },
-  { key: "water", label: "Water Tankers", icon: Truck },
+  { key: "water", label: "Water Tankers", icon: Droplets },
   { key: "reports", label: "Reports", icon: ChartNoAxesCombined },
   { key: "settings", label: "Settings", icon: Settings },
 ];
@@ -120,10 +122,10 @@ const moduleDescriptions: Partial<Record<ModuleKey, string>> = {
 
 const quickActions: { key: string; label: string; icon: LucideIcon; tone: string }[] = [
   { key: "expense", label: "Add Expense", icon: ReceiptText, tone: "quickActionRed" },
-  { key: "water", label: "Add Water Tanker", icon: Droplet, tone: "quickActionBlue" },
-  { key: "salary", label: "Pay Watchman", icon: Users, tone: "quickActionGold" },
+  { key: "water", label: "Add Water Tanker", icon: Droplets, tone: "quickActionBlue" },
+  { key: "salary", label: "Pay Watchman", icon: ShieldCheck, tone: "quickActionGold" },
   { key: "amc", label: "AMC Payment", icon: Wrench, tone: "quickActionPurple" },
-  { key: "missing-bill", label: "Upload Missing Bill", icon: CloudUpload, tone: "quickActionBlue" },
+  { key: "missing-bill", label: "Upload Missing Bill", icon: CloudUpload, tone: "quickActionMint" },
   { key: "reports", label: "Download Excel", icon: FileSpreadsheet, tone: "quickActionGreen" },
 ];
 
@@ -819,19 +821,19 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
 
               <section className={styles.dashboardSummaryGrid} aria-label={t("Financial summary")}>
                 <article className={`${styles.summaryCard} ${styles.summaryBalance}`}>
-                  <div className={styles.summaryCardHeading}><span><CalendarDays size={25} /></span><div><b>{previousBalanceMonth ? t("{month} Balance", { month: previousBalanceMonth }) : t("Previous Month Balance")}</b></div></div>
+                  <div className={styles.summaryCardHeading}><span><CalendarClock size={24} /></span><div><b>{previousBalanceMonth ? t("{month} Balance", { month: previousBalanceMonth }) : t("Previous Month Balance")}</b></div></div>
                   <strong>{dashboardMoney(dashboardFigures?.opening)}</strong>
                 </article>
                 <article className={`${styles.summaryCard} ${styles.summaryMaintenance}`}>
-                  <div className={styles.summaryCardHeading}><span><Coins size={25} /></span><div><b>{selectedMonthName ? t("{month} Maintenance Received", { month: selectedMonthName }) : t("Maintenance Received")}</b></div></div>
+                  <div className={styles.summaryCardHeading}><span><BadgeIndianRupee size={24} /></span><div><b>{selectedMonthName ? t("{month} Maintenance Received", { month: selectedMonthName }) : t("Maintenance Received")}</b></div></div>
                   <strong>{dashboardMoney(dashboardFigures?.received)}</strong>
                 </article>
                 <article className={`${styles.summaryCard} ${styles.summaryOtherIncome}`}>
-                  <div className={styles.summaryCardHeading}><span><Landmark size={25} /></span><div><b>{t("Bank Interest Received")}</b></div></div>
+                  <div className={styles.summaryCardHeading}><span><Landmark size={24} /></span><div><b>{t("Bank Interest Received")}</b></div></div>
                   <strong>{dashboardMoney(dashboardFigures?.otherIncome)}</strong>
                 </article>
                 <article className={`${styles.summaryCard} ${styles.summaryExpenses}`}>
-                  <div className={styles.summaryCardHeading}><span><ReceiptText size={25} /></span><div><b>{selectedMonthName ? t("{month} Expenses", { month: selectedMonthName }) : t("Total Expenses")}</b></div></div>
+                  <div className={styles.summaryCardHeading}><span><ReceiptText size={24} /></span><div><b>{selectedMonthName ? t("{month} Expenses", { month: selectedMonthName }) : t("Total Expenses")}</b></div></div>
                   <strong>{dashboardMoney(dashboardFigures?.expenditure)}</strong>
                 </article>
                 <article className={`${styles.summaryCard} ${styles.summaryOverall}`}>
@@ -880,9 +882,10 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
                             >
                               <span className={styles.flatNumber}>
                                 <strong>{flat.number}</strong>
-                                {paymentStatus === "unbilled" ? <span aria-hidden="true">—</span>
-                                  : paymentStatus === "partial" ? <Minus size={13} aria-hidden="true" />
-                                    : received ? <Check size={13} aria-hidden="true" /> : <X size={13} aria-hidden="true" />}
+                                {paymentStatus === "paid" ? <CircleCheck size={14} aria-hidden="true" />
+                                  : paymentStatus === "partial" ? <Clock3 size={13} aria-hidden="true" />
+                                    : paymentStatus === "pending" ? <CircleX size={14} aria-hidden="true" />
+                                      : <Minus size={12} aria-hidden="true" />}
                               </span>
                             </button>
                           );
@@ -1015,7 +1018,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
         <nav className={styles.mobileNav} aria-label={t("Mobile admin navigation")}>
           <button className={activeModule === "dashboard" ? styles.mobileNavActive : ""} onClick={() => activateModule("dashboard")}><House size={19} /><span>{t("Dashboard")}</span></button>
           <button className={activeModule === "expenditure" ? styles.mobileNavActive : ""} onClick={() => activateModule("expenditure")}><ReceiptText size={19} /><span>{t("Expenses")}</span></button>
-          <button className={activeModule === "corpus" ? styles.mobileNavActive : ""} onClick={() => activateModule("corpus")}><Coins size={19} /><span>{t("Corpus Fund")}</span></button>
+          <button className={activeModule === "corpus" ? styles.mobileNavActive : ""} onClick={() => activateModule("corpus")}><CorpusFundIcon size={19} /><span>{t("Corpus Fund")}</span></button>
           <button className={activeModule === "reports" ? styles.mobileNavActive : ""} onClick={() => activateModule("reports")}><ChartNoAxesCombined size={19} /><span>{t("Reports")}</span></button>
           <button onClick={openMobileMenu} aria-expanded={mobileMenuOpen} aria-controls="admin-navigation-drawer"><MoreHorizontal size={19} /><span>{t("More")}</span></button>
         </nav>

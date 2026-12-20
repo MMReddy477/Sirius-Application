@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import {
   ArrowLeft, ArrowRight, Banknote, Bell, Building2, CalendarDays, ChartNoAxesCombined, ChartPie, Check, CheckCircle2,
   CircleX, Clock3, Coins, ChevronRight, CreditCard, Droplet, FileCheck2, FileText, Gift, Hammer, HandCoins,
-  Hourglass, Info, Layers, Landmark, MessageSquare, MoreHorizontal, Plus, Pencil, ReceiptText, Search, ShieldCheck,
+  Hourglass, Info, Layers, Landmark, MessageSquare, Minus, MoreHorizontal, Plus, Pencil, ReceiptText, Search, ShieldCheck,
   Smartphone, Sparkles, Target, Trash2, Truck, Upload, Users, Wallet, WalletCards, Wrench, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { useLanguage } from "@/src/lib/language";
@@ -25,6 +25,7 @@ import type {
   PaymentInput,
 } from "@/src/lib/finance/maintenance-client";
 import { createAuthenticatedSupabaseBrowserClient } from "@/src/lib/supabase/browser";
+import { CorpusFundIcon } from "@/components/icons/CorpusFundIcon";
 import styles from "./accounting-modules.module.css";
 import ValidatedForm from "./ValidatedForm";
 import { parseMoney, calculateTankerTotal } from "@/src/lib/forms/validation";
@@ -533,10 +534,10 @@ function CorpusFundModule({ onOpenSettings }: { onOpenSettings: () => void }) {
   ].sort((left, right) => right.date.localeCompare(left.date));
   const visibleTransactions = showAllTransactions ? recentTransactions : recentTransactions.slice(0, 5);
   const metrics = [
-    { label: "Corpus Amount (Fixed)", value: moneyFromPaise(totalToCollect), icon: Coins, color: styles.corpusSummaryBlue },
+    { label: "Corpus Amount (Fixed)", value: moneyFromPaise(totalToCollect), icon: CorpusFundIcon, color: styles.corpusSummaryBlue },
     { label: "Total Received", value: moneyFromPaise(amountReceived), icon: HandCoins, color: styles.corpusSummaryGreen },
     { label: "Total Expenses", value: moneyFromPaiseFixed(corpusExpenseTotal), icon: WalletCards, color: styles.corpusSummaryRed },
-    { label: "Available Balance", value: moneyFromPaiseFixed(amountReceived - corpusExpenseTotal), icon: Coins, color: styles.corpusSummaryBalance },
+    { label: "Available Balance", value: moneyFromPaiseFixed(amountReceived - corpusExpenseTotal), icon: CorpusFundIcon, color: styles.corpusSummaryBalance },
   ];
 
   useEffect(() => {
@@ -852,7 +853,7 @@ function CorpusFundModule({ onOpenSettings }: { onOpenSettings: () => void }) {
   return (
     <div className={styles.corpusDashboard}>
       <header className={styles.corpusHeader}>
-        <div><span className={styles.corpusHeaderIcon}><Coins size={26} /></span><div>
+        <div><span className={styles.corpusHeaderIcon}><CorpusFundIcon size={26} /></span><div>
           <h1>{t("Corpus Fund")}</h1>
           <p>{t("Track corpus fund collections, expenses and balance separately from maintenance.")}</p>
         </div></div>
@@ -930,11 +931,11 @@ function CorpusFundModule({ onOpenSettings }: { onOpenSettings: () => void }) {
                   : status === "partial" ? styles.corpusFlatPartial
                     : flat.areaSqFt === null ? styles.corpusFlatUnknown : styles.corpusFlatPending;
                 const seriesDetails = getFlatSeriesDetails(flat.flatNumber);
-                const StatusIcon = status === "received" ? CheckCircle2 : status === "partial" ? Clock3 : CircleX;
+                const StatusIcon = status === "received" ? CheckCircle2 : status === "partial" ? Clock3 : null;
                 const received = receivedAmountForFlat(flat);
                 const remaining = remainingForFlat(flat);
                 const tileContent = <>
-                  <b><StatusIcon size={14} aria-hidden="true" />{flat.flatNumber}{seriesDetails ? ` · ${seriesDetails.bedroomCount}BHK` : ""}</b>
+                  <b>{StatusIcon && <StatusIcon size={14} aria-hidden="true" />}{flat.flatNumber}{seriesDetails ? ` · ${seriesDetails.bedroomCount}BHK` : ""}</b>
                   <small>{flat.areaSqFt ? `${flat.areaSqFt.toLocaleString("en-IN")} ${t("sq ft")}` : t("Area not set")}</small>
                   <small className={contributionAmount !== null ? styles.corpusFlatAmount : undefined}>
                     {contributionAmount !== null ? `${t("Total Amount")}: ${moneyFromPaiseFixed(contributionAmount)}` : t("Area not set")}
@@ -1106,7 +1107,7 @@ function CorpusFundModule({ onOpenSettings }: { onOpenSettings: () => void }) {
       {corpusEntryOpen && <div className={styles.corpusModalBackdrop} role="presentation" onMouseDown={closeCorpusEntry}>
         <section className={styles.corpusModal} role="dialog" aria-modal="true" aria-labelledby="corpus-entry-title" onMouseDown={event => event.stopPropagation()}>
           <header className={styles.corpusModalHeader}>
-            <Coins size={39} aria-hidden="true" />
+            <CorpusFundIcon size={38} aria-hidden="true" />
             <div><h2 id="corpus-entry-title">{t(editingCollectionId
               ? "Edit Corpus Collection"
               : editingExpenseId
@@ -1164,7 +1165,7 @@ function CorpusFundModule({ onOpenSettings }: { onOpenSettings: () => void }) {
               <label className={styles.corpusModalField}><span><Layers size={15} />{t("Area (Sq Ft)")} *</span>
                 <input value={selectedFlat.areaSqFt?.toLocaleString("en-IN") ?? ""} readOnly aria-label={t("Area (Sq Ft)")} />
               </label>
-              <label className={styles.corpusModalField}><span><Coins size={15} />{t("Corpus Amount (₹)")} *</span>
+              <label className={styles.corpusModalField}><span><CorpusFundIcon size={15} />{t("Corpus Amount (₹)")} *</span>
                 <input className={styles.corpusFixedAmount} value={moneyFromPaise(dueAmountForFlat(selectedFlat))} readOnly aria-label={t("Corpus Amount (₹)")} />
               </label>
               <label className={styles.corpusModalField}><span><HandCoins size={15} />{t("Payment Received (₹)")} *</span>
@@ -1614,7 +1615,11 @@ function MaintenanceModule({
                     title={t(receiptLabel)}
                   >
                     <strong>{flat.number}</strong>
-                    {received ? <Check size={17} /> : hasPendingSubmission ? <Hourglass size={15} /> : <X size={17} />}
+                    {record.status === "paid" ? <CheckCircle2 size={15} aria-hidden="true" />
+                      : record.status === "partial" ? <Clock3 size={14} aria-hidden="true" />
+                        : hasPendingSubmission ? <Hourglass size={14} aria-hidden="true" />
+                          : record.status === "unpaid" ? <CircleX size={15} aria-hidden="true" />
+                            : <Minus size={13} aria-hidden="true" />}
                   </button>;
                 })}
               </div>
