@@ -1,7 +1,8 @@
 # Changelog
 
 ## 2026-12-20
-- Reduced Admin startup waiting by skipping maintenance requests when there is no Supabase session and separating server-side role verification from maintenance record loading. Verified admins can see the dashboard shell while records load; the auth-only response includes no financial records.
+- Reduced Admin startup waiting by separating server-side role verification from maintenance record loading. Verified admins can see the dashboard shell while records load; the auth-only response includes no financial records.
+- Added Supabase Auth password recovery emails from Admin login, a recovery-link form that requires matching passwords, and a signed-in user's own password-change form in Settings. Reset confirmations do not reveal whether an email is registered. Supabase must allow the `/admin?recovery=1` redirect and have email delivery configured.
 - Added shadcn/ui with the Radix Nova style and the requested Button, Card, Input, Table, Dialog, Sheet, Sidebar, Tabs, Select, Badge, Dropdown Menu, Tooltip, Skeleton and Switch primitives, plus Separator and the mobile breakpoint hook.
 - Connected shadcn semantic CSS tokens to the existing emerald/gold admin theme and dark-mode variables, and wrapped the application in the Tooltip provider without changing public routes or financial/authentication behavior.
 - Integrated the shadcn Sidebar shell for desktop and an accessible Sheet drawer for mobile admin navigation, preserving the existing seven permissions-aware navigation items, focus return and keyboard behavior. Enabled the desktop collapse control.

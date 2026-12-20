@@ -259,6 +259,12 @@ async function mockMaintenanceApi(page: Page) {
 }
 
 test("Admin login page returns to the public page at all viewport sizes", async ({ page }) => {
+  const resetDetails: { email?: string; redirect: string | null } = { redirect: null };
+  await page.route("**/auth/v1/recover**", async route => {
+    resetDetails.email = (route.request().postDataJSON() as { email?: string }).email;
+    resetDetails.redirect = new URL(route.request().url()).searchParams.get("redirect_to");
+    await route.fulfill({ status: 200, json: {} });
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Admin Login" })).toBeVisible();
@@ -268,8 +274,11 @@ test("Admin login page returns to the public page at all viewport sizes", async 
   await expect(password).toBeVisible();
   await expect(password).toHaveAttribute("type", "password");
   await expect(page.getByRole("checkbox", { name: "Remember me" })).toBeVisible();
+  await page.getByLabel("Email address").fill("admin@example.com");
   await page.getByRole("button", { name: "Forgot password?" }).click();
-  await expect(page.getByRole("status")).toContainText("Contact your apartment administrator to reset your password.");
+  await expect(page.getByRole("status")).toContainText("If an account exists for this email, a password reset link has been sent.");
+  expect(resetDetails.email).toBe("admin@example.com");
+  expect(resetDetails.redirect).toContain("/admin?recovery=1");
   await page.getByRole("button", { name: "Show password" }).click();
   await expect(password).toHaveAttribute("type", "text");
   await page.getByRole("button", { name: "Hide password" }).click();
@@ -1270,6 +1279,14 @@ test("Settings explains a missing migration and can retry loading", async ({ pag
   await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("");
   await page.getByRole("button", { name: "Retry" }).click();
   await expect.poll(() => settingsLoads).toBe(6);
+  await page.getByRole("tab", { name: "Users & Access", exact: true }).click();
+  const passwordCard = page.locator("article[class*='securityCard']");
+  await expect(passwordCard.getByRole("heading", { name: "Change Password" })).toBeVisible();
+  await passwordCard.getByLabel("New password", { exact: true }).fill("NewStrongPassword123!");
+  await passwordCard.getByLabel("Confirm new password", { exact: true }).fill("DifferentPassword123!");
+  await passwordCard.getByRole("button", { name: "Update Password" }).click();
+  await expect(passwordCard.getByRole("alert")).toContainText("New passwords do not match.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("Corpus Fund schema failures do not block Settings or replace saved values on transient refresh errors", async ({ page }) => {

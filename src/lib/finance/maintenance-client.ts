@@ -198,28 +198,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
 
   const verifyAccess = useCallback(async () => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
-    if (!getSupabasePublicConfig()) {
-      await refresh().catch(() => undefined);
-      return;
-    }
-
     try {
-      if (!supabaseBrowserClient.current) {
-        supabaseBrowserClient.current = createAuthenticatedSupabaseBrowserClient();
-      }
-      const { data, error: sessionError } = await supabaseBrowserClient.current.auth.getSession();
-      if (sessionError) console.error("Admin session check failed before verifying access.", sessionError.message);
-      if (!sessionError && !data.session) {
-        setRecords([]);
-        setApartmentName("");
-        setUserId("");
-        setMonthlyMaintenancePaise(null);
-        setError({ status: 401, code: "sign_in_required", message: "Sign in required." });
-        setLoading(false);
-        setInitialized(true);
-        return;
-      }
-
       const response = await fetch(`/api/admin/maintenance?month=${encodeURIComponent(month)}&authOnly=1`, { cache: "no-store" });
       if (!response.ok) throw await errorFromResponse(response);
       const body = await response.json() as Pick<RegisterResponse, "userId" | "apartmentName" | "monthlyMaintenancePaise">;
@@ -247,7 +226,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
       setLoading(false);
       setInitialized(true);
     }
-  }, [month, refresh]);
+  }, [month]);
 
   useEffect(() => {
     if (!shouldLoad || initialized) return;

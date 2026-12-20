@@ -230,13 +230,53 @@ test("mobile Admin Login opens over the public page immediately and keeps Back a
 });
 
 test("unauthenticated admin login does not wait for maintenance data", async ({ page }) => {
-  let maintenanceRequests = 0;
+  let authorizationChecks = 0;
+  let maintenanceDataRequests = 0;
   page.on("request", request => {
-    if (request.url().includes("/api/admin/maintenance")) maintenanceRequests += 1;
+    if (!request.url().includes("/api/admin/maintenance")) return;
+    if (new URL(request.url()).searchParams.get("authOnly") === "1") authorizationChecks += 1;
+    else maintenanceDataRequests += 1;
   });
   await page.goto("/admin");
   await expect(page.getByRole("dialog", { name: "Admin Login", exact: true })).toBeVisible();
-  expect(maintenanceRequests).toBe(0);
+  expect(authorizationChecks).toBe(1);
+  expect(maintenanceDataRequests).toBe(0);
+});
+
+test("forgot password sends a generic reset email with the recovery redirect", async ({ page }) => {
+  const resetDetails: { email?: string; redirect: string | null } = { redirect: null };
+  let resetRequests = 0;
+  await page.route("**/auth/v1/recover**", async route => {
+    resetRequests += 1;
+    resetDetails.email = (route.request().postDataJSON() as { email?: string }).email;
+    resetDetails.redirect = new URL(route.request().url()).searchParams.get("redirect_to");
+    await route.fulfill({ status: 200, json: {} });
+  });
+  await page.goto("/admin?reauth=1");
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await expect(page.locator("#login-notice")).toContainText("Enter a valid email address before requesting a reset.");
+  expect(resetRequests).toBe(0);
+
+  await page.getByLabel("Email address", { exact: true }).fill("admin@example.com");
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await expect(page.getByRole("status")).toContainText("If an account exists for this email, a password reset link has been sent.");
+  expect(resetDetails.email).toBe("admin@example.com");
+  expect(resetDetails.redirect).toContain("/admin?recovery=1");
+});
+
+test("password recovery requires matching new passwords before updating Supabase", async ({ page }) => {
+  let updateRequests = 0;
+  page.on("request", request => {
+    if (request.url().includes("/auth/v1/user") && request.method() === "PUT") updateRequests += 1;
+  });
+  await page.goto("/admin?recovery=1");
+  await expect(page.getByRole("heading", { name: "Set a new password" })).toBeVisible();
+  await expect(page.getByLabel("Email address", { exact: true })).toHaveCount(0);
+  await page.getByLabel("New password", { exact: true }).fill("NewStrongPassword123!");
+  await page.getByLabel("Confirm new password", { exact: true }).fill("DifferentPassword123!");
+  await page.getByRole("button", { name: "Update Password" }).click();
+  await expect(page.locator("#login-notice")).toContainText("New passwords do not match.");
+  expect(updateRequests).toBe(0);
 });
 
 test("combined mobile Sign In follows mouse and touch movement until the form is ready", async ({ page }) => {

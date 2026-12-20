@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import {
   Bell, Building2, CalendarDays, ChartNoAxesCombined, Check, CheckCircle2, ChevronDown,
   Cloud, Coins, Database, Globe, HardDrive, Info, MapPin, MessageCircle,
-  MoreVertical, Plus, RefreshCw, Settings, Users, Wallet,
+  KeyRound, MoreVertical, Plus, RefreshCw, Settings, Users, Wallet,
 } from "lucide-react";
 import { useLanguage } from "@/src/lib/language";
+import { createAuthenticatedSupabaseBrowserClient } from "@/src/lib/supabase/browser";
 import { getFlatSeriesDetails } from "@/src/lib/apartment/flat-layout";
 import styles from "./settings.module.css";
 import ValidatedForm from "./ValidatedForm";
@@ -183,6 +184,8 @@ export default function SettingsModule() {
   const [inviting, setInviting] = useState(false);
   const [testingWhatsApp, setTestingWhatsApp] = useState(false);
   const [updatingUserId, setUpdatingUserId] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordNotice, setPasswordNotice] = useState<{ message: string; error: boolean } | null>(null);
 
   const updateDraft = useCallback((patch: Partial<SettingsDraft>) => {
     setDraft(current => {
@@ -489,6 +492,39 @@ export default function SettingsModule() {
     }
   }, [connected, loadSettings, updatingUserId]);
 
+  const changeOwnPassword = useCallback(async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (changingPassword) return;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const password = String(formData.get("newPassword") ?? "");
+    const confirmation = String(formData.get("confirmPassword") ?? "");
+    if (password !== confirmation) {
+      setPasswordNotice({ message: "New passwords do not match.", error: true });
+      return;
+    }
+
+    setChangingPassword(true);
+    setPasswordNotice(null);
+    try {
+      const client = createAuthenticatedSupabaseBrowserClient();
+      const { error } = await client.auth.updateUser({ password });
+      if (error) throw error;
+      form.reset();
+      setPasswordNotice({
+        message: "Password updated. Use the new password the next time you sign in.",
+        error: false,
+      });
+    } catch (error) {
+      setPasswordNotice({
+        message: error instanceof Error ? error.message : "Password could not be updated. Please try again.",
+        error: true,
+      });
+    } finally {
+      setChangingPassword(false);
+    }
+  }, [changingPassword]);
+
   const years = useMemo(() => {
     const currentStart = Number(financialYearStart().slice(0, 4));
     return Array.from({ length: Math.max(8, currentStart - 2022 + 3) }, (_, index) => 2023 + index);
@@ -675,6 +711,27 @@ export default function SettingsModule() {
     </article>;
   }
 
+  function renderPasswordCard() {
+    return <article className={`${styles.card} ${styles.securityCard}`}>
+      <CardHeader icon={KeyRound}>{t("Change Password")}</CardHeader>
+      <p className={styles.helperText}>{t("Update the password for your signed-in Supabase account. This only changes your own login password.")}</p>
+      {passwordNotice && <p className={passwordNotice.error ? styles.errorNotice : styles.successNotice} role={passwordNotice.error ? "alert" : "status"}>{t(passwordNotice.message)}</p>}
+      <ValidatedForm className={styles.passwordForm} onSubmit={event => void changeOwnPassword(event)}>
+        <label className={styles.stackedField}>
+          <span>{t("New password")}</span>
+          <input name="newPassword" type="password" autoComplete="new-password" minLength={8} required disabled={changingPassword} />
+        </label>
+        <label className={styles.stackedField}>
+          <span>{t("Confirm new password")}</span>
+          <input name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required disabled={changingPassword} />
+        </label>
+        <button type="submit" className={styles.outlineButton} disabled={changingPassword}>
+          {t(changingPassword ? "Updating password…" : "Update Password")}
+        </button>
+      </ValidatedForm>
+    </article>;
+  }
+
   function renderNotificationsCard() {
     const entries: [keyof NotificationPreferences, string, typeof Bell][] = [
       ["maintenanceDue", "Maintenance due reminders", Coins],
@@ -766,7 +823,7 @@ export default function SettingsModule() {
       : activeTab === "Notifications"
         ? <div className={`${styles.settingsGrid} ${styles.settingsGridFocused}`}>{renderNotificationsCard()}{renderWhatsAppCard()}</div>
         : activeTab === "Users & Access"
-          ? <div className={`${styles.settingsGrid} ${styles.settingsGridFocused}`}>{renderUsersCard()}</div>
+          ? <div className={`${styles.settingsGrid} ${styles.settingsGridFocused}`}>{renderUsersCard()}{renderPasswordCard()}</div>
           : <div className={`${styles.settingsGrid} ${styles.settingsGridFocused} ${styles.settingsGridBackup}`}>{renderBackupCard()}{renderPublicPageCard()}</div>;
 
   return <section className={styles.settingsPage} aria-label={t("Settings")}>

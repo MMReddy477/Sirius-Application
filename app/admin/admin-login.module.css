@@ -47,6 +47,7 @@
 .submit:hover:not(:disabled) { background: #fff; transform: translateY(-1px); }
 .submit:active:not(:disabled) { transform: translateY(0); }
 .submit:disabled { opacity: .55; cursor: not-allowed; }
+.recoverySubmit { width: 100%; min-height: 46px; }
 .submitTrack > .submit { width: 100%; }
 .pending { border-color: #6697cf; }
 .divider { display: flex; align-items: center; gap: 12px; margin: 24px 0 20px; color: #939eae; font-size: 9px; text-align: center; }
@@ -223,6 +224,7 @@
 .combined .submitTrack > .submit { position: absolute; left: calc(50% + var(--chase) * (50% - 70px)); width: 120px; min-height: 44px; transform: translateX(-50%); color: #e3f5e0; background: linear-gradient(#2d6948, #205039); border-color: #82b88380; border-radius: 28px; box-shadow: 0 3px 15px #99e69f12; font-size: 14px; transition: left .22s ease, background .3s, box-shadow .3s; }
 .combined .submitTrack:focus-within > .submit, .combined .ready > .submit { left: 50%; }
 .combined .submitTrack > .submit:hover { transform: translateX(-50%); }
+.combined .recoverySubmit { color: #e3f5e0; background: linear-gradient(#2d6948, #205039); border-color: #82b88380; border-radius: 28px; }
 .combined .ready > .submit { color: #103c24; background: linear-gradient(110deg, #d7f0b0, #a8e4b5); border-color: #d6edb6; box-shadow: 0 0 24px #a5e7a72e; }
 .combined .keyboardHint { margin-top: -5px; font-size: 10px; color: #bacdb4; }
 .combined .keyboardHint p { margin-bottom: 7px; }

@@ -156,7 +156,15 @@ function isAccountingModule(module: ModuleKey): module is AccountingModuleKey {
 
 const accountingModules = new Set<string>(["maintenance", "staff", "assets", "expenditure", "water", "public", "documents", "corpus"]);
 
-export default function AdminDashboard({ initialFreshLoginRequired = false, loginStyle = "combined" }: { initialFreshLoginRequired?: boolean; loginStyle?: LoginStyle }) {
+export default function AdminDashboard({
+  initialFreshLoginRequired = false,
+  initialPasswordRecoveryRequired = false,
+  loginStyle = "combined",
+}: {
+  initialFreshLoginRequired?: boolean;
+  initialPasswordRecoveryRequired?: boolean;
+  loginStyle?: LoginStyle;
+}) {
   const router = useRouter();
   const { language, locale, setLanguage, t } = useLanguage();
   const [activeModule, setActiveModule] = useState<ModuleKey>("dashboard");
@@ -170,10 +178,13 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
   const [signingOut, setSigningOut] = useState(false);
   const [signInError, setSignInError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
+  const [sendingResetEmail, setSendingResetEmail] = useState(false);
+  const [updatingPassword, setUpdatingPassword] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [rememberMe, setRememberMe] = useState<boolean | null>(null);
   const [signInHelp, setSignInHelp] = useState("");
-  const [freshLoginRequired, setFreshLoginRequired] = useState(initialFreshLoginRequired);
+  const [passwordRecoveryRequired, setPasswordRecoveryRequired] = useState(initialPasswordRecoveryRequired);
+  const [freshLoginRequired, setFreshLoginRequired] = useState(initialFreshLoginRequired || initialPasswordRecoveryRequired);
   const rememberedAdminEmail = useSyncExternalStore(
     subscribeToRememberedAdminEmail,
     getRememberedAdminEmail,
@@ -560,9 +571,65 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
     }
   }
 
-  function showPasswordResetHelp() {
+  async function showPasswordResetHelp() {
+    if (sendingResetEmail) return;
+    const email = (adminEmail ?? rememberedAdminEmail).trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setSignInHelp("");
+      setSignInError(t("Enter a valid email address before requesting a reset."));
+      return;
+    }
+
     setSignInError("");
-    setSignInHelp(t("Contact your apartment administrator to reset your password."));
+    setSignInHelp("");
+    setSendingResetEmail(true);
+    try {
+      const client = createAuthenticatedSupabaseBrowserClient();
+      const { error } = await client.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/admin?recovery=1`,
+      });
+      if (error) throw error;
+      setSignInHelp(t("If an account exists for this email, a password reset link has been sent."));
+    } catch (caught) {
+      setSignInError(t(caught instanceof Error ? caught.message : "Password reset email could not be sent."));
+    } finally {
+      setSendingResetEmail(false);
+    }
+  }
+
+  async function updatePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (updatingPassword) return;
+    const formData = new FormData(event.currentTarget);
+    const password = String(formData.get("newPassword") ?? "");
+    const confirmation = String(formData.get("confirmPassword") ?? "");
+    if (password !== confirmation) {
+      setSignInHelp("");
+      setSignInError(t("New passwords do not match."));
+      return;
+    }
+
+    setUpdatingPassword(true);
+    setSignInError("");
+    setSignInHelp("");
+    try {
+      const client = createAuthenticatedSupabaseBrowserClient();
+      const { error } = await client.auth.updateUser({ password });
+      if (error) throw error;
+      setPasswordRecoveryRequired(false);
+      setFreshLoginRequired(true);
+      setSignInHelp(t("Password updated. Sign in with your new password."));
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.delete("recovery");
+      nextUrl.searchParams.delete("code");
+      nextUrl.searchParams.set("reauth", "1");
+      nextUrl.hash = "";
+      window.history.replaceState(window.history.state, "", nextUrl);
+    } catch (caught) {
+      setSignInError(t(caught instanceof Error ? caught.message : "Password could not be updated. Check that the reset link is still valid."));
+    } finally {
+      setUpdatingPassword(false);
+    }
   }
 
   function renderNavigationItem(item: NavItem, forceLabels = false) {
@@ -639,6 +706,10 @@ export default function AdminDashboard({ initialFreshLoginRequired = false, logi
         onClearNotice={() => { setSignInError(""); setSignInHelp(""); }}
         help={signInHelp}
         onResetHelp={showPasswordResetHelp}
+        sendingResetEmail={sendingResetEmail}
+        recoveryMode={passwordRecoveryRequired}
+        passwordUpdating={updatingPassword}
+        onPasswordUpdate={updatePassword}
         onSubmit={signIn}
       />
     );

@@ -32,6 +32,10 @@ type Props = {
   onClearNotice: () => void;
   help: string;
   onResetHelp: () => void;
+  sendingResetEmail: boolean;
+  recoveryMode: boolean;
+  passwordUpdating: boolean;
+  onPasswordUpdate: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<LoginResult>;
 };
 
@@ -64,6 +68,10 @@ export default function AdminLogin(props: Props) {
   }, [combined]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
+    if (props.recoveryMode) {
+      await props.onPasswordUpdate(event);
+      return;
+    }
     const count = Math.min(passwordRef.current?.value.length ?? 0, 24);
     const result = await props.onSubmit(event);
     if (result === "invalid") {
@@ -128,30 +136,33 @@ export default function AdminLogin(props: Props) {
           {green && <div className={styles.novaBrand}><CircleDot size={15} /><span>SIRIUS</span></div>}
           <header className={styles.heading}>
             <span className={styles.mark}><Building2 size={23} aria-hidden="true" /></span>
-            <div><h1 id="login-heading">{t(green ? "Welcome back" : "Admin Login")}</h1><p>{t("Sign in to manage society operations")}</p></div>
+            <div><h1 id="login-heading">{t(props.recoveryMode ? "Set a new password" : green ? "Welcome back" : "Admin Login")}</h1><p>{t(props.recoveryMode ? "Choose a new password for your Admin account." : "Sign in to manage society operations")}</p></div>
           </header>
           <ValidatedForm ref={formRef} className={styles.form} onSubmit={submit} onInput={() => {
-            const formIsReady = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formRef.current?.querySelector<HTMLInputElement>('[name="email"]')?.value ?? "") && Boolean(passwordRef.current?.value);
+            const password = passwordRef.current?.value ?? "";
+            const formIsReady = props.recoveryMode
+              ? password.length >= 8 && password === (formRef.current?.querySelector<HTMLInputElement>('[name="confirmPassword"]')?.value ?? "")
+              : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formRef.current?.querySelector<HTMLInputElement>('[name="email"]')?.value ?? "") && Boolean(password);
             setReady(formIsReady);
             if (formIsReady) setChase(0);
             props.onClearNotice();
           }} aria-busy={props.signingIn}>
-            <div className={styles.field}>
+            {!props.recoveryMode && <div className={styles.field}>
               <label htmlFor="admin-email">{t("Email address")}</label>
               <div className={styles.emailWrap}>
                 {(playful || wave) && <Mail size={15} aria-hidden="true" />}
                 <input {...formControlCompatibility} id="admin-email" name="email" type="email" placeholder={t("Admin email address")} autoComplete="username" autoCapitalize="none" spellCheck={false} value={props.email} onChange={event => props.onEmailChange(event.target.value)} disabled={props.signingIn} required />
                 {playful && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(props.email) && <Check className={styles.valid} size={15} aria-hidden="true" />}
               </div>
-            </div>
+            </div>}
             <div className={styles.field}>
               <div className={styles.passwordLabel}>
-                <label htmlFor="admin-password">{t("Password")}</label>
-                <button {...formControlCompatibility} className={styles.textButton} type="button" onClick={props.onResetHelp}>{t("Forgot password?")}</button>
+                <label htmlFor={props.recoveryMode ? "new-password" : "admin-password"}>{t(props.recoveryMode ? "New password" : "Password")}</label>
+                {!props.recoveryMode && <button {...formControlCompatibility} className={styles.textButton} type="button" onClick={() => void props.onResetHelp()} disabled={props.sendingResetEmail}>{t(props.sendingResetEmail ? "Sending reset link…" : "Forgot password?")}</button>}
               </div>
               <div className={`${styles.password} ${props.signingIn ? styles.pending : ""}`}>
                 {(playful || wave) && <LockKeyhole className={styles.lock} size={15} aria-hidden="true" />}
-                <input {...formControlCompatibility} ref={passwordRef} id="admin-password" name="password" type={showPassword ? "text" : "password"} placeholder={t("Password")} autoComplete="current-password" disabled={props.signingIn} aria-invalid={props.notice && drop.sequence > 0 ? true : undefined} aria-describedby={props.notice ? "login-notice" : undefined} required />
+                <input {...formControlCompatibility} ref={passwordRef} id={props.recoveryMode ? "new-password" : "admin-password"} name={props.recoveryMode ? "newPassword" : "password"} type={showPassword ? "text" : "password"} placeholder={t(props.recoveryMode ? "New password" : "Password")} autoComplete={props.recoveryMode ? "new-password" : "current-password"} minLength={props.recoveryMode ? 8 : undefined} disabled={props.signingIn || props.passwordUpdating} aria-invalid={props.notice && drop.sequence > 0 ? true : undefined} aria-describedby={props.notice ? "login-notice" : undefined} required />
                 <button {...formControlCompatibility} className={styles.eye} type="button" aria-label={t(showPassword ? "Hide password" : "Show password")} onClick={() => setShowPassword(value => !value)}>
                   {showPassword ? <Eye size={17} /> : <EyeOff size={17} />}
                 </button>
@@ -160,10 +171,19 @@ export default function AdminLogin(props: Props) {
                 </div>}
               </div>
             </div>
-            <label className={styles.remember}><input {...formControlCompatibility} type="checkbox" checked={props.rememberMe} onChange={event => props.onRememberChange(event.target.checked)} /><span>{t("Remember me")}</span></label>
+            {props.recoveryMode && <div className={styles.field}>
+              <label htmlFor="confirm-new-password">{t("Confirm new password")}</label>
+              <div className={styles.password}>
+                {(playful || wave) && <LockKeyhole className={styles.lock} size={15} aria-hidden="true" />}
+                <input {...formControlCompatibility} id="confirm-new-password" name="confirmPassword" type={showPassword ? "text" : "password"} placeholder={t("Confirm new password")} autoComplete="new-password" minLength={8} disabled={props.passwordUpdating} required />
+              </div>
+            </div>}
+            {!props.recoveryMode && <label className={styles.remember}><input {...formControlCompatibility} type="checkbox" checked={props.rememberMe} onChange={event => props.onRememberChange(event.target.checked)} /><span>{t("Remember me")}</span></label>}
             {props.notice && <p id="login-notice" className={styles.error} role="alert">{props.notice}</p>}
             {props.help && <p className={styles.help} role="status">{props.help}</p>}
-            <div className={`${styles.submitTrack} ${ready ? styles.ready : ""}`} data-testid="signin-track" data-ready={ready} style={{ "--chase": chase } as CSSProperties} onPointerMove={event => {
+            {props.recoveryMode ? <button {...formControlCompatibility} className={`${styles.submit} ${styles.recoverySubmit}`} type="submit" disabled={props.passwordUpdating || props.unavailable}>
+              {props.passwordUpdating ? t("Updating password…") : t("Update Password")}
+            </button> : <div className={`${styles.submitTrack} ${ready ? styles.ready : ""}`} data-testid="signin-track" data-ready={ready} style={{ "--chase": chase } as CSSProperties} onPointerMove={event => {
               if (!playful || ready || props.signingIn) return;
               const bounds = event.currentTarget.getBoundingClientRect();
               setChase(event.clientX - bounds.left < bounds.width / 2 ? 1 : -1);
@@ -198,7 +218,7 @@ export default function AdminLogin(props: Props) {
               {props.signingIn && <LoaderCircle size={16} className={styles.spinner} aria-hidden="true" />}
               {props.signingIn ? t("Signing in…") : t("Sign In")}
             </button>
-            </div>
+            </div>}
           </ValidatedForm>
           {wave && <div className={styles.socialSection}>
             <div className={styles.divider}><span>{t("or continue with")}</span></div>
