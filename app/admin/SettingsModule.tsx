@@ -9,6 +9,9 @@ import {
 import { useLanguage } from "@/src/lib/language";
 import { getFlatSeriesDetails } from "@/src/lib/apartment/flat-layout";
 import styles from "./settings.module.css";
+import ValidatedForm from "./ValidatedForm";
+import { parseMoney } from "@/src/lib/forms/validation";
+import { notifyFinanceUpdated } from "@/src/lib/finance/updates";
 
 type SettingsTab = "General" | "Maintenance" | "Notifications" | "Users & Access" | "System";
 type NotificationPreferences = {
@@ -84,9 +87,7 @@ function rupeesFromPaise(value: string) {
 }
 
 function paiseFromRupees(value: string) {
-  if (!/^(0|[1-9]\d*)(\.\d{1,2})?$/.test(value)) return null;
-  const [whole, fraction = ""] = value.split(".");
-  return (BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"))).toString();
+  return parseMoney(value)?.toString() ?? null;
 }
 
 function corpusContributionLabel(rateRupees: string, areaSqFt: string) {
@@ -343,6 +344,14 @@ export default function SettingsModule() {
 
   const saveSettings = useCallback(async () => {
     if (!connected || saving) return;
+    if (!draft.name.trim() || draft.name.trim().length > 120) {
+      setNotice("Enter an apartment name up to 120 characters.");
+      return;
+    }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(draft.effectiveFrom)) {
+      setNotice("Select a valid maintenance effective month.");
+      return;
+    }
     const monthlyRatePaise = paiseFromRupees(draft.monthlyRate);
     if (monthlyRatePaise === null) {
       setNotice("Enter a valid monthly maintenance amount using up to two decimal places.");
@@ -366,6 +375,7 @@ export default function SettingsModule() {
         setNotice(`The requested maintenance rate was not saved: the database still reports ₹${rupeesFromPaise(persistedMonthlyRatePaise)}. Confirm the shared-rate migration and try again.`);
         return;
       }
+      notifyFinanceUpdated();
       setNotice("Settings saved to the shared apartment database.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Settings could not be saved.");
@@ -410,6 +420,7 @@ export default function SettingsModule() {
       const persistedJson = JSON.stringify(corpusDraft);
       savedCorpusDraftJsonRef.current = persistedJson;
       setSavedCorpusDraftJson(persistedJson);
+      notifyFinanceUpdated();
       setCorpusNotice("Corpus Fund rate and flat areas saved to the shared apartment settings.");
     } catch (error) {
       setCorpusNotice(error instanceof Error ? error.message : "Corpus Fund settings could not be saved.");
@@ -649,7 +660,7 @@ export default function SettingsModule() {
         </div>)}
         {!users.length && !userDirectoryMessage && <p className={styles.helperText}>{loading ? t("Loading users…") : t("No active apartment users were found.")}</p>}
       </div>
-      {currentUserRole === "super_admin" && <form className={styles.inviteForm} onSubmit={event => void inviteUser(event)}>
+      {currentUserRole === "super_admin" && <ValidatedForm className={styles.inviteForm} onSubmit={event => void inviteUser(event)}>
         <label><span>{t("Name")}</span><input value={userName} maxLength={120} onChange={event => setUserName(event.target.value)} required disabled={!connected} /></label>
         <label><span>{t("Email")}</span><input type="email" value={userEmail} onChange={event => setUserEmail(event.target.value)} required disabled={!connected} /></label>
         <label><span>{t("Role")}</span><select value={userRole} onChange={event => setUserRole(event.target.value)} disabled={!connected}>
@@ -660,7 +671,7 @@ export default function SettingsModule() {
           <option value="super_admin">{t("Super Admin")}</option>
         </select></label>
         <button type="submit" className={styles.outlineButton} disabled={!connected || inviting}><Plus size={16} />{inviting ? t("Inviting…") : t("Add User")}</button>
-      </form>}
+      </ValidatedForm>}
     </article>;
   }
 
@@ -793,7 +804,7 @@ export default function SettingsModule() {
       <span>{loadError} {t("Displayed values are reference defaults and have not been saved.")}</span>
       <button type="button" onClick={() => { void loadSettings(); void loadBackups(); }}>{t("Retry")}</button>
     </div>}
-    {notice && <p className={notice.includes("could not") || notice.includes("not saved") ? styles.errorNotice : styles.successNotice} role="status">{notice}</p>}
+    {notice && <p className={/could not|not saved|^Enter |^Select |^Shorten /.test(notice) ? styles.errorNotice : styles.successNotice} role={/could not|not saved|^Enter |^Select |^Shorten /.test(notice) ? "alert" : "status"}>{t(notice)}</p>}
     <div id="settings-tab-panel" role="tabpanel" aria-labelledby={`settings-tab-${activeTab.toLowerCase().replace(/[^a-z]+/g, "-")}`} className={styles.settingsTabPanel}>
       {tabContent}
     </div>

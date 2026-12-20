@@ -1,0 +1,7 @@
+.errors { grid-column: 1 / -1; width: 100%; min-width: 0; padding: 12px 14px; color: #9f2638; background: #fff1f2; border: 1px solid #f4bac4; border-radius: 12px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.errors > strong { display: flex; align-items: center; gap: 7px; }
+.errors svg { flex-shrink: 0; }
+.errors ul { margin: 7px 0 0; padding-left: 18px; }
+.errors button { padding: 2px 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; }
+.errors button:hover { text-decoration: underline; }
+.errors button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }

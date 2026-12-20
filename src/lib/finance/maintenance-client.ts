@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createAuthenticatedSupabaseBrowserClient } from "@/src/lib/supabase/browser";
 import { getSupabasePublicConfig } from "@/src/lib/supabase/config";
+import { notifyFinanceUpdated } from "./updates";
 
 export type MaintenancePayment = {
   id: string;
@@ -228,6 +229,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
       const issue = await errorFromResponse(response);
       throw new Error(issue.message);
     }
+    notifyFinanceUpdated();
     await refresh();
   }, [refresh]);
 
@@ -247,6 +249,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
       throw new Error(issue.message);
     }
     await response.json() as { saved: boolean };
+    notifyFinanceUpdated();
     await refresh();
   }, [refresh]);
 
@@ -261,6 +264,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
       throw new Error(issue.message);
     }
     const result = await response.json() as { createdCount: number };
+    notifyFinanceUpdated();
     await refresh();
     return result.createdCount;
   }, [month, refresh]);
@@ -282,6 +286,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
 
   const removeRecords = useCallback(async (input: MaintenanceRemovalInput) => {
     const result = await removeMaintenanceData(input);
+    notifyFinanceUpdated();
     try {
       await refresh();
       return result;

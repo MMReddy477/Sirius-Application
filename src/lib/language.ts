@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 export type Language = "en" | "te";
 const storageKey = "sirius-language";
@@ -541,6 +541,47 @@ const accountingTelugu: Record<string, string> = {
   "Category-specific downloads remain disabled until authorized records are connected. Only a clearly marked randomized monthly preview workbook is available in demo mode.": "అధీకృత రికార్డులు అనుసంధానించే వరకు వర్గాల వారీ డౌన్‌లోడ్‌లు నిలిపివేయబడతాయి. డెమో మోడ్‌లో స్పష్టంగా గుర్తించిన యాదృచ్ఛిక నెలవారీ ప్రివ్యూ వర్క్‌బుక్ మాత్రమే అందుబాటులో ఉంటుంది.",
 };
 Object.assign(telugu, accountingTelugu);
+Object.assign(telugu, {
+  "Your community, connected.": "మన సమాజం, మన అనుబంధం.",
+  "Welcome Back": "మళ్లీ స్వాగతం",
+  "Welcome back": "మళ్లీ స్వాగతం",
+  "Pick up right where you left off.": "మీ పనులను కొనసాగించండి.",
+  "Contact administrator": "నిర్వాహకుడిని సంప్రదించండి",
+  "Catch the": "బటన్‌ను",
+  "Button": "పట్టుకోండి",
+  "Fill both fields and the button will finally sit still for you.": "రెండు వివరాలు నింపితే బటన్ స్థిరంగా ఉంటుంది.",
+  "Ready when you are.": "సైన్ ఇన్ చేయడానికి సిద్ధం.",
+  "Fill both fields to calm it down.": "బటన్ స్థిరంగా ఉండటానికి రెండు వివరాలు నింపండి.",
+  "focuses it": "ఎంచుకుంటుంది",
+  "sends": "పంపుతుంది",
+  "or continue with": "లేదా దీనితో కొనసాగించండి",
+  "Social sign-in is not configured.": "సోషల్ సైన్ ఇన్ ఇంకా అందుబాటులో లేదు.",
+});
+Object.assign(telugu, {
+  "Incorrect email or password. Please try again.": "ఇమెయిల్ లేదా పాస్‌వర్డ్ తప్పుగా ఉంది. మళ్లీ ప్రయత్నించండి.",
+  "Too many sign-in attempts. Please wait a few minutes and try again.": "చాలాసార్లు సైన్ ఇన్ ప్రయత్నించారు. కొన్ని నిమిషాలు వేచి మళ్లీ ప్రయత్నించండి.",
+  "Confirm your email address before signing in.": "సైన్ ఇన్ చేసే ముందు మీ ఇమెయిల్ చిరునామాను నిర్ధారించండి.",
+  "Sign-in is temporarily unavailable. Please try again shortly.": "సైన్ ఇన్ తాత్కాలికంగా అందుబాటులో లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.",
+  "Unable to connect. Check your internet connection and try again.": "కనెక్ట్ కాలేదు. మీ ఇంటర్నెట్ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+  "Sign in could not be completed. Please try again.": "సైన్ ఇన్ పూర్తి కాలేదు. మళ్లీ ప్రయత్నించండి.",
+  "Please check the highlighted fields.": "గుర్తించిన వివరాలను సరిచూడండి.",
+  "This field is required.": "ఈ వివరాన్ని నమోదు చేయాలి.",
+  "Enter a valid email address.": "చెల్లుబాటు అయ్యే ఇమెయిల్ చిరునామాను నమోదు చేయండి.",
+  "Enter a valid number.": "చెల్లుబాటు అయ్యే సంఖ్యను నమోదు చేయండి.",
+  "Enter a whole number.": "పూర్ణ సంఖ్యను నమోదు చేయండి.",
+  "Use up to two decimal places.": "దశాంశం తర్వాత రెండు అంకెల వరకు ఉపయోగించండి.",
+  "Enter a valid amount using up to two decimal places.": "దశాంశం తర్వాత రెండు అంకెల వరకు సరైన మొత్తాన్ని నమోదు చేయండి.",
+  "The value is below the allowed minimum.": "ఈ విలువ అనుమతించిన కనిష్టం కంటే తక్కువగా ఉంది.",
+  "The value exceeds the allowed maximum.": "ఈ విలువ అనుమతించిన గరిష్టం కంటే ఎక్కువగా ఉంది.",
+  "Shorten this value to the allowed length.": "ఈ వివరాన్ని అనుమతించిన పొడవుకు తగ్గించండి.",
+  "This value is too short.": "ఈ వివరం చాలా చిన్నగా ఉంది.",
+  "Check this value and try again.": "ఈ వివరాన్ని సరిచూసి మళ్లీ ప్రయత్నించండి.",
+  "Choose up to 5 files.": "గరిష్టంగా 5 ఫైళ్లను ఎంచుకోండి.",
+  "Each file must be 10 MB or smaller.": "ప్రతి ఫైల్ 10 MB లేదా అంతకంటే తక్కువగా ఉండాలి.",
+  "Choose a supported file type.": "అనుమతించిన రకం ఫైల్‌ను ఎంచుకోండి.",
+  "Enter an apartment name up to 120 characters.": "120 అక్షరాల వరకు అపార్ట్‌మెంట్ పేరును నమోదు చేయండి.",
+  "Select a valid maintenance effective month.": "నిర్వహణ రుసుము అమలయ్యే సరైన నెలను ఎంచుకోండి.",
+});
 const normalizedCategories = Object.fromEntries(Object.entries(telugu).map(([key, value]) => [key.toLowerCase(), value]));
 
 function subscribe(callback: () => void) {
@@ -554,19 +595,19 @@ function getLanguage(): Language {
 export function useLanguage() {
   const language = useSyncExternalStore(subscribe, getLanguage, () => "en" as Language);
   useEffect(() => { document.documentElement.lang = language; }, [language]);
-  const setLanguage = (next: Language) => {
+  const setLanguage = useCallback((next: Language) => {
     fallback = next;
     try { localStorage.setItem(storageKey, next); } catch { /* Keep language selection in memory when browser storage is disabled. */ }
     window.dispatchEvent(new Event("sirius-language-change"));
-  };
-  const t = (text: string, replacements?: Record<string, string | number>) => {
+  }, []);
+  const t = useCallback((text: string, replacements?: Record<string, string | number>) => {
     let translated = language === "te" ? telugu[text] ?? text : text;
     for (const [key, value] of Object.entries(replacements ?? {})) translated = translated.replaceAll(`{${key}}`, String(value));
     return translated;
-  };
-  const categoryLabel = (category: string) => {
+  }, [language]);
+  const categoryLabel = useCallback((category: string) => {
     const label = category.replaceAll("_", " ");
     return language === "te" ? normalizedCategories[label.toLowerCase()] ?? label : label;
-  };
+  }, [language]);
   return { language, setLanguage, t, categoryLabel, locale: language === "te" ? "te-IN" : "en-IN" };
 }

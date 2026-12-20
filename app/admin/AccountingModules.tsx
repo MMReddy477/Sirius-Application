@@ -26,6 +26,9 @@ import type {
 } from "@/src/lib/finance/maintenance-client";
 import { createAuthenticatedSupabaseBrowserClient } from "@/src/lib/supabase/browser";
 import styles from "./accounting-modules.module.css";
+import ValidatedForm from "./ValidatedForm";
+import { parseMoney, calculateTankerTotal } from "@/src/lib/forms/validation";
+import { signInErrorMessage } from "@/src/lib/forms/auth-errors";
 
 export type AccountingModuleKey = "maintenance" | "staff" | "assets" | "expenditure" | "water" | "public" | "documents" | "corpus";
 export type MaintenanceRecord = MaintenanceFlatRecord;
@@ -109,10 +112,7 @@ function inr(amount: number) {
 }
 
 export function parseRupeesToPaise(value: string): bigint | null {
-  const match = /^(?:(?:\d+)|(?:\d{1,3}(?:,\d{3})+))(?:\.(\d{1,2}))?$/.exec(value.trim());
-  if (!match) return null;
-  const [rupees, fraction = ""] = value.trim().replace(/,/g, "").split(".");
-  return BigInt(rupees) * 100n + BigInt(fraction.padEnd(2, "0") || "0");
+  return parseMoney(value);
 }
 
 function moneyFromPaise(amount: bigint) {
@@ -120,7 +120,7 @@ function moneyFromPaise(amount: bigint) {
   const absoluteAmount = isNegative ? -amount : amount;
   const rupees = absoluteAmount / 100n;
   const paise = absoluteAmount % 100n;
-  const formatted = paise === 0n ? inr(Number(rupees)) : `₹${rupees.toLocaleString("en-IN")}.${paise.toString().padStart(2, "0")}`;
+  const formatted = `₹${rupees.toLocaleString("en-IN")}${paise === 0n ? "" : `.${paise.toString().padStart(2, "0")}`}`;
   return isNegative ? `-${formatted}` : formatted;
 }
 
@@ -1142,7 +1142,7 @@ function CorpusFundModule({ onOpenSettings }: { onOpenSettings: () => void }) {
               <Wrench size={18} />{t("Corpus Expense")} <small>({t("From Corpus Fund")})</small>
             </button>
           </div>
-          {corpusEntryMode === "collection" && selectedFlat && <form className={styles.corpusModalBody}
+          {corpusEntryMode === "collection" && selectedFlat && <ValidatedForm className={styles.corpusModalBody}
             onInvalidCapture={() => { saveAndAddAnotherRef.current = false; }} onSubmit={event => void saveCorpusCollection(event)}>
             <div className={styles.corpusCollectionGrid}>
               <label className={styles.corpusModalField}><span><Building2 size={15} />{t("Flat / Unit")} *</span>
@@ -1209,7 +1209,7 @@ function CorpusFundModule({ onOpenSettings }: { onOpenSettings: () => void }) {
                 </button>
               </div>
             </footer>
-          </form>}
+          </ValidatedForm>}
           {corpusEntryMode === "collection" && !selectedFlat && <div className={styles.corpusNoFlatMessage} role="status">
             <p>{needsCorpusSettings
               ? configuredStandardFlatCount < 20
@@ -1220,7 +1220,7 @@ function CorpusFundModule({ onOpenSettings }: { onOpenSettings: () => void }) {
                 : t("All flats have received their configured Corpus Fund contribution for this month.")}</p>
             {needsCorpusSettings && <button type="button" className={styles.corpusSettingsShortcut} onClick={onOpenSettings}>{t("Open Settings")}</button>}
           </div>}
-          {corpusEntryMode === "expense" && <form className={styles.corpusModalBody}
+          {corpusEntryMode === "expense" && <ValidatedForm className={styles.corpusModalBody}
             onInvalidCapture={() => { saveAndAddAnotherRef.current = false; }} onSubmit={event => void saveCorpusExpense(event)}>
             <div className={styles.corpusCollectionGrid}>
               <label className={styles.corpusModalField}><span><Building2 size={15} />{t("Expense Category")} *</span>
@@ -1262,7 +1262,7 @@ function CorpusFundModule({ onOpenSettings }: { onOpenSettings: () => void }) {
                 </button>
               </div>
             </footer>
-          </form>}
+          </ValidatedForm>}
         </section>
       </div>}
       {deleteCorpusTarget && <div className={styles.corpusModalBackdrop} role="presentation"
@@ -1399,13 +1399,13 @@ function MaintenanceModule({
       const client = createAuthenticatedSupabaseBrowserClient();
       const { error: signInError } = await client.auth.signInWithPassword({ email, password });
       if (signInError) {
-        setNotice(signInError.message);
+        setNotice(t(signInErrorMessage(signInError)));
         return;
       }
       setNotice("");
       await onRefresh();
     } catch (caught) {
-      setNotice(caught instanceof Error ? caught.message : t("Sign in could not be completed."));
+      setNotice(t(signInErrorMessage(caught)));
     }
   }
 
@@ -1568,12 +1568,12 @@ function MaintenanceModule({
         <section className={styles.maintenanceNotice}>
           <h2>{t("Admin sign in required")}</h2>
           <p>{t(error.message)}</p>
-          <form className={styles.maintenanceSignIn} onSubmit={signIn}>
+          <ValidatedForm className={styles.maintenanceSignIn} onSubmit={signIn}>
             <label className={styles.field}><span>{t("Email address")}</span><input name="email" type="email" autoComplete="username" required /></label>
             <label className={styles.field}><span>{t("Password")}</span><input name="password" type="password" autoComplete="current-password" required /></label>
             {notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
             <button className={styles.primaryButton} type="submit">{t("Sign in")}</button>
-          </form>
+          </ValidatedForm>
         </section>
       )}
       {error && error.status !== 401 && <p className={`${styles.maintenanceNotice} ${styles.maintenanceError}`} role="alert">{t(error.message)}</p>}
@@ -1939,13 +1939,13 @@ export function FlatMaintenanceDialog({
         password: String(formData.get("password") ?? ""),
       });
       if (signInError) {
-        setNotice(signInError.message);
+        setNotice(t(signInErrorMessage(signInError)));
         return;
       }
       await onRefresh();
       setNotice(t("Signed in. Maintenance records are ready."));
     } catch (caught) {
-      setNotice(caught instanceof Error ? caught.message : t("Sign in could not be completed."));
+      setNotice(t(signInErrorMessage(caught)));
     } finally {
       setSigningIn(false);
     }
@@ -2042,13 +2042,13 @@ export function FlatMaintenanceDialog({
         <button className={styles.maintenanceDialogClose} onClick={onClose} aria-label={t("Close")}>×</button>
       </header>
       <div className={styles.maintenanceDialogBody}>
-      {authRequired && <form className={styles.maintenanceDialogSignIn} onSubmit={signIn}>
+      {authRequired && <ValidatedForm className={styles.maintenanceDialogSignIn} onSubmit={signIn}>
         <p>{t("Admin sign in required to load and save maintenance records.")}</p>
         <label><span>{t("Email address")}</span><input name="email" type="email" autoComplete="username" required /></label>
         <label><span>{t("Password")}</span><input name="password" type="password" autoComplete="current-password" required /></label>
         {notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
         <button type="submit" className={styles.primaryButton} disabled={signingIn}>{signingIn ? t("Signing in…") : t("Sign in")}</button>
-      </form>}
+      </ValidatedForm>}
       <div className={styles.maintenanceDialogInfoGrid}>
         <label className={styles.maintenanceDialogInfoCard}>
           <span className={styles.maintenanceInfoIcon}><Users size={22} /></span>
@@ -2077,7 +2077,7 @@ export function FlatMaintenanceDialog({
           <CalendarDays size={21} /><span><small>{t("Previous Dues")}</small><strong>{moneyFromPaise(record?.previousPendingPaise ?? 0n)}</strong></span>
         </article>
       </div>
-      <form id="flat-maintenance-form" className={`${styles.formGrid} ${styles.dialogForm}`} onSubmit={submitPayment}>
+      <ValidatedForm id="flat-maintenance-form" className={`${styles.formGrid} ${styles.dialogForm}`} onSubmit={submitPayment}>
         <label className={styles.field}>
           <span>{t("Amount Received")} *</span>
           <span className={styles.currencyInputGroup}>
@@ -2113,7 +2113,7 @@ export function FlatMaintenanceDialog({
           <input ref={proofInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={event => updateDraft({ proof: event.target.files?.[0] ?? null })} disabled={loading || savingPayment} />
         </label>
         <p className={`${styles.maintenanceBankNote} ${styles.fullField}`}><Building2 size={21} />{t("Maintenance payments are received directly in the society Bank Account.")}</p>
-      </form>
+      </ValidatedForm>
       {Boolean(record?.pendingPayments.length || record?.verifiedPayments.length) && <button
         type="button"
         className={styles.secondaryButton}
@@ -2239,7 +2239,7 @@ function StaffModule({
       {formOpen && (
         <section className={styles.card}>
           <div className={styles.cardHeading}><div><p className={styles.eyebrow}>{t("STAFF PAYMENT ENTRY")}</p><h2>{t("Record staff payment")}</h2></div></div>
-          <form className={styles.expenseForm} onSubmit={submitStaffPayment}>
+          <ValidatedForm className={styles.expenseForm} onSubmit={submitStaffPayment}>
             <section className={styles.expenseStep}>
               <ExpenseStepHeading icon={Users} title="Staff Details" />
               <div className={styles.expenseTwoColumns}>
@@ -2273,7 +2273,7 @@ function StaffModule({
               <p>{t("Preview only: staff payment data is not connected to live storage.")}</p>
               <button className={styles.expenseSubmitButton} type="submit"><Check size={16} />{t("Record payment")}</button>
             </div>
-          </form>
+          </ValidatedForm>
           {notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
         </section>
       )}
@@ -2324,7 +2324,7 @@ function AmcModule({ initialAction, items }: { initialAction: string | null; ite
       <div className={styles.noticeCard}><Bell size={17} /><div><strong>{t("Renewal reminder settings")}</strong><p>{t("No renewal schedules have been configured.")}</p></div></div>
       {formOpen && <section className={styles.card}>
         <div className={styles.cardHeading}><div><p className={styles.eyebrow}>{t("CONTRACT PAYMENT")}</p><h2>{t("Record AMC payment")}</h2></div></div>
-        <form className={styles.expenseForm} onSubmit={submitAmcPayment}>
+        <ValidatedForm className={styles.expenseForm} onSubmit={submitAmcPayment}>
           <section className={styles.expenseStep}>
             <ExpenseStepHeading icon={Wrench} title="Contract Details" />
             <label className={styles.field}><span>{t("Link contract")}</span>{items.length
@@ -2347,7 +2347,7 @@ function AmcModule({ initialAction, items }: { initialAction: string | null; ite
             <p>{t("Contract commitments and actual payments are tracked separately.")}</p>
             <button className={styles.expenseSubmitButton} type="submit"><Wallet size={16} />{t("Submit AMC payment")}</button>
           </div>
-        </form>
+        </ValidatedForm>
         {notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
       </section>}
       <div className={styles.assetGrid}>{items.map(item => <article className={styles.assetCard} key={item.name}>
@@ -2473,16 +2473,9 @@ function ExpenseModule({
   const [authRequired, setAuthRequired] = useState(false);
   const categoryNeedsStaff = category === "Staff Salary" || category === "Festival Mamulu";
   const categoryNeedsContract = category === "AMC Payment";
-  const tankerRatePaise = parseRupeesToPaise(tankerRateAmount);
-  const tankerCountValue = Number(tankerCount);
-  const tankerTotalPaise = tankerRatePaise !== null
-    && tankerRatePaise > 0n
-    && Number.isSafeInteger(tankerCountValue)
-    && tankerCountValue > 0
-    ? tankerRatePaise * BigInt(tankerCountValue)
-    : null;
+  const tankerTotalPaise = calculateTankerTotal(tankerRateAmount, tankerCount);
   const amountPaise = category === "Water Tanker"
-    ? tankerTotalPaise ?? parseRupeesToPaise(expenseAmount)
+    ? tankerRateAmount.trim() ? tankerTotalPaise : parseRupeesToPaise(expenseAmount)
     : parseRupeesToPaise(expenseAmount);
   const totalAmountValue = category === "Water Tanker" && tankerTotalPaise !== null
     ? paiseInputValue(tankerTotalPaise).replace(/,/g, "")
@@ -2585,14 +2578,14 @@ function ExpenseModule({
         password: String(form.get("password") ?? ""),
       });
       if (error) {
-        setNotice(error.message);
+        setNotice(t(signInErrorMessage(error)));
         return;
       }
       setAuthRequired(false);
       const refreshError = await refreshExpenses();
       setNotice([t("Signed in. Save the expense again to continue."), refreshError].filter(Boolean).join(" "));
     } catch (caught) {
-      setNotice(caught instanceof Error ? caught.message : t("Sign in could not be completed."));
+      setNotice(t(signInErrorMessage(caught)));
     }
   }
 
@@ -2713,13 +2706,13 @@ function ExpenseModule({
       {authRequired && <section className={styles.maintenanceNotice}>
         <h2>{t("Admin sign in required")}</h2>
         <p>{t("Sign in with an authorized apartment account to save expenses.")}</p>
-        <form className={styles.maintenanceSignIn} onSubmit={signIn}>
+        <ValidatedForm className={styles.maintenanceSignIn} onSubmit={signIn}>
           <label className={styles.field}><span>{t("Email address")}</span><input name="email" type="email" autoComplete="username" required /></label>
           <label className={styles.field}><span>{t("Password")}</span><input name="password" type="password" autoComplete="current-password" required /></label>
           <button className={styles.primaryButton} type="submit">{t("Sign in")}</button>
-        </form>
+        </ValidatedForm>
       </section>}
-      <form className={styles.expenseForm} onSubmit={submitExpense}>
+      <ValidatedForm className={styles.expenseForm} onSubmit={submitExpense}>
         <fieldset className={`${styles.expenseStep} ${styles.expenseStepWide} ${styles.expenseCategoryPicker}`}>
           <legend>{t("Select Expense Category")}</legend>
           <div className={styles.expenseCategoryGrid}>
@@ -2747,8 +2740,8 @@ function ExpenseModule({
               {category === "Water Tanker" && <>
                 <ExpenseStepHeading icon={Droplet} title="Water Tanker Details" />
                 <div className={styles.expenseThreeColumns}>
-                <label className={styles.field}><span className={styles.expenseIconLabel}><Droplet size={13} aria-hidden="true" />{t("Quantity (litres)")} <b className={styles.required}>*</b></span><input name="tankerQuantity" type="number" min="1" step="1" placeholder={t("Litres")} required /></label>
-                <label className={styles.field}><span className={styles.expenseIconLabel}><Truck size={13} aria-hidden="true" />{t("Number of tankers")} <b className={styles.required}>*</b></span><input name="tankerCount" type="number" min="1" step="1" value={tankerCount} onChange={event => setTankerCount(event.target.value)} required /></label>
+                <label className={styles.field}><span className={styles.expenseIconLabel}><Droplet size={13} aria-hidden="true" />{t("Quantity (litres)")} <b className={styles.required}>*</b></span><input name="tankerQuantity" type="number" min="1" max="99999999.99" step="1" placeholder={t("Litres")} required /></label>
+                <label className={styles.field}><span className={styles.expenseIconLabel}><Truck size={13} aria-hidden="true" />{t("Number of tankers")} <b className={styles.required}>*</b></span><input name="tankerCount" type="number" min="1" max="10000" step="1" value={tankerCount} onChange={event => setTankerCount(event.target.value)} required /></label>
                 <label className={styles.field}><span className={styles.expenseIconLabel}><Wallet size={13} aria-hidden="true" />{t("Rate per tanker (₹)")}</span><input name="tankerRate" type="number" min="0.01" step="0.01" value={tankerRateAmount} onChange={event => setTankerRateAmount(event.target.value)} placeholder="0.00" /></label>
                 </div>
               </>}
@@ -2771,7 +2764,7 @@ function ExpenseModule({
         <section className={styles.expenseStep}>
           <ExpenseStepHeading icon={CreditCard} title="Payment Details" />
           <div className={styles.expenseTwoColumns}>
-            <label className={styles.field}><span className={styles.expenseIconLabel}><Users size={13} aria-hidden="true" />{t("Paid to / Vendor")} <b className={styles.required}>*</b></span><input name="recipient" aria-label={category === "Water Tanker" ? t("Tanker supplier") : t("Paid to / Vendor")} placeholder={t("Enter vendor or recipient")} required /></label>
+            <label className={styles.field}><span className={styles.expenseIconLabel}><Users size={13} aria-hidden="true" />{t("Paid to / Vendor")} <b className={styles.required}>*</b></span><input name="recipient" maxLength={160} aria-label={category === "Water Tanker" ? t("Tanker supplier") : t("Paid to / Vendor")} placeholder={t("Enter vendor or recipient")} required /></label>
             <fieldset className={styles.expensePaymentMethod} disabled={saving}>
               <legend><span className={styles.expenseIconLabel}><CreditCard size={13} aria-hidden="true" />{t("Payment mode")} <b className={styles.required}>*</b></span></legend>
               <div className={styles.expensePaymentOptions}>
@@ -2801,7 +2794,15 @@ function ExpenseModule({
                 <label className={styles.field}><span className={styles.expenseIconLabel}><CalendarDays size={13} aria-hidden="true" />{t("Bill date")}</span><input name="billDate" type="date" value={billDate} onChange={event => setBillDate(event.target.value)} /></label>
               </div>
               <div className={styles.expenseUploadRow}>
-                <label className={styles.uploadDropzone} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); setFiles(Array.from(event.dataTransfer.files)); }}><Upload size={25} /><strong>{t("Upload Bill / Invoice")}</strong><small>{t("Drag & drop or click to select")}</small><small>{t("JPG, PNG or PDF · Max 10 MB")}</small><input name="attachments" type="file" aria-label={t("Upload Bill / Invoice")} accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" multiple required onChange={event => setFiles(Array.from(event.target.files ?? []))} /></label>
+                <label className={styles.uploadDropzone} onDragOver={event => event.preventDefault()} onDrop={event => {
+                  event.preventDefault();
+                  const input = event.currentTarget.querySelector<HTMLInputElement>('input[type="file"]');
+                  if (input) {
+                    input.files = event.dataTransfer.files;
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                  }
+                  setFiles(Array.from(event.dataTransfer.files));
+                }}><Upload size={25} /><strong>{t("Upload Bill / Invoice")}</strong><small>{t("Drag & drop or click to select")}</small><small>{t("JPG, PNG or PDF · Max 10 MB")}</small><input name="attachments" type="file" aria-label={t("Upload Bill / Invoice")} accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" multiple required onChange={event => setFiles(Array.from(event.target.files ?? []))} /></label>
                 <div className={styles.expenseUploadInfo}>
                   <p><CheckCircle2 size={14} />{t("Upload clear bill (Photo or PDF)")}</p>
                   <p><CheckCircle2 size={14} />{t("Supports JPG, PNG, PDF")}</p>
@@ -2827,11 +2828,11 @@ function ExpenseModule({
           <div><button type="submit" className={styles.expenseSubmitButton} disabled={saving}><CheckCircle2 size={16} />{saving ? t("Saving…") : t("Save Expense")}</button></div>
         </div>
         {notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
-      </form>
+      </ValidatedForm>
       </>}
       {!showExpenseForm && notice && <p className={styles.inlineNotice} role="status">{notice}</p>}
       {editTarget && <div className={styles.dialogBackdrop}>
-        <form className={styles.dialog} onSubmit={submitExpenseEdit} aria-labelledby="expense-edit-title">
+        <ValidatedForm className={styles.dialog} onSubmit={submitExpenseEdit} aria-labelledby="expense-edit-title">
           <h2 id="expense-edit-title">{t("Edit expense")}</h2>
           <label className={styles.field}><span>{t("Expense category")}</span><select value={editCategory} onChange={event => setEditCategory(event.target.value)}>
             {["Water Tanker", "Electricity", "Staff Salary", "Festival Mamulu", "AMC Payment", "Repairs", "Other"].map(option => <option value={option} key={option}>{t(option)}</option>)}
@@ -2844,7 +2845,7 @@ function ExpenseModule({
             <button type="button" className={styles.secondaryButton} disabled={editingExpense} onClick={() => setEditTarget(null)}>{t("Cancel")}</button>
             <button type="submit" className={styles.primaryButton} disabled={editingExpense}>{editingExpense ? t("Saving…") : t("Save changes")}</button>
           </div>
-        </form>
+        </ValidatedForm>
       </div>}
       {deleteTarget && <div className={styles.dialogBackdrop}>
         <section

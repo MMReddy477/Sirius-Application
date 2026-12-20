@@ -10,6 +10,7 @@ html{scroll-behavior:smooth}
 body{margin:0;font-family:Arial,"Noto Sans Telugu",sans-serif;color:var(--text);background:#fff}
 button,input{font:inherit}
 button,a{cursor:pointer}
+form input[aria-invalid="true"],form select[aria-invalid="true"],form textarea[aria-invalid="true"]{border-color:#dc5268!important;outline:2px solid #dc526838;outline-offset:1px}
 .public-page{min-height:100vh;background:#fff}
 .topbar{height:82px;display:flex;align-items:center;justify-content:space-between;padding:0 6.5%;border-bottom:1px solid rgba(22,60,54,.08);background:rgba(255,255,255,.96);position:relative;z-index:20}
 .logo-wrap{display:flex;align-items:center;gap:10px}

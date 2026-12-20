@@ -7,9 +7,9 @@ import type { FormEvent } from "react";
 import {
   ArrowDownLeft, ArrowLeft, ArrowRight, Bell, Building2, Coins,
   CalendarDays, CarFront, ChartNoAxesCombined, Check, ChevronDown, ChevronLeft,
-  ChevronRight, CreditCard, Eye, EyeOff, FileText,
+  ChevronRight, CreditCard, FileText,
   House, Menu, Megaphone, MessageSquareWarning, Minus,
-  LockKeyhole, LogIn, Mail, Moon, MoreHorizontal, ReceiptText, Search, Settings, ShieldCheck,
+  Moon, MoreHorizontal, ReceiptText, Search, Settings, ShieldCheck,
   Sun, UserRound, Users, Wallet, Wrench, X, Truck, CloudUpload, FileSpreadsheet, Droplet, Zap, Landmark,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -26,6 +26,9 @@ import { useLanguage } from "@/src/lib/language";
 import { createAuthenticatedSupabaseBrowserClient } from "@/src/lib/supabase/browser";
 import AdminReports from "./AdminReports";
 import SettingsModule from "./SettingsModule";
+import AdminLogin, { type LoginResult, type LoginStyle } from "./AdminLogin";
+import { signInErrorMessage } from "@/src/lib/forms/auth-errors";
+import { financeUpdatedEvent } from "@/src/lib/finance/updates";
 import AccountingModules, {
   FlatMaintenanceDialog,
   type AccountingModuleKey,
@@ -149,7 +152,7 @@ function isAccountingModule(module: ModuleKey): module is AccountingModuleKey {
 
 const accountingModules = new Set<string>(["maintenance", "staff", "assets", "expenditure", "water", "public", "documents", "corpus"]);
 
-export default function AdminDashboard({ initialFreshLoginRequired = false }: { initialFreshLoginRequired?: boolean }) {
+export default function AdminDashboard({ initialFreshLoginRequired = false, loginStyle = "combined" }: { initialFreshLoginRequired?: boolean; loginStyle?: LoginStyle }) {
   const router = useRouter();
   const { language, locale, setLanguage, t } = useLanguage();
   const [activeModule, setActiveModule] = useState<ModuleKey>("dashboard");
@@ -162,7 +165,6 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
   const [signingOut, setSigningOut] = useState(false);
   const [signInError, setSignInError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [rememberMe, setRememberMe] = useState<boolean | null>(null);
   const [signInHelp, setSignInHelp] = useState("");
@@ -186,6 +188,11 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
     month: string; status: "ready" | "error"; summary: AdminFinancialSummary | null;
   } | null>(null);
   const [summaryRefresh, setSummaryRefresh] = useState(0);
+  useEffect(() => {
+    const refresh = () => setSummaryRefresh(value => value + 1);
+    window.addEventListener(financeUpdatedEvent, refresh);
+    return () => window.removeEventListener(financeUpdatedEvent, refresh);
+  }, []);
   const [expenseResponse, setExpenseResponse] = useState<{ month: string; records: ExpenseApiRecord[] } | null>(null);
   const [expenseLoadError, setExpenseLoadError] = useState<{ month: string; message: string } | null>(null);
   const selectedMonth = selectedMonthNumber && selectedYear
@@ -263,7 +270,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
         });
       });
     return () => { active = false; };
-  }, [activeModule, selectedMonth, t]);
+  }, [activeModule, selectedMonth, summaryRefresh, t]);
 
   useEffect(() => {
     if (!query) return;
@@ -289,7 +296,7 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
         setFinancialResponse({ query, status: "error", snapshot: null, history: [] });
       });
     return () => controller.abort();
-  }, [query]);
+  }, [query, summaryRefresh]);
 
   useEffect(() => {
     if (activeModule !== "dashboard" || !selectedMonth || !maintenance.userId) return;
@@ -465,8 +472,9 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
     }
   }
 
-  async function signIn(event: FormEvent<HTMLFormElement>) {
+  async function signIn(event: FormEvent<HTMLFormElement>): Promise<LoginResult> {
     event.preventDefault();
+    if (signingIn) return "error";
     setSigningIn(true);
     setSignInError("");
     setSignInHelp("");
@@ -494,8 +502,12 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
       } catch {
         setSignInHelp(t("Your sign-in email could not be remembered on this device."));
       }
+      return "success";
     } catch (caught) {
-      setSignInError(caught instanceof Error ? caught.message : t("Sign in could not be completed."));
+      setSignInError(t(signInErrorMessage(caught)));
+      const invalidCredentials = caught && typeof caught === "object" && "code" in caught && caught.code === "invalid_credentials"
+        || caught instanceof Error && caught.message === "Invalid login credentials";
+      return invalidCredentials ? "invalid" : "error";
     } finally {
       setSigningIn(false);
     }
@@ -530,95 +542,27 @@ export default function AdminDashboard({ initialFreshLoginRequired = false }: { 
   if (requiresAdminAuthentication) {
     const supabaseUnavailable = authenticationError?.code === "supabase_not_configured";
     const authNotice = signInError || (
-      freshLoginRequired
-        ? t("Enter your password to start a fresh admin session.")
-        : !authenticationError
-        ? t("Admin access could not be verified.")
+      !authenticationError
+        ? freshLoginRequired ? "" : t("Admin access could not be verified.")
         : authenticationError.status === 403
           ? t("This account does not have Admin access.")
           : authenticationError.status === 401 ? "" : authenticationError.message
     );
     return (
-      <main className={styles.authGate} lang={language}>
-        <section className={styles.authPromo}>
-          <svg className={styles.authIllustration} viewBox="0 0 680 600" fill="none" aria-hidden="true">
-            <g stroke="#c4a746" strokeWidth="2" fill="#062d27" fillOpacity=".7">
-              <path d="M94 506V282l108-61v285Z" />
-              <path d="M202 506V144l140-95 139 87v370Z" />
-              <path d="M481 506V270l112 63v173Z" />
-            </g>
-            <g fill="#d9b746" fillOpacity=".34">
-              <rect x="119" y="303" width="12" height="27" /><rect x="158" y="280" width="12" height="27" />
-              <rect x="229" y="171" width="14" height="27" /><rect x="270" y="142" width="14" height="27" />
-              <rect x="311" y="114" width="14" height="27" /><rect x="352" y="142" width="14" height="27" />
-              <rect x="393" y="170" width="14" height="27" /><rect x="229" y="224" width="14" height="27" />
-              <rect x="270" y="195" width="14" height="27" /><rect x="311" y="167" width="14" height="27" />
-              <rect x="352" y="195" width="14" height="27" /><rect x="393" y="223" width="14" height="27" />
-              <rect x="229" y="277" width="14" height="27" /><rect x="270" y="248" width="14" height="27" />
-              <rect x="311" y="220" width="14" height="27" /><rect x="352" y="248" width="14" height="27" />
-              <rect x="393" y="276" width="14" height="27" />
-            </g>
-            <path d="M44 506h584M94 506V282l108-61v285M202 506V144l140-95 139 87v370M341 51v455M481 506V270l112 63v173" />
-            <path d="M124 313v25m0 29v25m0 29v25m0 29v25m116-296v24m0 30v24m0 30v24m0 30v24m0 30v24m0 30v24m101-344v24m0 30v24m0 30v24m0 30v24m0 30v24m0 30v24m0 30v24m101-334v24m0 30v24m0 30v24m0 30v24m0 30v24m0 30v24m84-184v25m0 30v25m0 30v25m0 30v25" />
-          </svg>
-          <div className={styles.authPromoBrand}>
-            <svg width="96" height="96" viewBox="0 0 96 96" fill="none" aria-hidden="true">
-              <path d="M8 84h80M16 84V43l19-11v52M35 84V19l14-10 15 10v65M64 84V46l16 10v28" stroke="currentColor" strokeWidth="4" strokeLinejoin="round" />
-              <path d="M25 49v5m0 9v5m0 9v5m19-51v5m10-5v5m-10 9v5m10-5v5m-10 9v5m10-5v5m-10 9v5m10-5v5m19-16v5m10 1v5m-10 4v5m10 1v5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-            <h2>MY ABODE<br /><strong>THE SIRIUS</strong></h2>
-            <p>{t("Apartment Management System")}</p>
-          </div>
-          <div className={styles.authFeatures} role="list" aria-label={t("Admin features")}>
-            <div role="listitem"><Building2 size={24} /><span>{t("Maintenance")}</span></div>
-            <div role="listitem"><ReceiptText size={24} /><span>{t("Expenses")}</span></div>
-            <div role="listitem"><Users size={24} /><span>{t("Residents")}</span></div>
-            <div role="listitem"><ChartNoAxesCombined size={24} /><span>{t("Reports")}</span></div>
-          </div>
-        </section>
-        <section className={styles.authMain}>
-          <div className={styles.authCard}>
-            <Link className={styles.authBackLink} href="/">
-              <ArrowLeft size={16} aria-hidden="true" />
-              {t("Back to public page")}
-            </Link>
-            <p className={styles.authEyebrow}>{t("Authentication")}</p>
-            <header className={styles.authHeading}>
-              <span><ShieldCheck size={34} aria-hidden="true" /></span>
-              <div><h1>{t("Admin Login")}</h1><p>{t("Sign in to manage society operations")}</p></div>
-            </header>
-            <form className={styles.authForm} onSubmit={signIn}>
-              <label className={styles.authInput}>
-                <Mail size={21} aria-hidden="true" />
-                <input name="email" type="email" aria-label={t("Email address")} placeholder={t("Admin email address")} autoComplete="username" value={adminEmail ?? rememberedAdminEmail} onChange={event => setAdminEmail(event.target.value)} required />
-              </label>
-              <label className={styles.authInput}>
-                <LockKeyhole size={21} aria-hidden="true" />
-                <input name="password" type={showPassword ? "text" : "password"} aria-label={t("Password")} placeholder={t("Password")} autoComplete="current-password" required />
-                <button type="button" className={styles.authPasswordToggle} aria-label={t(showPassword ? "Hide password" : "Show password")} onClick={() => setShowPassword(value => !value)}>
-                  {showPassword ? <Eye size={20} /> : <EyeOff size={20} />}
-                </button>
-              </label>
-              <div className={styles.authOptions}>
-                <label className={styles.authRemember}>
-                  <input type="checkbox" checked={rememberMe ?? Boolean(rememberedAdminEmail)} onChange={event => setRememberMe(event.target.checked)} />
-                  <span>{t("Remember me")}</span>
-                </label>
-                <button className={styles.authForgot} type="button" onClick={showPasswordResetHelp}>{t("Forgot password?")}</button>
-              </div>
-              {authNotice && <p className={styles.authError} role="alert">{authNotice}</p>}
-              {signInHelp && <p className={styles.authHelp} role="status">{signInHelp}</p>}
-              <button className={styles.authSubmit} type="submit" disabled={signingIn || supabaseUnavailable}>
-                <LogIn size={19} aria-hidden="true" />{signingIn ? t("Signing in…") : t("Sign In")}
-              </button>
-            </form>
-            <footer className={styles.authFooter}>
-              <Building2 size={32} aria-hidden="true" />
-              <div><strong>MY ABODE THE SIRIUS</strong><span>{t("Residential Apartment Society")}</span></div>
-            </footer>
-          </div>
-        </section>
-      </main>
+      <AdminLogin
+        variant={loginStyle}
+        email={adminEmail ?? rememberedAdminEmail}
+        onEmailChange={setAdminEmail}
+        rememberMe={rememberMe ?? Boolean(rememberedAdminEmail)}
+        onRememberChange={setRememberMe}
+        signingIn={signingIn}
+        unavailable={supabaseUnavailable}
+        notice={authNotice}
+        onClearNotice={() => { setSignInError(""); setSignInHelp(""); }}
+        help={signInHelp}
+        onResetHelp={showPasswordResetHelp}
+        onSubmit={signIn}
+      />
     );
   }
 

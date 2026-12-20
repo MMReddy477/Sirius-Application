@@ -1,6 +1,9 @@
 # Tasks
 
 ## Complete
+- Remove the requested login footer, feature, contact and hint content; make the actual fresh-login form fit one screen at seven phone sizes in both languages and preserve the top Back link and touch controls
+- Fix extension-added login attribute hydration warnings, refine the combined emerald/mint phone design, open the login immediately over a blurred public dashboard, keep Back to public page at the top, and verify Close/Escape/focus trapping with twelve focused browser checks
+- Combine all three supplied login videos into one default mobile-first Admin login, retaining separate reference previews; verify 320/390px layouts, password visibility, invalid-credential animation/focus, service-error handling, keyboard/reduced-motion behavior and existing sign-in protection
 - Fix Admin month-dependent financial labels and totals with a protected apartment-scoped summary, exact-paise previous-balance carry-forward, India-time boundaries, complete pagination, refresh and stale-response protection, empty zeros and retry errors; verify calculation/API and month-switching browser regressions
 - Rename the Admin income summary to Bank Interest Received in English/Telugu and fix mobile module-header overlap; verify Expenses & Bills and Corpus Fund at four widths in both languages, plus the existing dashboard, account and payment shortcut checks
 - Refine the supplied mobile Admin dashboard design and retain Pay Watchman and AMC Payment beneath the expense/tanker quick actions; verify both forms, phone widths, tablet layout, and Telugu navigation with six focused browser checks

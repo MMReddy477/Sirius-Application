@@ -1,3 +1,5 @@
+import { notifyFinanceUpdated } from "./updates";
+
 export class ExpenseRequestError extends Error {
   constructor(
     message: string,
@@ -82,6 +84,7 @@ export async function saveExpense(form: FormData) {
   if (!payload.expenseId) {
     throw new ExpenseRequestError("The expense service did not confirm the saved record.", response.status, "invalid_response");
   }
+  notifyFinanceUpdated();
   return payload.expenseId;
 }
 
@@ -101,6 +104,7 @@ export async function updateExpense(input: {
   if (payload.updated !== true) {
     throw new ExpenseRequestError("The expense service did not confirm the update.", response.status, "invalid_response");
   }
+  notifyFinanceUpdated();
 }
 
 export async function deleteExpense(expenseId: string): Promise<{ storageCleanupWarning?: string }> {
@@ -113,5 +117,6 @@ export async function deleteExpense(expenseId: string): Promise<{ storageCleanup
   if (payload.deleted !== true) {
     throw new ExpenseRequestError("The expense service did not confirm record deletion.", response.status, "invalid_response");
   }
+  notifyFinanceUpdated();
   return payload;
 }

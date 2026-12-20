@@ -263,7 +263,6 @@ test("Admin login page returns to the public page at all viewport sizes", async 
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Admin Login" })).toBeVisible();
   await expect(page.getByText("Sign in to manage society operations")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Admin features" }).getByRole("listitem")).toHaveCount(4);
   await expect(page.getByLabel("Email address")).toBeVisible();
   const password = page.getByRole("textbox", { name: "Password" });
   await expect(password).toBeVisible();
@@ -497,7 +496,7 @@ test("Admin Login from the public page requires a fresh password even with an ac
     await maintenanceStarted;
     await expect(page.getByRole("heading", { name: "Admin Login" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Password" })).toBeVisible();
-    await expect(page.getByRole("alert").filter({ hasText: "Enter your password to start a fresh admin session." })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Dashboard Select Month" })).toHaveCount(0);
   } finally {
     releaseMaintenance();
@@ -1574,6 +1573,42 @@ test("saved maintenance rate syncs to both pages and payment saves mark the amou
   await expect(page.getByRole("status").filter({ hasText: "Settings saved to the shared apartment database." })).toBeVisible();
   releaseHeldSettingsRead?.();
   await expect(page.getByLabel("Monthly Maintenance Amount (₹) *")).toHaveValue("5000.00");
+});
+
+test("expense form validates details, uploads and exact live tanker totals before saving", async ({ page }) => {
+  await mockMaintenanceApi(page);
+  let writes = 0;
+  await page.route("**/api/admin/expenses", route => {
+    if (route.request().method() !== "GET") writes += 1;
+    return route.fulfill({ json: { expenses: [] } });
+  });
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Add Expense", exact: true }).click();
+  await page.getByLabel("Quantity (litres)").fill("10000");
+  const count = page.getByLabel("Number of tankers");
+  const rate = page.getByLabel("Rate per tanker (₹)");
+  const amount = page.getByLabel("Total Amount (₹)");
+  await rate.fill("4500.25");
+  await count.fill("2");
+  await expect(amount).toHaveValue("9000.5");
+  await count.fill("3");
+  await expect(amount).toHaveValue("13500.75");
+  await count.fill("1.5");
+  await page.getByLabel("Tanker supplier").fill("   ");
+  const upload = page.getByLabel("Upload Bill / Invoice");
+  await upload.setInputFiles({ name: "bill.txt", mimeType: "text/plain", buffer: Buffer.from("unsupported") });
+  await page.getByRole("button", { name: "Save Expense", exact: true }).click();
+  await expect(page.getByTestId("form-errors")).toContainText("Enter a whole number.");
+  await expect(page.getByTestId("form-errors")).toContainText("This field is required.");
+  await expect(page.getByTestId("form-errors")).toContainText("Choose a supported file type.");
+  expect(writes).toBe(0);
+  await count.fill("2");
+  await page.getByLabel("Tanker supplier").fill("Water supplier");
+  await upload.setInputFiles({ name: "bill.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 fixture") });
+  await expect(page.getByTestId("form-errors")).toHaveCount(0);
+  await expect(amount).toHaveValue("9000.5");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("expense entry posts directly and preserves private attachments", async ({ page }) => {

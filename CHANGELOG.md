@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-20
+- Removed login contact, keyboard/readiness hints, tagline, module labels and society footer at the user's request. Adapted spacing and decorative waves to phone height so the actual fresh-login route fits one screen at seven portrait phone sizes in English and Telugu, keeping Back at the top. Verified thirteen focused browser checks, TypeScript and lint; rechecked the full phone matrix after tightening the smallest heading layout.
+- Refined the combined login to emerald, mint and soft lime, with larger phone controls and a full-width mobile sign-in action. Replaced the full-screen combined intro with an immediately usable dialog over the blurred public dashboard; kept Back to public page at the top and added Close, Escape and keyboard focus trapping.
+- Scoped hydration tolerance to native login controls for browser-extension `fdprocessedid` attributes. Verified twelve focused Playwright checks, including simulated extension injection, actual public-to-admin mobile launch, top Back navigation, phone fit, password errors, reduced motion and authorization; TypeScript and lint pass.
+- Rebuilt the Admin login from three supplied video references and combined their dark card, blue wave introduction, green moving button and falling password dots into one default screen, with mobile layouts and reduced-motion support.
+- Preserved Supabase password authentication, remembered email, password visibility, reset guidance, language selection, public navigation and protected administrator access. Only invalid credentials clear the password and trigger dots; service failures retain it.
+- Added a comparison page at `/login-designs` with the combined mobile preview first and retained the three individual reference designs. Optional social-provider controls in the wave reference remain disabled.
+- Verified nine focused Playwright checks covering phone layouts, login controls, invalid credentials, service errors, moving-button behavior, reduced motion and existing authorization/fresh-login regressions; TypeScript and lint pass.
+
 ## 2026-12-19
 - Fixed Admin month selection: phone cards now name the previous balance month and selected maintenance/expense month, including December-to-January year changes.
 - Added an apartment-scoped, authenticated financial-summary endpoint using verified receipts, posted/approved expenses, approved income and ledger reversals. Balances carry all earlier saved cash flows forward using exact paise and Asia/Kolkata receipt dates; all database pages are read. Successfully loaded empty totals show zero; read failures show a retry action.

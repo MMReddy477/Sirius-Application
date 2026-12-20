@@ -1,0 +1,231 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/admin/maintenance**", route => route.fulfill({
+    status: 401, json: { error: { code: "sign_in_required", message: "Sign in required." } },
+  }));
+});
+
+test("login starts without an error and validates fields before contacting authentication", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/auth/v1/token**", route => { attempts += 1; return route.abort(); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin?reauth=1");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  const email = page.getByLabel("Email address", { exact: true });
+  const password = page.getByLabel("Password", { exact: true });
+  await email.fill("wrong-email");
+  await password.fill("preview-password");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(page.getByTestId("form-errors")).toContainText("Enter a valid email address.");
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await expect(email).toBeFocused();
+  await email.fill("admin@example.com");
+  await expect(page.getByTestId("form-errors")).toHaveCount(0);
+  await password.fill("");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(page.getByTestId("form-errors")).toContainText("Password: This field is required.");
+  await expect(password).toBeFocused();
+  await page.getByRole("button", { name: "Switch to Telugu" }).click();
+  await expect(page.getByTestId("form-errors")).toContainText("ఈ వివరాన్ని నమోదు చేయాలి.");
+  expect(attempts).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/login-validation-mobile.png", fullPage: true });
+});
+
+test("login tolerates extension-added control attributes during hydration", async ({ page }) => {
+  const hydrationErrors: string[] = [];
+  page.on("console", message => {
+    if (message.type() === "error" && /hydrat|server rendered|didn't match/i.test(message.text())) hydrationErrors.push(message.text());
+  });
+  page.on("pageerror", error => hydrationErrors.push(error.message));
+  await page.addInitScript(() => {
+    // Run like an extension content script: mark controls as the HTML parser
+    // adds them, before the app's client scripts attach React handlers.
+    const markControls = (node: Node) => {
+      if (!(node instanceof Element)) return;
+      if (node.matches("input, button")) node.setAttribute("fdprocessedid", "extension-test");
+      node.querySelectorAll("input, button").forEach(control => control.setAttribute("fdprocessedid", "extension-test"));
+    };
+    new MutationObserver(records => {
+      records.forEach(record => record.addedNodes.forEach(markControls));
+    }).observe(document, { childList: true, subtree: true });
+    document.querySelectorAll("input, button").forEach(markControls);
+  });
+  const hydrationFinished = page.waitForResponse(response => response.url().includes("/api/admin/maintenance"));
+  await page.goto("/admin?preview=1");
+  await hydrationFinished;
+  const password = page.getByLabel("Password", { exact: true });
+  await expect(password).toHaveAttribute("fdprocessedid", "extension-test");
+  await password.fill("Local-preview-only");
+  await page.getByRole("button", { name: "Show password", exact: true }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  expect(await page.locator('input[fdprocessedid="extension-test"], button[fdprocessedid="extension-test"]').count()).toBeGreaterThan(4);
+  expect(hydrationErrors).toEqual([]);
+});
+
+test("emerald mobile login fits the phone and offers large touch controls", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin?preview=1");
+  await page.getByLabel("Email address", { exact: true }).fill("preview@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("Local-preview-only");
+  const submit = page.getByRole("button", { name: "Sign In", exact: true });
+  const bounds = await submit.boundingBox();
+  expect(bounds?.width).toBeGreaterThan(250);
+  expect(bounds?.height).toBeGreaterThanOrEqual(44);
+  expect((await page.getByLabel("Email address", { exact: true }).boundingBox())?.height).toBeGreaterThanOrEqual(47);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+  await page.screenshot({ path: "test-results/login-emerald-mobile.png", fullPage: true });
+  await page.getByRole("button", { name: "Switch to Telugu" }).click();
+  await expect(page.getByRole("dialog")).toHaveAttribute("lang", "te");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/login-emerald-mobile-telugu.png", fullPage: true });
+});
+
+test("normal mobile login stays on one screen in English and Telugu", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/admin?reauth=1");
+  const dialog = page.getByRole("dialog");
+  for (const language of ["en", "te"]) {
+    if (language === "te") await page.getByRole("button", { name: "Switch to Telugu" }).click();
+    for (const viewport of [
+      { width: 320, height: 568 }, { width: 320, height: 640 },
+      { width: 360, height: 640 }, { width: 375, height: 667 },
+      { width: 360, height: 740 }, { width: 390, height: 844 },
+      { width: 430, height: 932 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const layout = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight,
+        viewportWidth: innerWidth, viewportHeight: innerHeight,
+      }));
+      expect(layout.width, `${language} horizontal fit at ${viewport.width}×${viewport.height}`).toBeLessThanOrEqual(layout.viewportWidth);
+      expect(layout.height, `${language} vertical fit at ${viewport.width}×${viewport.height}`).toBeLessThanOrEqual(layout.viewportHeight);
+      const submit = await dialog.locator('button[type="submit"]').boundingBox();
+      expect(submit).not.toBeNull();
+      expect(submit!.y + submit!.height).toBeLessThanOrEqual(viewport.height);
+      expect(submit!.height).toBeGreaterThanOrEqual(44);
+      if (viewport.width === 390 || viewport.height === 568) await page.screenshot({ path: `test-results/login-one-screen-${language}-${viewport.width}.png`, fullPage: true });
+    }
+  }
+  await expect(dialog.getByText("Contact administrator", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("list", { name: "Admin features" })).toHaveCount(0);
+});
+
+test("combined login and reference designs fit narrow phones and preserve password controls", async ({ page }) => {
+  for (const variant of ["combined", "dark", "green", "wave"]) {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`/admin?login=${variant}&reauth=1`);
+      if (variant === "combined" || variant === "wave") await expect(page.getByTestId("login-intro")).toBeHidden();
+      await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
+      const password = page.getByLabel("Password", { exact: true });
+      await password.fill("Local-preview-only");
+      await page.getByRole("button", { name: "Show password", exact: true }).click();
+      await expect(password).toHaveAttribute("type", "text");
+      await page.getByRole("button", { name: "Hide password", exact: true }).click();
+      await expect(password).toHaveAttribute("type", "password");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: `test-results/login-${variant}-${width}.png`, fullPage: true });
+    }
+  }
+});
+
+test("incorrect credentials drop masked dots, clear the password, and keep admin protected", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/auth/v1/token**", route => route.fulfill({
+    status: 400, headers: { "x-supabase-api-version": "2024-01-01" }, json: { code: "invalid_credentials", msg: "Invalid login credentials" },
+  }));
+  await page.goto("/admin?preview=1");
+  await page.getByLabel("Email address", { exact: true }).fill("preview@example.com");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill("Incorrect-preview");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(page.locator("#login-notice")).toHaveText("Incorrect email or password. Please try again.");
+  await expect(password).toHaveValue("");
+  await expect(password).toBeFocused();
+  await expect(page.getByTestId("password-drops").locator("i")).toHaveCount(17);
+  await expect(page.getByRole("heading", { name: "Admin Login" })).toBeVisible();
+  await expect(page.getByTestId("password-drops")).toHaveCount(0);
+  await password.fill("Corrected-preview");
+  await expect(page.locator("#login-notice")).toHaveCount(0);
+  await expect(password).not.toHaveAttribute("aria-invalid", "true");
+});
+
+test("service errors preserve the password and never trigger wrong-password animation", async ({ page }) => {
+  await page.route("**/auth/v1/token**", route => route.fulfill({
+    status: 429, json: { code: "over_request_rate_limit", msg: "Please try again later." },
+  }));
+  await page.goto("/admin?login=dark&reauth=1");
+  await page.getByLabel("Email address", { exact: true }).fill("preview@example.com");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill("Local-preview-only");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(page.locator("#login-notice")).toHaveText("Too many sign-in attempts. Please wait a few minutes and try again.");
+  await expect(password).toHaveValue("Local-preview-only");
+  await expect(page.getByTestId("password-drops")).toHaveCount(0);
+});
+
+test("green button settles for valid fields and keyboard focus", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin?login=green&reauth=1");
+  const button = page.getByRole("button", { name: "Sign In", exact: true });
+  const initial = await button.boundingBox();
+  if (!initial) throw new Error("Sign-in button missing");
+  await page.mouse.move(initial.x + initial.width / 2 - 20, initial.y + initial.height / 2);
+  await expect.poll(async () => (await button.boundingBox())?.x).not.toBe(initial.x);
+  await button.focus();
+  await expect.poll(async () => Math.abs(((await button.boundingBox())?.x ?? 0) - initial.x)).toBeLessThan(2);
+  await page.getByLabel("Email address", { exact: true }).fill("preview@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("Local-preview-only");
+  await expect(page.getByTestId("signin-track")).toHaveAttribute("data-ready", "true");
+  await expect.poll(async () => Math.abs(((await button.boundingBox())?.x ?? 0) - initial.x)).toBeLessThan(2);
+});
+
+test("wave introduction respects reduced motion and social actions stay unavailable", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/admin?login=wave&reauth=1");
+  await expect(page.getByRole("heading", { name: "Welcome Back" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Google sign-in unavailable" })).toBeDisabled();
+  expect(await page.locator("main").evaluate(element => {
+    const splash = element.querySelector(':scope > [aria-hidden="true"]');
+    return splash ? getComputedStyle(splash).display : null;
+  })).toBe("none");
+});
+
+test("comparison page leads with the combined mobile login and keeps the references", async ({ page }) => {
+  await page.goto("/login-designs");
+  await expect(page.locator("iframe")).toHaveCount(4);
+  await expect(page.getByRole("heading", { name: "Combined mobile login", exact: true })).toBeVisible();
+  for (const title of ["Password drop", "Catch the button", "Welcome in waves"]) {
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  }
+});
+
+test("mobile Admin Login opens over the public page immediately and keeps Back at the top", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/public/financial**", route => route.fulfill({ json: { snapshot: null, history: [] } }));
+  await page.route("**/api/public/corpus-fund**", route => route.fulfill({ json: { ratePaisePerSqFt: "0", flats: [] } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Admin Login", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\?reauth=1$/);
+  const dialog = page.getByRole("dialog", { name: "Admin Login", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId("login-intro")).toHaveCount(0);
+  await expect(page.getByTestId("community-login-backdrop")).toHaveAttribute("inert", "");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill("Local-preview-only");
+  await expect(password).toHaveValue("Local-preview-only");
+  const back = page.getByRole("link", { name: "Back to public page", exact: true });
+  await expect(back).toBeVisible();
+  expect((await back.boundingBox())?.y).toBeLessThan(60);
+  const last = page.getByRole("button", { name: "Sign In", exact: true });
+  await last.focus();
+  await page.keyboard.press("Tab");
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("dialog", { name: "Admin Login", exact: true })).toHaveCount(0);
+});

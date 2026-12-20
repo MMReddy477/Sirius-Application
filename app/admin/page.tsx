@@ -6,11 +6,15 @@ import AdminDashboard from "./AdminDashboard";
 
 function AdminDashboardRoute() {
   const searchParams = useSearchParams();
-  const freshLoginRequired = searchParams.get("reauth") === "1";
+  const designPreview = searchParams.get("preview") === "1";
+  const freshLoginRequired = designPreview || searchParams.get("reauth") === "1";
+  const requestedStyle = searchParams.get("login");
+  const loginStyle = requestedStyle === "green" || requestedStyle === "wave" || requestedStyle === "dark" ? requestedStyle : "combined";
   return (
     <AdminDashboard
       key={freshLoginRequired ? "fresh-login" : "admin"}
       initialFreshLoginRequired={freshLoginRequired}
+      loginStyle={loginStyle}
     />
   );
 }
