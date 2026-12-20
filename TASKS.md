@@ -1,6 +1,7 @@
 # Tasks
 
 ## Complete
+- Rebuild the mobile Public Page (`<= 650px`) in an obsidian-emerald floating-glass aesthetic aligned with the combined Admin login, add active-tab state to the floating mobile dock, and verify TypeScript, ESLint, 33 unit tests, 5 focused Playwright checks, and 320–430px EN/TE overflow and header geometry
 - Remove the requested login footer, feature, contact and hint content; make the actual fresh-login form fit one screen at seven phone sizes in both languages and preserve the top Back link and touch controls
 - Fix extension-added login attribute hydration warnings, refine the combined emerald/mint phone design, open the login immediately over a blurred public dashboard, keep Back to public page at the top, and verify Close/Escape/focus trapping with twelve focused browser checks
 - Combine all three supplied login videos into one default mobile-first Admin login, retaining separate reference previews; verify 320/390px layouts, password visibility, invalid-credential animation/focus, service-error handling, keyboard/reduced-motion behavior and existing sign-in protection

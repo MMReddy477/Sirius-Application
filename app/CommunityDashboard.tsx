@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeIndianRupee, Bell, Building2, CalendarDays, ChartColumnIncreasing, ChartPie, Check, ChevronDown, Clock3, FileDown, FileText, HandCoins, Handshake, HeartHandshake, History as HistoryIcon, House, Layers, Menu, Megaphone, PartyPopper, Phone, ReceiptText, Share2, ShieldCheck, Users, UserRound, Wallet, X } from "lucide-react";
+import { BadgeIndianRupee, Bell, Building2, CalendarDays, ChartColumnIncreasing, ChartPie, Check, ChevronDown, Clock3, FileDown, FileText, HandCoins, Handshake, HeartHandshake, History as HistoryIcon, House, Landmark, Layers, Menu, Megaphone, PartyPopper, Phone, PiggyBank, ReceiptText, Share2, ShieldCheck, Users, UserRound, Wallet, X } from "lucide-react";
 import { availableBalancePaise, FinancialSummary, formatInr, paise } from "@/src/lib/finance/public-transparency";
 import { currentReportingMonth, formatBillingMonth, previousBillingMonth } from "@/src/lib/finance/reporting-period";
 import { useLanguage } from "@/src/lib/language";
@@ -27,6 +27,7 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeNav, setActiveNav] = useState<"home" | "financial-transparency" | "expenses" | "reports">("home");
   const [selectedMonth, setSelectedMonth] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
   const [info, setInfo] = useState<string | null>(null);
@@ -267,9 +268,9 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
         <div className={styles.financeBody}>
           <div className={styles.metrics}>
             {[
-              { label: previousBalanceMonth ? t("{month} Balance", { month: previousBalanceMonth }) : t("Previous Month Balance"), amount: snapshot?.opening_available_paise, Icon: Wallet, tone: "blue" },
+              { label: previousBalanceMonth ? t("{month} Balance", { month: previousBalanceMonth }) : t("Previous Month Balance"), amount: snapshot?.opening_available_paise, Icon: Landmark, tone: "blue" },
               { label: selectedMonthName ? t("{month} Maintenance Received", { month: selectedMonthName }) : t("Current Month Maintenance Received"), amount: snapshot?.maintenance_received_paise, Icon: BadgeIndianRupee, tone: "green" },
-              { label: t("Bank Interest Amount"), amount: snapshot?.other_income_paise, Icon: HandCoins, tone: "cyan" },
+              { label: t("Bank Interest Amount"), amount: snapshot?.other_income_paise, Icon: PiggyBank, tone: "cyan" },
               { label: selectedMonthName ? t("{month} Expenses", { month: selectedMonthName }) : t("Current Month Expenses"), amount: snapshot?.total_expenditure_paise, Icon: ReceiptText, tone: "red" },
               { label: t("Overall Available Balance"), amount: availableBalance, Icon: Wallet, tone: "teal" },
             ].map(({ label, amount, Icon, tone }) => <article key={label} className={`${styles.metric} ${styles[tone]}`}><Icon/><div><span>{label}</span><strong>{value(amount)}</strong></div></article>)}
@@ -351,10 +352,10 @@ export default function CommunityDashboard({ onLogin }: { onLogin: () => void })
 
     <button className={styles.mobileLogin} onClick={onLogin}><UserRound/>{t("Admin Login")}</button>
     <nav className={styles.mobileNav} aria-label={t("Mobile navigation")}>
-      <a href="#home" className={styles.mobileActive}><House/><span>{t("Home")}</span></a>
-      <a href="#financial-transparency"><Wallet/><span>{t("Accounts")}</span></a>
-      <a href="#expenses"><ChartPie/><span>{t("Expenses")}</span></a>
-      <a href="#reports"><FileText/><span>{t("Reports")}</span></a>
+      <a href="#home" className={activeNav === "home" ? styles.mobileActive : ""} onClick={() => setActiveNav("home")}><House/><span>{t("Home")}</span></a>
+      <a href="#financial-transparency" className={activeNav === "financial-transparency" ? styles.mobileActive : ""} onClick={() => setActiveNav("financial-transparency")}><Wallet/><span>{t("Accounts")}</span></a>
+      <a href="#expenses" className={activeNav === "expenses" ? styles.mobileActive : ""} onClick={() => setActiveNav("expenses")}><ChartPie/><span>{t("Expenses")}</span></a>
+      <a href="#reports" className={activeNav === "reports" ? styles.mobileActive : ""} onClick={() => setActiveNav("reports")}><FileText/><span>{t("Reports")}</span></a>
       <button onClick={() => setInfo(navInfo.Notices)}><Bell/><span>{t("Notices")}</span></button>
     </nav>
     <footer className={styles.footer}><div><span><Wallet/>{t("Live Financial Data")}</span><b>|</b><span><Handshake/>{t("Transparent")}</span><b>|</b><span><ShieldCheck/>{t("Secure")}</span><b>|</b><span><HeartHandshake/>{t("Community Managed")}</span></div><p>{t("MY ABODE THE SIRIUS")} © {currentPeriod ? currentPeriod.slice(0, 4) : ""}</p></footer>
