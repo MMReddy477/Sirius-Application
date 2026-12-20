@@ -243,7 +243,7 @@ test("unauthenticated admin login does not wait for maintenance data", async ({ 
   expect(maintenanceDataRequests).toBe(0);
 });
 
-test("forgot password sends a generic reset email with the recovery redirect", async ({ page }) => {
+test("forgot password sends a generic reset email on mobile, tablet, and desktop", async ({ page }) => {
   const resetDetails: { email?: string; redirect: string | null } = { redirect: null };
   let resetRequests = 0;
   await page.route("**/auth/v1/recover**", async route => {
@@ -257,11 +257,23 @@ test("forgot password sends a generic reset email with the recovery redirect", a
   await expect(page.locator("#login-notice")).toContainText("Enter a valid email address before requesting a reset.");
   expect(resetRequests).toBe(0);
 
-  await page.getByLabel("Email address", { exact: true }).fill("admin@example.com");
-  await page.getByRole("button", { name: "Forgot password?" }).click();
-  await expect(page.getByRole("status")).toContainText("If an account exists for this email, a password reset link has been sent.");
-  expect(resetDetails.email).toBe("admin@example.com");
-  expect(resetDetails.redirect).toContain("/admin?recovery=1");
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/admin?reauth=1");
+    const resetButton = page.getByRole("button", { name: "Forgot password?" });
+    await expect(resetButton).toBeVisible();
+    await page.getByLabel("Email address", { exact: true }).fill("admin@example.com");
+    await resetButton.click();
+    await expect(page.getByRole("status")).toContainText("If an account exists for this email, a password reset link has been sent.");
+    expect(resetDetails.email).toBe("admin@example.com");
+    expect(resetDetails.redirect).toContain("/admin?recovery=1");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  expect(resetRequests).toBe(3);
 });
 
 test("password recovery requires matching new passwords before updating Supabase", async ({ page }) => {

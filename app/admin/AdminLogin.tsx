@@ -158,7 +158,12 @@ export default function AdminLogin(props: Props) {
             <div className={styles.field}>
               <div className={styles.passwordLabel}>
                 <label htmlFor={props.recoveryMode ? "new-password" : "admin-password"}>{t(props.recoveryMode ? "New password" : "Password")}</label>
-                {!props.recoveryMode && <button {...formControlCompatibility} className={styles.textButton} type="button" onClick={() => void props.onResetHelp()} disabled={props.sendingResetEmail}>{t(props.sendingResetEmail ? "Sending reset link…" : "Forgot password?")}</button>}
+                {!props.recoveryMode && <button {...formControlCompatibility} className={styles.resetButton} type="button" onClick={() => void props.onResetHelp()} disabled={props.sendingResetEmail}>
+                  {props.sendingResetEmail
+                    ? <LoaderCircle className={styles.spinner} size={14} aria-hidden="true" />
+                    : <Mail size={14} aria-hidden="true" />}
+                  {t(props.sendingResetEmail ? "Sending reset link…" : "Forgot password?")}
+                </button>}
               </div>
               <div className={`${styles.password} ${props.signingIn ? styles.pending : ""}`}>
                 {(playful || wave) && <LockKeyhole className={styles.lock} size={15} aria-hidden="true" />}
