@@ -245,7 +245,6 @@
   .combined .waveHero { margin-right: -23px; margin-left: -23px; height: clamp(52px, calc(100svh - 650px), 118px); padding: 18px 23px; }
   .combined .waves { height: 154px; }
   .combined .form { margin-top: 21px; }
-  .combined .submitTrack { touch-action: pan-y; }
   .combined .submitTrack > .submit { min-height: 45px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .combined .submitTrack > .submit:hover,
   .combined .submitTrack > .submit:active { transform: translateX(-50%); }
@@ -255,6 +254,7 @@
   .combined .textButton::after { position: absolute; inset: -14px -3px; content: ""; }
 }
 @media (hover: none), (pointer: coarse) {
+  .combined .submitTrack { touch-action: pan-y; }
   .combined .submitTrack > .submit,
   .green .submitTrack > .submit,
   .submitTrack > .submit {

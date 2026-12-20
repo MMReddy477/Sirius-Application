@@ -259,15 +259,37 @@ test("combined mobile Sign In follows mouse and touch movement until the form is
   expect(mouseMoved).not.toBeNull();
   expect(mouseMoved!.x).toBeGreaterThan(initial!.x + 10);
 
-  await track.dispatchEvent("pointermove", {
-    pointerType: "touch",
-    clientX: mobileTrack!.x + mobileTrack!.width - 8,
-    clientY: mobileTrack!.y + mobileTrack!.height / 2,
+  const touchSession = await page.context().newCDPSession(page);
+  await touchSession.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  const centerX = mobileTrack!.x + mobileTrack!.width / 2;
+  const touchY = mobileTrack!.y + mobileTrack!.height / 2;
+  await touchSession.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: centerX, y: touchY, id: 1 }],
   });
+  await touchSession.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: mobileTrack!.x + 8, y: touchY, id: 1 }],
+  });
+  await touchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(300);
-  const touchMoved = await submit.boundingBox();
-  expect(touchMoved).not.toBeNull();
-  expect(touchMoved!.x).toBeLessThan(initial!.x - 10);
+  const touchMovedRight = await submit.boundingBox();
+  expect(touchMovedRight).not.toBeNull();
+  expect(touchMovedRight!.x).toBeGreaterThan(initial!.x + 10);
+
+  await touchSession.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: centerX, y: touchY, id: 2 }],
+  });
+  await touchSession.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: mobileTrack!.x + mobileTrack!.width - 8, y: touchY, id: 2 }],
+  });
+  await touchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(300);
+  const touchMovedLeft = await submit.boundingBox();
+  expect(touchMovedLeft).not.toBeNull();
+  expect(touchMovedLeft!.x).toBeLessThan(initial!.x - 10);
 
   await page.getByLabel("Email address", { exact: true }).fill("preview@example.com");
   await page.getByLabel("Password", { exact: true }).fill("Local-preview-only");

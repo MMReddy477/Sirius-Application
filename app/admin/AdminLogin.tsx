@@ -42,6 +42,8 @@ export default function AdminLogin(props: Props) {
   const [drop, setDrop] = useState({ sequence: 0, count: 0 });
   const [ready, setReady] = useState(false);
   const [chase, setChase] = useState(0);
+  const touchStartX = useRef<number | null>(null);
+  const touchMoved = useRef(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -165,7 +167,33 @@ export default function AdminLogin(props: Props) {
               if (!playful || ready || props.signingIn) return;
               const bounds = event.currentTarget.getBoundingClientRect();
               setChase(event.clientX - bounds.left < bounds.width / 2 ? 1 : -1);
-            }} onPointerLeave={() => setChase(0)}>
+            }} onPointerLeave={event => {
+              if (event.pointerType !== "touch") setChase(0);
+            }} onTouchStart={event => {
+              if (!playful || ready || props.signingIn) return;
+              const touch = event.touches[0];
+              if (!touch) return;
+              touchStartX.current = touch.clientX;
+              touchMoved.current = false;
+              const bounds = event.currentTarget.getBoundingClientRect();
+              setChase(touch.clientX - bounds.left < bounds.width / 2 ? 1 : -1);
+            }} onTouchMove={event => {
+              if (!playful || ready || props.signingIn) return;
+              const touch = event.touches[0];
+              if (!touch) return;
+              if (touchStartX.current !== null && Math.abs(touch.clientX - touchStartX.current) > 8) {
+                touchMoved.current = true;
+              }
+              const bounds = event.currentTarget.getBoundingClientRect();
+              setChase(touch.clientX - bounds.left < bounds.width / 2 ? 1 : -1);
+            }} onTouchEnd={() => {
+              touchStartX.current = null;
+              if (!touchMoved.current) setChase(0);
+            }} onTouchCancel={() => {
+              touchStartX.current = null;
+              touchMoved.current = false;
+              setChase(0);
+            }}>
             <button {...formControlCompatibility} className={styles.submit} type="submit" disabled={props.signingIn || props.unavailable}>
               {props.signingIn && <LoaderCircle size={16} className={styles.spinner} aria-hidden="true" />}
               {props.signingIn ? t("Signing in…") : t("Sign In")}
