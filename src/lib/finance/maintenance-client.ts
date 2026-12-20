@@ -155,6 +155,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
   const [initialized, setInitialized] = useState(false);
   const [error, setError] = useState<RegisterError>(null);
   const supabaseBrowserClient = useRef<ReturnType<typeof createAuthenticatedSupabaseBrowserClient> | null>(null);
+  const adminAccessVerified = useRef(false);
   const shouldLoad = enabled || initializeWhenDisabled && !initialized;
 
   const refresh = useCallback(async () => {
@@ -175,6 +176,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
       setRecords(body.flats.map(decodeFlat));
       setApartmentName(body.apartmentName);
       setUserId(body.userId);
+      adminAccessVerified.current = true;
       setMonthlyMaintenancePaise(body.monthlyMaintenancePaise == null
         ? null
         : BigInt(body.monthlyMaintenancePaise));
@@ -194,8 +196,67 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
     }
   }, [month]);
 
+  const verifyAccess = useCallback(async () => {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
+    if (!getSupabasePublicConfig()) {
+      await refresh().catch(() => undefined);
+      return;
+    }
+
+    try {
+      if (!supabaseBrowserClient.current) {
+        supabaseBrowserClient.current = createAuthenticatedSupabaseBrowserClient();
+      }
+      const { data, error: sessionError } = await supabaseBrowserClient.current.auth.getSession();
+      if (sessionError) console.error("Admin session check failed before verifying access.", sessionError.message);
+      if (!sessionError && !data.session) {
+        setRecords([]);
+        setApartmentName("");
+        setUserId("");
+        setMonthlyMaintenancePaise(null);
+        setError({ status: 401, code: "sign_in_required", message: "Sign in required." });
+        setLoading(false);
+        setInitialized(true);
+        return;
+      }
+
+      const response = await fetch(`/api/admin/maintenance?month=${encodeURIComponent(month)}&authOnly=1`, { cache: "no-store" });
+      if (!response.ok) throw await errorFromResponse(response);
+      const body = await response.json() as Pick<RegisterResponse, "userId" | "apartmentName" | "monthlyMaintenancePaise">;
+      if (!body.userId) {
+        throw { status: 502, code: "invalid_response", message: "The maintenance service returned an invalid response." };
+      }
+      adminAccessVerified.current = true;
+      setApartmentName(body.apartmentName);
+      setUserId(body.userId);
+      setMonthlyMaintenancePaise(body.monthlyMaintenancePaise == null
+        ? null
+        : BigInt(body.monthlyMaintenancePaise));
+      setError(null);
+      setLoading(true);
+      setInitialized(true);
+    } catch (caught) {
+      const issue = caught && typeof caught === "object" && "status" in caught
+        ? caught as { status: number; code: string; message: string }
+        : { status: 0, code: "network_error", message: "The maintenance service could not be reached." };
+      setRecords([]);
+      setApartmentName("");
+      setUserId("");
+      setMonthlyMaintenancePaise(null);
+      setError(issue);
+      setLoading(false);
+      setInitialized(true);
+    }
+  }, [month, refresh]);
+
   useEffect(() => {
-    if (!shouldLoad) return;
+    if (!shouldLoad || initialized) return;
+    const timer = window.setTimeout(() => { void verifyAccess(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [shouldLoad, initialized, verifyAccess]);
+
+  useEffect(() => {
+    if (!initialized || !enabled || !adminAccessVerified.current) return;
     let refreshTimer: number | undefined;
     const refreshIfVisible = () => {
       if (document.visibilityState !== "visible") return;
@@ -210,7 +271,7 @@ export function useMaintenanceRegister(month: string, enabled: boolean, initiali
       document.removeEventListener("visibilitychange", refreshIfVisible);
       if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
     };
-  }, [shouldLoad, refresh]);
+  }, [enabled, initialized, refresh]);
 
   const savePayment = useCallback(async (payment: PaymentInput) => {
     const form = new FormData();

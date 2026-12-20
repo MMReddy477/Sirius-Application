@@ -107,6 +107,9 @@ export async function GET(request: NextRequest) {
     const result = await getContext();
     if ("response" in result) return result.response;
     const { supabase, apartmentId, apartmentName, userId, monthlyMaintenancePaise } = result.context;
+    if (request.nextUrl.searchParams.get("authOnly") === "1") {
+      return NextResponse.json({ apartmentName, userId, monthlyMaintenancePaise }, { headers: privateHeaders });
+    }
     const monthStart = `${month}-01`;
     const monthStartAt = `${monthStart}T00:00:00.000+05:30`;
     const monthEndAt = nextMonthStart(month);

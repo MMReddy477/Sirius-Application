@@ -52,10 +52,9 @@ test("login tolerates extension-added control attributes during hydration", asyn
     }).observe(document, { childList: true, subtree: true });
     document.querySelectorAll("input, button").forEach(markControls);
   });
-  const hydrationFinished = page.waitForResponse(response => response.url().includes("/api/admin/maintenance"));
   await page.goto("/admin?preview=1");
-  await hydrationFinished;
   const password = page.getByLabel("Password", { exact: true });
+  await expect(password).toBeVisible();
   await expect(password).toHaveAttribute("fdprocessedid", "extension-test");
   await password.fill("Local-preview-only");
   await page.getByRole("button", { name: "Show password", exact: true }).click();
@@ -228,6 +227,16 @@ test("mobile Admin Login opens over the public page immediately and keeps Back a
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("dialog", { name: "Admin Login", exact: true })).toHaveCount(0);
+});
+
+test("unauthenticated admin login does not wait for maintenance data", async ({ page }) => {
+  let maintenanceRequests = 0;
+  page.on("request", request => {
+    if (request.url().includes("/api/admin/maintenance")) maintenanceRequests += 1;
+  });
+  await page.goto("/admin");
+  await expect(page.getByRole("dialog", { name: "Admin Login", exact: true })).toBeVisible();
+  expect(maintenanceRequests).toBe(0);
 });
 
 test("combined mobile Sign In follows mouse and touch movement until the form is ready", async ({ page }) => {
